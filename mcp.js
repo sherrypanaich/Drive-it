@@ -376,24 +376,35 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         return { text: lines.join('\n'), data: { driving: driving ? { id: driving.id, start: driving.start } : null, unsorted, week: w, gst: g, care, costPerKm: cpk } };
       } },
     { name: 'drives_to_sort', title: 'Drives to sort', annotations: { readOnlyHint: true },
-      description: 'Drives the phone logged that Drive it could not match to work (not during, between, just before or just after batches). Each needs to be marked business (with where and why, for the CRA logbook) or personal with sort_drive.',
+      description: 'Drives the phone logged that are not sorted yet, newest first. Drives with only a short stop between them come as one trip (stops says how many). Mark each with sort_drive (business or personal); join_drives joins or splits them.',
       inputSchema: { type: 'object', properties: {} },
       run(uid) {
-        const a1 = all(uid), { kinds } = D.workPeriods(a1, h.settingsFor(uid));
-        const list = D.live(a1.drives).filter(d => kinds[d.id] === 'unsorted').sort((x, y) => y.start - x.start).slice(0, 30)
-          .map(d => ({ id: d.id, day: D.dayOf(d.start), from: clock(d.start), to: clock(d.end), km: D.driveKmOf(d) || null }));
-        return { text: list.length ? list.map(d => `- ${d.id}: ${d.day} ${d.from}–${d.to}${d.km ? ', ' + d.km + ' km' : ''}`).join('\n') : 'No drives to sort.', data: { drives: list } };
+        const a1 = all(uid), s = h.settingsFor(uid);
+        const list = D.driveGroups(a1, s).filter(g => g.kind === 'unsorted').slice(0, 30)
+          .map(g => ({ id: g.id, day: D.dayOf(g.start), from: clock(g.start), to: clock(g.end), km: g.km || null, stops: g.stops }));
+        return { text: list.length ? list.map(d => `- ${d.id}: ${d.day} ${d.from}–${d.to}${d.km ? ', ' + d.km + ' km' : ''}${d.stops ? `, ${d.stops} stop${d.stops === 1 ? '' : 's'}` : ''}`).join('\n') : 'No drives to sort.', data: { drives: list } };
+      } },
+    { name: 'join_drives', title: 'Join or split drives',
+      description: 'Drives on the same day with a short stop between them show as one trip. join true joins the drive with id to the trip before it; join false splits the trip there, so this drive starts a new one.',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, join: { type: 'boolean' } }, required: ['id', 'join'] },
+      run(uid, a) {
+        const d = D.live(all(uid).drives).find(x => x.id === String(a.id || ''));
+        if (!d) throw new Error('No drive with that id.');
+        saved(h.saveFor(uid, [{ op: 'update', path: 'drives/' + d.id, data: { joinPrev: !!a.join } }]));
+        return a.join ? `Joined the ${clock(d.start)} drive to the one before it.` : `The ${clock(d.start)} drive starts its own trip now.`;
       } },
     { name: 'sort_drive', title: 'Mark a drive business or personal',
       description: 'Marks a drive from drives_to_sort. kind business on its own is a delivery drive; with to (where) and reason (why) it goes in the logbook as a trip with those words (km from the drive, or pass km). kind personal leaves it out of business km. Check with the person first.',
       inputSchema: { type: 'object', properties: { id: { type: 'string' }, kind: { type: 'string', enum: ['business', 'personal'] }, to: { type: 'string' }, reason: { type: 'string' }, km: { type: 'number' } }, required: ['id', 'kind'] },
       run(uid, a) {
-        const d = D.live(all(uid).drives).find(x => x.id === String(a.id || ''));
+        const a1 = all(uid), s = h.settingsFor(uid), d = D.live(a1.drives).find(x => x.id === String(a.id || ''));
         if (!d) throw new Error('No drive with that id. drives_to_sort lists them.');
-        if (a.kind === 'personal') { saved(h.saveFor(uid, [{ op: 'update', path: 'drives/' + d.id, data: { kind: 'personal' } }])); return `Marked the ${D.dayOf(d.start)} ${clock(d.start)} drive personal.`; }
+        const group = (D.driveGroups(a1, s).find(g => g.drives.some(x => x.id === d.id)) || { drives: [d] }).drives;
+        const n = group.length > 1 ? ` (${group.length} drives with short stops)` : '';
+        if (a.kind === 'personal') { saved(h.saveFor(uid, group.map(x => ({ op: 'update', path: 'drives/' + x.id, data: { kind: 'personal' } })))); return `Marked the ${D.dayOf(d.start)} ${clock(d.start)} trip personal${n}.`; }
         if (a.kind !== 'business') throw new Error('kind is business or personal.');
         const to = String(a.to || '').trim().slice(0, 120), reason = String(a.reason || '').trim().slice(0, 120);
-        if (!to && !reason) { saved(h.saveFor(uid, [{ op: 'update', path: 'drives/' + d.id, data: { kind: 'business' } }])); return `Marked the ${D.dayOf(d.start)} ${clock(d.start)} drive business (${h.settingsFor(uid).platform} deliveries).`; }
+        if (!to && !reason) { saved(h.saveFor(uid, group.map(x => ({ op: 'update', path: 'drives/' + x.id, data: { kind: 'business' } })))); return `Marked the ${D.dayOf(d.start)} ${clock(d.start)} trip business${n} (${D.reasonOf(s)}).`; }
         if (!to || !reason) throw new Error('Give both where (to) and why (reason), or neither for a delivery drive.');
         const km = toKm(a.km, 'km', 2000) ?? D.driveKmOf(d); if (!(km > 0)) throw new Error('This drive has no km from the car. Pass km.');
         const tid = d.tripId || h.newId();
@@ -413,14 +424,22 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         const short = D.shortOf(b);
         return `Logged ${b.store || 'a batch'}: ${cad(b.pay)} + ${cad(b.tip)} tip${km != null ? ', ' + km + ' km' : ''}${b.minutes ? ', ' + b.minutes + ' min' : ''}.` + (short ? ` That pay is ${cad(short)} under Ontario’s minimum for ${b.minutes} minutes on a batch.` : '');
       } },
-    { name: 'add_pay', title: 'Add pay from Instacart',
-      description: 'Records pay from the delivery app in one sum, like the weekly deposit or a cash-out, when batches aren’t logged one by one. amount in dollars (pay and tips together), tips in dollars if known (tips don’t count toward the GST/HST line), date YYYY-MM-DD (default today).',
-      inputSchema: { type: 'object', properties: { amount: { type: 'number' }, tips: { type: 'number' }, date: { type: 'string' }, note: { type: 'string' } }, required: ['amount'] },
+    { name: 'add_pay', title: 'Add pay from a delivery app',
+      description: 'Records pay from a delivery app in one sum, like the weekly deposit or a cash-out, when batches aren’t logged one by one. amount in dollars (pay and tips together), tips in dollars if known (tips don’t count toward the GST/HST line), date YYYY-MM-DD (default today), app like Instacart or Uber Eats. With Budget it linked, deposits come in by themselves (pay_from_budget_it).',
+      inputSchema: { type: 'object', properties: { amount: { type: 'number' }, tips: { type: 'number' }, date: { type: 'string' }, app: { type: 'string' }, note: { type: 'string' } }, required: ['amount'] },
       run(uid, a) {
         const p = { date: isoDay(a.date), amount: toCents(a.amount, 'amount') }; if (!(p.amount > 0)) throw new Error('amount has to be more than $0.');
-        if (a.tips != null) p.tips = toCents(a.tips, 'tips'); if (a.note) p.note = String(a.note).slice(0, 500);
+        if (a.tips != null) p.tips = toCents(a.tips, 'tips'); if (a.note) p.note = String(a.note).slice(0, 120); if (a.app) p.platform = String(a.app).trim().slice(0, 40);
         saved(h.saveFor(uid, [{ op: 'set', path: 'pay/' + h.newId(), data: p }]));
         return `Added pay of ${cad(p.amount)}${p.tips ? ' (tips ' + cad(p.tips) + ')' : ''} on ${p.date}.`;
+      } },
+    { name: 'pay_from_budget_it', title: 'Get pay from the bank (Budget it)',
+      description: 'Picks up new deposits from the delivery apps (the names in Settings) from Budget it, which sees the bank. Each deposit is added once. It also runs by itself every 6 hours.',
+      inputSchema: { type: 'object', properties: {} },
+      async run(uid) {
+        if (!h.budgetLink(uid)) throw new Error('Budget it isn’t linked to Drive it yet (node server.js link-budget NAME, or ./apps link). Use add_pay instead.');
+        const r = await h.payFromBudget(uid);
+        return { text: r.added.length ? `Added ${r.added.length} deposit${r.added.length === 1 ? '' : 's'}: ` + r.added.map(x => `${x.date} ${x.platform} ${cad(x.amount)}`).join('; ') + '.' : 'No new deposits from your delivery apps.', data: r };
       } },
     { name: 'check_batch', title: 'Is this batch worth it?', annotations: { readOnlyHint: true },
       description: 'Before accepting an offer: what it pays after gas and wear, per hour and per km, using the person’s own car costs. pay and tip in dollars, km of the trip, minutes it will take.',

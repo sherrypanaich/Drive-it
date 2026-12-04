@@ -66,6 +66,8 @@
   // ---------- settings ----------
   const DEFAULTS = {
     platform: 'Instacart',
+    apps: ['Instacart'],      // every app you deliver for; their deposits are picked up from Budget it by these names
+    joinMinutes: 15,          // drives with a stop this short between them show as one trip
     setAsidePct: 25,          // income tax set aside, % of net pay (CPP is worked out on top)
     claimBetween: true,       // driving between batches while online counts as business
     claimCommute: true,       // getting to the first store and home again: business when home is the main place of business (no office or depot)
@@ -132,7 +134,7 @@
     const periods = shifts.map(sh => ({ ...sh, kind: 'shift', batches: live(all.batches).filter(b => b.shiftId === sh.id).sort((a, b) => num(a.at) - num(b.at)), drives: [] }));
     let cur = null;
     for (const b of loose) {
-      if (!cur || batchStart(b) - cur.end > GAP) { cur = { id: 'w:' + b.id, kind: 'work', derived: true, start: batchStart(b), end: num(b.at), batches: [], drives: [], platform: s.platform }; periods.push(cur); }
+      if (!cur || batchStart(b) - cur.end > GAP) { cur = { id: 'w:' + b.id, kind: 'work', derived: true, start: batchStart(b), end: num(b.at), batches: [], drives: [] }; periods.push(cur); }
       cur.batches.push(b); cur.start = Math.min(cur.start, batchStart(b)); cur.end = Math.max(cur.end, num(b.at));
     }
     const kinds = {}, drives = live(all.drives || []).filter(d => num(d.start) > 0).sort((a, b) => num(a.start) - num(b.start));
@@ -163,6 +165,32 @@
     }
     return { periods: periods.sort((a, b) => num(a.start) - num(b.start)), kinds };
   }
+  // ---------- drives that belong together ----------
+  // The phone logs a new drive at every stop (the car off, then on again). Drives on the same day with a stop of at most
+  // joinMinutes between them show as one trip, sorted with one tap. You can join two yourself (joinPrev: true on the
+  // later one) or split one (joinPrev: false). -> [{ id, drives, start, end, km, stops, kinds }] newest first
+  function driveGroups(all, settings, kinds) {
+    const s = settingsOf(settings), gap = Math.max(0, num(s.joinMinutes, 15)) * 60e3;
+    kinds = kinds || workPeriods(all, s).kinds;
+    const ds = live(all.drives || []).filter(d => num(d.start) > 0).sort((a, b) => num(a.start) - num(b.start));
+    const groups = []; let g = null;
+    for (const d of ds) {
+      const prev = g && g.drives[g.drives.length - 1], pEnd = prev ? num(prev.end) || num(prev.start) : 0;
+      const sameDay = prev && dayOf(num(prev.start)) === dayOf(num(d.start)) && num(prev.end) > 0;
+      const join = sameDay && (d.joinPrev === true || (d.joinPrev !== false && num(d.start) - pEnd <= gap));
+      if (join) g.drives.push(d); else { g = { id: d.id, drives: [d] }; groups.push(g); }
+    }
+    for (const x of groups) {
+      const last = x.drives[x.drives.length - 1];
+      x.start = num(x.drives[0].start); x.end = num(last.end) || null;
+      x.km = km1(sum(x.drives, driveKmOf)); x.stops = x.drives.length - 1;
+      x.kinds = [...new Set(x.drives.map(d => kinds[d.id] || 'unsorted'))];
+      x.kind = x.kinds.length === 1 ? x.kinds[0] : x.kinds.includes('unsorted') ? 'unsorted' : x.kinds.includes('personal') ? 'mixed' : 'business';
+    }
+    return groups.reverse();
+  }
+  // the reason that goes in the logbook for a delivery drive
+  const reasonOf = s => { s = settingsOf(s); const a = (s.apps || []).filter(Boolean); return a.length > 1 ? 'Delivery driving (' + a.join(', ') + ')' : `${a[0] || s.platform} deliveries`; };
   // Drives you tapped Business (not turned into a trip with its own where and why)
   const businessDrives = (all, s) => { const { kinds } = workPeriods(all, s); return live(all.drives || []).filter(d => kinds[d.id] === 'business'); };
   // What Instacart paid: batches you added, and pay you added in one sum (a weekly deposit). Tips are kept apart.
@@ -383,13 +411,18 @@
       const b = sh.batches, k = shiftKm(sh, b), stores = [...new Set(b.map(x => String(x.store || '').trim()).filter(Boolean))];
       rows.push({ date: dayOf(num(sh.start)), kind: sh.derived ? 'work' : 'shift', id: sh.id,
         destination: stores.length ? stores.join(', ') + ' and customers' : 'Customers',
-        reason: `${sh.platform || s.platform} deliveries (${b.length} batch${b.length === 1 ? '' : 'es'})`,
+        reason: `${sh.platform ? sh.platform + ' deliveries' : reasonOf(s)} (${b.length} batch${b.length === 1 ? '' : 'es'})`,
         odoStart: num(sh.odoStart) || null, odoEnd: num(sh.odoEnd) || null, km: businessKmOf(k, s), totalKm: k.total,
         batchKm: k.batch, betweenKm: k.between, commuteKm: k.commute });
     }
-    for (const d of businessDrives(all, s).filter(x => yearOf(num(x.start)) === +year))
-      rows.push({ date: dayOf(num(d.start)), kind: 'drive', id: d.id, destination: String(d.to || 'Stores and customers'), reason: String(d.reason || `${s.platform} deliveries`),
-        odoStart: num(d.odoStart) || null, odoEnd: num(d.odoEnd) || null, km: driveKmOf(d), totalKm: driveKmOf(d), time: num(d.start) });
+    // business drives you tapped, one row per trip (drives joined by short stops share a row)
+    const kinds = workPeriods(all, s).kinds;
+    for (const g of driveGroups(all, s, kinds)) {
+      const ds = g.drives.filter(d => kinds[d.id] === 'business' && yearOf(num(d.start)) === +year); if (!ds.length) continue;
+      const k = km1(sum(ds, driveKmOf)), first = ds[0], last = ds[ds.length - 1];
+      rows.push({ date: dayOf(num(first.start)), kind: 'drive', id: first.id, destination: String(first.to || 'Stores and customers'), reason: String(first.reason || reasonOf(s)),
+        odoStart: num(first.odoStart) || null, odoEnd: num(last.odoEnd) || null, km: k, totalKm: k, stops: ds.length - 1, time: num(first.start) });
+    }
     for (const t of live(all.trips).filter(x => yearOf(x.date) === +year))
       rows.push({ date: t.date, kind: 'trip', id: t.id, destination: String(t.to || ''), reason: String(t.reason || 'Business'), odoStart: null, odoEnd: null, km: km1(t.km), totalKm: km1(t.km) });
     return rows.sort((a, b) => a.date.localeCompare(b.date) || num(a.time) - num(b.time));
@@ -421,7 +454,7 @@
     return t;
   }
 
-  return { LIMITS, CPP, MIN_WAGE, GST_LINE, KINDS, DEFAULTS, limitsFor, cppFor, settingsOf, costPerKm, shiftKm, shiftSummary, workPeriods, driveKmOf, businessDrives, earningsOf, batchCheck, minWageFor, shortOf,
+  return { LIMITS, CPP, MIN_WAGE, GST_LINE, KINDS, DEFAULTS, limitsFor, cppFor, settingsOf, costPerKm, shiftKm, shiftSummary, workPeriods, driveGroups, reasonOf, driveKmOf, businessDrives, earningsOf, batchCheck, minWageFor, shortOf,
     yearSummary, ccaFor, cppOn, gstWatch, maintenance, latestOdo, bestTimes, byStore, logRows, toCsv, weekSummary, weekStart, readingsIn, groupBatches,
     dayOf, yearOf, addDays, money, pct, live };
 });

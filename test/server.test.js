@@ -204,11 +204,11 @@ test('the phone’s drive address logs a drive, for its owner only, and can be t
 });
 
 // ---------- the assistant connector ----------
-test('an assistant needs a key, and sees the thirteen tools (no shift to start)', async () => {
+test('an assistant needs a key, and sees the fifteen tools (no shift to start)', async () => {
   assert.strictEqual((await mcpCall('dik_wrong', 'tools/list')).status, 401);
   const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ana']))[1];
   const list = (await mcpCall(key, 'tools/list')).data.result.tools.map(t => t.name).sort();
-  assert.deepStrictEqual(list, ['add_cost', 'add_pay', 'add_trip', 'car_care', 'check_batch', 'drive_status', 'drives_to_sort', 'log_batch', 'mileage_log', 'sort_drive', 'week_summary', 'what_needs_me', 'year_summary']);
+  assert.deepStrictEqual(list, ['add_cost', 'add_pay', 'add_trip', 'car_care', 'check_batch', 'drive_status', 'drives_to_sort', 'join_drives', 'log_batch', 'mileage_log', 'pay_from_budget_it', 'sort_drive', 'week_summary', 'what_needs_me', 'year_summary']);
   const init = (await mcpCall(key, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } })).data.result;
   assert.strictEqual(init.serverInfo.name, 'drive-it');
 });
@@ -239,6 +239,46 @@ test('an assistant logs batches with no shift, and sorts a drive the phone logge
   assert.strictEqual((await tool(key, 'add_pay', { amount: 412.5, tips: 96 })).isError, false);
   assert.strictEqual((await tool(key, 'add_pay', { amount: 10, tips: 20 })).isError, true, 'tips can’t be more than the pay');
   assert.match((await tool(key, 'year_summary', { year: new Date().getFullYear() })).text, /433\.00/);
+});
+test('drives with a short stop between them are one trip: one tap sorts them all, and they can be split or joined', async () => {
+  const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ana']))[1];
+  const t0 = new Date(); t0.setDate(t0.getDate() - 3); t0.setHours(10, 0, 0, 0); const at = m => t0.getTime() + m * 60e3;
+  for (const [id, a, z, k] of [['j1', 0, 10, 4], ['j2', 15, 25, 3], ['j3', 32, 40, 5], ['j4', 120, 130, 6]])
+    assert.strictEqual((await ana.set('drives/' + id, { start: at(a), end: at(z), km: k })).status, 200);
+  let list = await tool(key, 'drives_to_sort');
+  assert.strictEqual(list.data.drives.filter(d => ['j1', 'j4'].includes(d.id)).length, 2, 'two trips: three drives with short stops, and one later');
+  assert.strictEqual(list.data.drives.find(d => d.id === 'j1').stops, 2); assert.strictEqual(list.data.drives.find(d => d.id === 'j1').km, 12);
+  assert.match((await tool(key, 'sort_drive', { id: 'j2', kind: 'business' })).text, /3 drives/);
+  for (const id of ['j1', 'j2', 'j3']) assert.strictEqual((await ana.doc('drives/' + id)).data.data.kind, 'business');
+  assert.strictEqual((await ana.doc('drives/j4')).data.data.kind, undefined);
+  assert.strictEqual((await tool(key, 'join_drives', { id: 'j4', join: true })).isError, false);
+  list = await tool(key, 'drives_to_sort'); assert.ok(!list.data.drives.some(d => d.id === 'j4'), 'joined to a sorted trip, it takes part in that trip');
+  assert.strictEqual((await tool(key, 'join_drives', { id: 'j4', join: false })).isError, false);
+  assert.ok((await tool(key, 'drives_to_sort')).data.drives.some(d => d.id === 'j4'));
+  assert.strictEqual((await ana.update('drives/j4', { joinPrev: 'yes' })).status, 422);
+});
+test('deposits from the delivery apps come in from Budget it once each', async () => {
+  const http = require('http'); let calls = 0;
+  const lines = { maplebear: 'tx1 | 2027-03-05 | MAPLEBEAR INC | $412.50 | Income\ntx2 | 2027-03-12 | MAPLEBEAR INC | $380.00 | Income | pending', instacart: 'tx3 | 2027-03-06 | INSTACART GROCERY | -$54.10 | Groceries',
+    doordash: 'tx4 | 2027-03-07 | DOORDASH CANADA | $1,120.25 | Income | #work' };
+  const fake = http.createServer((req, res) => { let b = ''; req.on('data', c => b += c); req.on('end', () => {
+    calls++; if (req.headers.authorization !== 'Bearer bik_test') { res.writeHead(401); return res.end(); }
+    const a = JSON.parse(b).params.arguments; res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: lines[a.search] || 'No transactions match.' }] } })); }); });
+  await new Promise(r => fake.listen(0, '127.0.0.1', r));
+  try {
+    assert.strictEqual((await ana.post('/api/pay/from-budget')).data.linked, false);
+    const out = spawnSync(process.execPath, [SERVER, 'link-budget', 'Ana'], { env: { ...env, APP_URL: `http://127.0.0.1:${fake.address().port}`, APP_KEY: 'bik_test' }, encoding: 'utf8' });
+    assert.match(out.stdout, /Budget it is linked/);
+    assert.strictEqual((await ana.set('settings/' + ana.uid, { apps: ['Instacart', 'DoorDash'], platform: 'Instacart' })).status, 200);
+    const r = await ana.post('/api/pay/from-budget'); assert.strictEqual(r.data.error, undefined, r.data.error);
+    assert.deepStrictEqual(r.data.added.map(x => [x.date, x.amount, x.platform]).sort(), [['2027-03-05', 41250, 'Instacart'], ['2027-03-07', 112025, 'DoorDash']], 'money in only, not pending, not grocery shopping');
+    const pays = (await ana.col('pay')).data.docs.filter(d => d.data.txn); assert.strictEqual(pays.length, 2);
+    assert.strictEqual((await ana.del('pay/' + pays[0].id)).status, 200);
+    assert.strictEqual((await ana.post('/api/pay/from-budget')).data.added.length, 0, 'once each, even after a delete');
+    assert.strictEqual((await ana.get('/api/me')).data.budgetLinked, true);
+    assert.ok(calls >= 3);
+  } finally { fake.close(); cli(['unlink-budget', 'Ana']); }
 });
 test('an assistant can check a batch, add a cost and a trip, and read the logbook', async () => {
   const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ben']))[1];

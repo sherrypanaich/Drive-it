@@ -264,3 +264,19 @@ test('drives tapped business count in the year, the week and the logbook; weekly
   assert.deepStrictEqual(rows.map(r => [r.kind, r.km, r.reason]), [['drive', 12, 'Instacart deliveries']]);
   assert.strictEqual(D.gstWatch(D.earningsOf(all), M('2027-05-01T12:00:00Z')).total, 38000, 'tips don’t count toward $30,000');
 });
+
+test('drives with short stops are one trip; joins and splits you make win; the logbook has one line per trip', () => {
+  const at = m => M('2027-04-06T14:00:00Z') + m * 60e3;
+  const all = { shifts: [], batches: [], costs: [], trips: [], odo: [],
+    drives: [{ id: 'a', start: at(0), end: at(10), km: 4, kind: 'business' }, { id: 'b', start: at(20), end: at(30), km: 3, kind: 'business' },
+      { id: 'c', start: at(60), end: at(70), km: 5 }, { id: 'd', start: at(72), end: at(80), km: 2, joinPrev: false }, { id: 'e', start: at(200), end: at(210), km: 6, joinPrev: true }] };
+  const s = D.settingsOf({});
+  let g = D.driveGroups(all, s).reverse();
+  assert.deepStrictEqual(g.map(x => x.drives.map(d => d.id).join('')), ['ab', 'c', 'de']);
+  assert.deepStrictEqual(g.map(x => [x.km, x.stops, x.kind]), [[7, 1, 'business'], [5, 0, 'unsorted'], [8, 1, 'unsorted']]);
+  g = D.driveGroups(all, D.settingsOf({ joinMinutes: 5 })).reverse();
+  assert.deepStrictEqual(g.map(x => x.drives.map(d => d.id).join('')), ['a', 'b', 'c', 'de'], 'a shorter stop setting splits more');
+  const rows = D.logRows(2027, all, s);
+  assert.deepStrictEqual(rows.map(r => [r.kind, r.km, r.stops]), [['drive', 7, 1]]);
+  assert.strictEqual(D.reasonOf(D.settingsOf({ apps: ['Instacart', 'Uber Eats'] })), 'Delivery driving (Instacart, Uber Eats)');
+});

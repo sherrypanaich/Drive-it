@@ -9,7 +9,7 @@ const drive = fs.readFileSync(path.join(root, 'drive.js'), 'utf8');
 const fake = `<script>
 (function () {
   'use strict';
-  var KEY = 'drive-it-preview-v3', H = 3600e3, now = Date.now(), uid = 'u_sherry';
+  var KEY = 'drive-it-preview-v4', H = 3600e3, now = Date.now(), uid = 'u_sherry';
   var day = function (n) { var d = new Date(now - n * 24 * H); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
   function sample() {
     var docs = {}, odo = 41150, stores = ['Costco', 'Loblaws', 'Shoppers Drug Mart', 'Real Canadian Superstore', 'Sobeys', 'No Frills'];
@@ -24,7 +24,8 @@ const fake = `<script>
       if (d % 4 === 1) drive(t + 2 * H, t + 2.3 * H, 6.2, d > 1 ? { kind: 'personal' } : null);   // to the mall later
     }
     // the weekly deposits from Instacart
-    for (var w = 3; w >= 1; w--) docs['pay/w' + w] = { by: uid, date: day(w * 7 - 3), amount: 38000 + w * 4150, tips: 9000 + w * 1100 };
+    for (var w = 3; w >= 1; w--) docs['pay/w' + w] = { by: uid, date: day(w * 7 - 3), amount: 38000 + w * 4150, platform: 'Instacart', txn: 'tx' + w, note: 'From Budget it: MAPLEBEAR INC' };
+    docs['pay/dd1'] = { by: uid, date: day(12), amount: 8640, platform: 'DoorDash', txn: 'tx9', note: 'From Budget it: DOORDASH CANADA' };
     [[18, 5820, 38.2, 'Petro-Canada'], [13, 6110, 40.1, 'Costco Gas'], [8, 5540, 36.4, 'Esso'], [3, 5980, 39.0, 'Costco Gas']].forEach(function (g, i) {
       docs['costs/g' + i] = { by: uid, kind: 'gas', amount: g[1], date: day(g[0]), litres: g[2], odo: Math.round(41150 + 300 + i * 530), place: g[3] }; });
     docs['costs/c1'] = { by: uid, kind: 'insurance', amount: 18900, date: day(15), note: 'Monthly' };
@@ -32,7 +33,7 @@ const fake = `<script>
     docs['costs/c3'] = { by: uid, kind: 'maintenance', amount: 8995, date: day(12), place: 'Hyundai dealer', note: 'Oil change' };
     docs['costs/c4'] = { by: uid, kind: 'supplies', amount: 3497, date: day(9), place: 'Canadian Tire', note: 'Insulated bags' };
     docs['trips/t1'] = { by: uid, date: day(9), to: 'Canadian Tire, Brampton', reason: 'Bought insulated bags', km: 14 };
-    docs['settings/' + uid] = { car: { name: '2022 Hyundai Elantra', paid: 'owned', value: 2100000, businessStart: day(21) }, maint: { oilLast: odo - 6900, rotateLast: odo - 4000 } };
+    docs['settings/' + uid] = { apps: ['Instacart', 'Uber Eats', 'DoorDash'], platform: 'Instacart', car: { name: '2022 Hyundai Elantra', paid: 'loan', value: 1950000, businessStart: day(21) }, maint: { oilLast: odo - 6900, rotateLast: odo - 4000 } };
     return { docs: docs, odo: odo };
   }
   var state; try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
@@ -75,7 +76,8 @@ const fake = `<script>
   var reply = function (body) { return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })); };
   window.fetch = function (url, opt) {
     url = String(url); var m = (opt && opt.method) || 'GET';
-    if (url === '/api/me') return reply({ uid: uid, name: 'Sherry', version: '1.0.0', homeLinked: true, isOwner: true, driveHook: true });
+    if (url === '/api/me') return reply({ uid: uid, name: 'Sherry', version: '1.0.0', homeLinked: true, budgetLinked: true, paySync: now - 2 * H, isOwner: true, driveHook: true });
+    if (url === '/api/pay/from-budget') { var added = []; if (!state.docs['pay/ue1']) { state.docs['pay/ue1'] = { by: uid, date: day(1), amount: 6275, platform: 'Uber Eats', txn: 'tx10', note: 'From Budget it: UBER CANADA EATS' }; fire(); added.push({ date: day(1), amount: 6275, platform: 'Uber Eats' }); } return reply({ linked: true, added: added, checked: 5 }); }
     if (url.indexOf('/api/car') === 0) { var km = 0; for (var k in state.docs) { var d = state.docs[k]; if (d.deletedAt) continue; [d.odoEnd, d.odoStart, d.km && k.indexOf('odo/') === 0 ? d.km : null].forEach(function (v) { if (v > km) km = v; }); }
       return new Promise(function (r) { setTimeout(function () { r(new Response(JSON.stringify({ linked: true, km: Math.round(km + 3), fuel: 42, range: 286, lowFuel: false, at: Date.now() }), { headers: { 'Content-Type': 'application/json' } })); }, 900); }); }
     if (url === '/api/drive-hook' && m === 'POST') { hook = true; return reply({ on: 'https://drive.your-address.ca/hook/drive/sample-address-only-in-the-preview?event=on', off: 'https://drive.your-address.ca/hook/drive/sample-address-only-in-the-preview?event=off' }); }

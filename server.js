@@ -247,14 +247,15 @@ async function cli([cmd, ...rest]) {
     if (answer) return console.log('The app is running but didn’t answer in time. It may still be restoring: look at the owner’s page in a minute.');
     return console.log(localCommand(job).text);
   }
-  if (cmd === 'link-home' || cmd === 'unlink-home') {   // the key Drive it uses to ask Home it for the car's odometer (Home it's ./apps link does this)
-    if (!name) return console.log(`Usage: APP_URL=http://localhost:8100 APP_KEY=... node server.js ${cmd} NAME`);
+  if (['link-home', 'unlink-home', 'link-budget', 'unlink-budget'].includes(cmd)) {   // the keys Drive it uses to ask Home it for the car's odometer and Budget it for pay (./apps link does this)
+    const app = cmd.endsWith('home') ? 'Home it' : 'Budget it';
+    if (!name) return console.log(`Usage: APP_URL=http://localhost:${app === 'Home it' ? 8100 : 8090} APP_KEY=... node server.js ${cmd} NAME`);
     const job = { cmd, name, url: process.env.APP_URL || '', key: process.env.APP_KEY || '' };
-    if (cmd === 'link-home' && (!/^https?:\/\//.test(job.url) || !job.key)) return console.log('Set APP_URL (Home it’s address) and APP_KEY (a key from `node server.js mcp-key NAME` in Home it).');
+    if (cmd.startsWith('link') && (!/^https?:\/\//.test(job.url) || !job.key)) return console.log(`Set APP_URL (${app}’s address) and APP_KEY (a key from \`node server.js mcp-key NAME\` in ${app}).`);
     const answer = await askServer(job); if (answer && answer.text) return console.log(answer.text);
     const r = localCommand(job); flushDb(); return console.log(r.text);
   }
-  if (!['add-user', 'set-password', 'remove-user', 'code-off'].includes(cmd)) return console.log('Commands: add-user NAME, set-password NAME, remove-user NAME, code-off NAME, list-users, backup FILE.zip, restore FILE, mcp-key NAME, mcp-revoke NAME, link-home NAME, unlink-home NAME');
+  if (!['add-user', 'set-password', 'remove-user', 'code-off'].includes(cmd)) return console.log('Commands: add-user NAME, set-password NAME, remove-user NAME, code-off NAME, list-users, backup FILE.zip, restore FILE, mcp-key NAME, mcp-revoke NAME, link-home NAME, unlink-home NAME, link-budget NAME, unlink-budget NAME');
   if (!name) return console.log(`Usage: node server.js ${cmd} NAME`);
   const found = findUser(name), job = { cmd, name };
   if (cmd === 'add-user' && found) return console.log(`${name} already exists. Use set-password to change it.`);
@@ -282,12 +283,12 @@ function localCommand({ cmd, name, password, file, pass, url, key }) {
     } catch (e) { return { text: `Nothing was restored. ${e.storage ? e.storageMessage : e.message}${e.locked && BACKUP_PASSPHRASE ? ' (BACKUP_PASSPHRASE was tried. To type another one: BACKUP_PASSPHRASE= node server.js restore FILE)' : ''}` }; }
   }
   const found = findUser(name || '');
-  if (cmd === 'link-home' || cmd === 'unlink-home') {
+  if (['link-home', 'unlink-home', 'link-budget', 'unlink-budget'].includes(cmd)) {
     if (!found) return { text: `No user called ${name}.` };
-    const u = found[1]; u.apps = u.apps || {};
-    if (cmd === 'unlink-home') delete u.apps.home; else u.apps.home = { url: String(url).replace(/\/+$/, ''), key: vault.seal(String(key)) };
+    const u = found[1], which = cmd.endsWith('home') ? 'home' : 'budget', app = which === 'home' ? 'Home it' : 'Budget it'; u.apps = u.apps || {};
+    if (cmd.startsWith('unlink')) delete u.apps[which]; else u.apps[which] = { url: String(url).replace(/\/+$/, ''), key: vault.seal(String(key)) };
     carCache.delete(found[0]); saveUsers();
-    return { text: cmd === 'unlink-home' ? `Home it is no longer linked for ${u.name}.` : `Home it is linked for ${u.name}. Drive it can read the car’s odometer now.` };
+    return { text: cmd.startsWith('unlink') ? `${app} is no longer linked for ${u.name}.` : `${app} is linked for ${u.name}. ${which === 'home' ? 'Drive it can read the car’s odometer now.' : 'Pay from your delivery apps comes in from the bank now.'}` };
   }
   if (cmd === 'add-user') {
     if (found) return { text: `${name} already exists. Use set-password to change it.` };
@@ -532,11 +533,13 @@ function recordProblem(uid, p, after) {   // -> what's wrong in plain words, or 
       if (after.kind != null && !['business', 'personal'].includes(after.kind)) return 'A drive is business or personal.';
       if (!optional(after.tripId, v => typeof v === 'string' && v.length <= 40)) return 'That trip isn’t one of yours.';
       if (!shortText(after.to, 120) || !shortText(after.reason, 120)) return 'Keep where and why under 120 characters.';
+      if (after.joinPrev != null && typeof after.joinPrev !== 'boolean') return 'Joining drives is yes or no.';
       return null;
     case 'pay':   // pay from the app in one sum, like a weekly deposit
       if (!isDay(after.date)) return 'Pay needs a date.';
       if (!isCents(after.amount, 10000000) || after.amount <= 0) return 'The amount has to be more than $0 and under $100,000.';
       if (!optional(after.tips, v => isCents(v, 10000000) && v <= after.amount)) return 'Tips are part of the amount, so they can’t be more than it.';
+      if (!shortText(after.platform, 40) || !shortText(after.note, 120) || !shortText(after.txn, 80)) return 'Keep the app name and note short.';
       return null;
     case 'odo':
       if (!isTime(after.at)) return 'A reading needs a time.';
@@ -1028,6 +1031,7 @@ const saveFor = (uid, ops) => writeOps(uid, ops);
 const vault = require('./vault')(DATA_DIR);
 const linkKey = link => { if (!vault.isSealed(link.key)) return String(link.key || ''); try { return vault.open(link.key); } catch { return ''; } };
 const homeLink = uid => userOf(uid)?.apps?.home || null;
+const budgetLink = uid => userOf(uid)?.apps?.budget || null;
 const carCache = new Map();   // uid -> { at, data }
 async function askHome(uid, tool, args = {}) {
   const link = homeLink(uid);
@@ -1043,6 +1047,60 @@ async function askHome(uid, tool, args = {}) {
   const j = await r.json().catch(() => ({})), outp = j.result;
   if (!outp || outp.isError) throw Object.assign(new Error(outp?.content?.[0]?.text || j.error?.message || 'Home it had no answer.'), { code: 'car' });
   return { text: String(outp.content?.[0]?.text || ''), data: outp.structuredContent && typeof outp.structuredContent === 'object' ? outp.structuredContent : null };
+}
+// ---------- pay from Budget it ----------
+// Budget it already sees the bank, so the weekly deposits from Instacart and the other apps come in from there:
+// Drive it asks Budget it's list_transactions (read only) for money in whose name has one of your apps' names.
+// Each deposit is added once, even if you delete it here later. Linked with `node server.js link-budget NAME`.
+async function askBudget(uid, tool, args = {}) {
+  const link = budgetLink(uid);
+  if (!link) throw Object.assign(new Error('Budget it isn’t linked yet. Add pay yourself, or link Budget it (see Settings).'), { code: 'nolink' });
+  let r;
+  try {
+    r = await fetch(link.url.replace(/\/+$/, '') + '/mcp', { method: 'POST', signal: AbortSignal.timeout(20000),
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: 'Bearer ' + linkKey(link) },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }) });
+  } catch { throw Object.assign(new Error('Budget it didn’t answer. Try again later.'), { code: 'down' }); }
+  if (r.status === 401) throw Object.assign(new Error('Budget it didn’t accept Drive it’s key. Link them again (see Settings).'), { code: 'key' });
+  if (!r.ok) throw Object.assign(new Error('Budget it answered ' + r.status + '.'), { code: 'down' });
+  const j = await r.json().catch(() => ({})), outp = j.result;
+  if (!outp || outp.isError) throw Object.assign(new Error(outp?.content?.[0]?.text || j.error?.message || 'Budget it had no answer.'), { code: 'budget' });
+  return String(outp.content?.[0]?.text || '');
+}
+// the words a deposit from each app carries on a bank statement (Instacart pays as Maplebear, its company name)
+const PAY_WORDS = { instacart: ['instacart', 'maplebear'], 'uber eats': ['uber'], uber: ['uber'], doordash: ['doordash'], skipthedishes: ['skipthedishes', 'skip the dishes'], skip: ['skipthedishes', 'skip the dishes'] };
+const payWords = app => PAY_WORDS[String(app).toLowerCase().trim()] || [String(app).toLowerCase().trim()];
+// Budget it's lines: "id | 2027-03-14 | MAPLEBEAR INC | $412.50 | Income | pending"
+function budgetTxns(text) {
+  const out = [];
+  for (const line of String(text).split('\n')) {
+    const f = line.split(' | '); if (f.length < 4 || !/^\d{4}-\d{2}-\d{2}$/.test(f[1])) continue;
+    const m = f[3].trim().match(/^(-?)\$([\d,]+\.\d{2})$/); if (!m) continue;
+    const amount = Math.round(Number(m[2].replace(/,/g, '')) * 100) * (m[1] ? -1 : 1);
+    out.push({ id: f[0].trim(), date: f[1], name: f[2].trim(), amount, pending: f.slice(4).some(x => x.trim() === 'pending'), hidden: f.slice(4).some(x => x.startsWith('hidden')) });
+  }
+  return out;
+}
+const txnSha = id => crypto.createHash('sha256').update('pay-txn|' + id).digest('hex').slice(0, 24);
+async function payFromBudget(uid) {   // -> { added: [{ date, amount, platform }], checked }
+  const s = settingsFor(uid), apps = (Array.isArray(s.apps) && s.apps.length ? s.apps : [s.platform]).filter(Boolean).slice(0, 8);
+  const found = new Map();
+  for (const app of apps) for (const w of payWords(app)) {
+    for (const x of budgetTxns(await askBudget(uid, 'list_transactions', { search: w, limit: 200 })))
+      if (x.amount > 0 && !x.pending && !x.hidden && x.name.toLowerCase().includes(w) && !found.has(x.id)) found.set(x.id, { ...x, app });
+  }
+  const u = users.users[uid], seen = new Set(u.payTxns || []), ops = [], added = [];
+  for (const x of found.values()) {
+    const h = txnSha(x.id); if (seen.has(h)) continue;
+    seen.add(h); added.push({ date: x.date, amount: x.amount, platform: x.app });
+    ops.push({ op: 'set', path: 'pay/bi' + h.slice(0, 20), data: { date: x.date, amount: x.amount, platform: x.app, note: ('From Budget it: ' + x.name).slice(0, 120), txn: x.id.slice(0, 80) } });
+  }
+  if (ops.length) { const r = saveFor(uid, ops); if (r.status !== 200) throw new Error(r.body.error || 'The pay couldn’t be saved.'); }
+  u.payTxns = [...seen].slice(-3000); u.paySync = Date.now(); saveUsers();
+  return { added, checked: found.size };
+}
+async function payFromBudgetAll() {
+  for (const uid of Object.keys(users.users)) if (budgetLink(uid)) await payFromBudget(uid).catch(e => console.error('Pay from Budget it:', e.message));
 }
 // -> { km, fuel, range, lowFuel, at } from the car's last report, or throws with a message to show
 async function carReading(uid, maxAge = 2 * 60e3) {
@@ -1405,6 +1463,11 @@ async function handle(req, res) {
     try { return send(res, 200, { linked: true, ...(await carReading(uid, url.searchParams.get('fresh') === '1' ? 0 : 2 * 60e3)) }); }
     catch (e) { return send(res, 200, { linked: true, error: e.message, code: e.code || null }); }
   }
+  if (p === '/api/pay/from-budget' && req.method === 'POST') {   // pick up new deposits from the delivery apps now
+    if (!budgetLink(uid)) return send(res, 200, { linked: false });
+    try { return send(res, 200, { linked: true, ...(await payFromBudget(uid)) }); }
+    catch (e) { return send(res, 200, { linked: true, error: e.message, code: e.code || null }); }
+  }
   if (p === '/api/summary' && req.method === 'GET') {
     const y = +url.searchParams.get('year') || new Date().getFullYear();
     const all = recordsOf(uid), s = settingsFor(uid);
@@ -1523,7 +1586,7 @@ async function handle(req, res) {
     setCookie(req, res, '', 0);
     return send(res, 200, { ok: true, ...r });
   }
-  if (p === '/api/me') return send(res, 200, { uid, name: me.name, isOwner: !!me.owner, version: VERSION, homeLinked: !!homeLink(uid), driveHook: !!(me.hook) });
+  if (p === '/api/me') return send(res, 200, { uid, name: me.name, isOwner: !!me.owner, version: VERSION, homeLinked: !!homeLink(uid), budgetLinked: !!budgetLink(uid), paySync: me.paySync || null, driveHook: !!(me.hook) });
   if (p === '/api/doc') {
     const dp = url.searchParams.get('path');
     if (!validPath(dp) || segs(dp).length % 2) return send(res, 400, { error: 'bad path' });
@@ -1566,7 +1629,7 @@ const accounts = require('./accounts')({ appName: 'Drive it', envFile: 'drive-it
 const DRIVE_JS = fs.readFileSync(path.join(__dirname, 'drive.js'));
 
 // AI assistant connector (Muse, Claude...): see mcp.js
-const mcp = require('./mcp')({ DATA_DIR, db: () => db, users: () => users, saveDb, broadcast, writeOps, saveFor, recordsOf, settingsFor, openShift, newId, carReading, homeLink,
+const mcp = require('./mcp')({ DATA_DIR, db: () => db, users: () => users, saveDb, broadcast, writeOps, saveFor, recordsOf, settingsFor, openShift, newId, carReading, homeLink, budgetLink, payFromBudget,
   nameFor, cad, segs, secure, findUser, tooManyTries, checkLogin, noteMiss, slowDown, clientIp, version: VERSION, localDay,
   needsCode: uid => accounts.needsCode(uid), checkCode: (uid, code) => accounts.checkCode(uid, code),
   // who is signed in to the app in this browser, for one-tap "Allow" on the connect page
@@ -1586,7 +1649,8 @@ if (require.main === module) {
     for (const f of fs.readdirSync(WORK_DIR)) fs.rm(path.join(WORK_DIR, f), { force: true }, () => {});   // left by a crash
     if (process.env.TZ === undefined && serverZone() === 'UTC') console.log('Heads-up: the clock here is on UTC. Set TZ (for example TZ=America/Toronto) so shifts, reminders and "today" follow your time.');
     backup(true); setInterval(() => backup(false), 60 * 60e3);   // a copy at every start, then every 6 hours
-    setInterval(() => reminders().catch(e => console.error(e)), 10 * 60e3); setTimeout(() => reminders().catch(e => console.error(e)), 5000);
+    setInterval(() => reminders().catch(e => console.error(e)), 10 * 60e3);
+    setInterval(() => payFromBudgetAll().catch(e => console.error(e)), 6 * 3600e3); setTimeout(() => payFromBudgetAll().catch(e => console.error(e)), 60e3); setTimeout(() => reminders().catch(e => console.error(e)), 5000);
     setInterval(() => { for (const res of listeners.keys()) res.write(': ping\n\n'); }, 25000);
     http.createServer((req, res) => handle(req, res).catch(e => { if (e && e.badRequest) { if (!res.headersSent) send(res, 400, { error: 'That request wasn’t readable.' }); return; }
       console.error(e); if (!res.headersSent) e && e.storage ? send(res, 507, { error: e.storageMessage }) : send(res, 500, { error: 'server error' }); }))
