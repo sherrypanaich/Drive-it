@@ -204,11 +204,11 @@ test('the phone’s drive address logs a drive, for its owner only, and can be t
 });
 
 // ---------- the assistant connector ----------
-test('an assistant needs a key, and sees the twelve tools (no shift to start)', async () => {
+test('an assistant needs a key, and sees the thirteen tools (no shift to start)', async () => {
   assert.strictEqual((await mcpCall('dik_wrong', 'tools/list')).status, 401);
   const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ana']))[1];
   const list = (await mcpCall(key, 'tools/list')).data.result.tools.map(t => t.name).sort();
-  assert.deepStrictEqual(list, ['add_cost', 'add_trip', 'car_care', 'check_batch', 'drive_status', 'drives_to_sort', 'log_batch', 'mileage_log', 'sort_drive', 'week_summary', 'what_needs_me', 'year_summary']);
+  assert.deepStrictEqual(list, ['add_cost', 'add_pay', 'add_trip', 'car_care', 'check_batch', 'drive_status', 'drives_to_sort', 'log_batch', 'mileage_log', 'sort_drive', 'week_summary', 'what_needs_me', 'year_summary']);
   const init = (await mcpCall(key, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } })).data.result;
   assert.strictEqual(init.serverInfo.name, 'drive-it');
 });
@@ -230,6 +230,15 @@ test('an assistant logs batches with no shift, and sorts a drive the phone logge
   assert.ok((await ben.col('trips')).data.docs.some(d => d.data.to === 'Bulk Barn' && d.data.km === 14));
   assert.strictEqual((await tool(key, 'sort_drive', { id: 'nope', kind: 'personal' })).isError, true);
   const y = await tool(key, 'year_summary', { year: new Date().getFullYear() }); assert.match(y.text, /20\.50/);
+  // one tap: business with no words is a delivery drive, counted straight into the logbook
+  const t1 = Date.now() - 30 * 3600e3;
+  assert.strictEqual((await ben.set('drives/tap', { start: t1, end: t1 + 900e3, odoStart: 200, odoEnd: 209.5 })).status, 200);
+  assert.match((await tool(key, 'sort_drive', { id: 'tap', kind: 'business' })).text, /business/);
+  const log = await tool(key, 'mileage_log', { year: new Date(t1).getFullYear() }); assert.match(log.text, /Stores and customers; Instacart deliveries; 9\.5 business km/);
+  // pay in one sum counts as income
+  assert.strictEqual((await tool(key, 'add_pay', { amount: 412.5, tips: 96 })).isError, false);
+  assert.strictEqual((await tool(key, 'add_pay', { amount: 10, tips: 20 })).isError, true, 'tips can’t be more than the pay');
+  assert.match((await tool(key, 'year_summary', { year: new Date().getFullYear() })).text, /433\.00/);
 });
 test('an assistant can check a batch, add a cost and a trip, and read the logbook', async () => {
   const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ben']))[1];

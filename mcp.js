@@ -362,7 +362,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       run(uid) {
         const a = all(uid), s = h.settingsFor(uid), cpk = D.costPerKm(a.costs, s), wp = D.workPeriods(a, s), today = h.localDay();
         const todays = wp.periods.filter(p => D.dayOf(p.start) === today), driving = D.live(a.drives).find(d => !d.end), unsorted = Object.values(wp.kinds).filter(k => k === 'unsorted').length;
-        const w = D.weekSummary(a, s, h.localDay(), cpk), g = D.gstWatch(a.batches, Date.now(), s.gstRegistered), odo = D.latestOdo(a);
+        const w = D.weekSummary(a, s, h.localDay(), cpk), g = D.gstWatch(D.earningsOf(a), Date.now(), s.gstRegistered), odo = D.latestOdo(a);
         const care = D.maintenance(s, odo && odo.km).filter(m => m.state === 'due' || m.state === 'soon');
         const lines = [];
         if (driving) lines.push('Driving now, since ' + clock(driving.start) + '.');
@@ -385,7 +385,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         return { text: list.length ? list.map(d => `- ${d.id}: ${d.day} ${d.from}–${d.to}${d.km ? ', ' + d.km + ' km' : ''}`).join('\n') : 'No drives to sort.', data: { drives: list } };
       } },
     { name: 'sort_drive', title: 'Mark a drive business or personal',
-      description: 'Marks a drive from drives_to_sort. kind business needs to (where) and reason (why), and puts it in the CRA logbook as a trip (km from the drive, or pass km). kind personal leaves it out of business km. Check with the person first.',
+      description: 'Marks a drive from drives_to_sort. kind business on its own is a delivery drive; with to (where) and reason (why) it goes in the logbook as a trip with those words (km from the drive, or pass km). kind personal leaves it out of business km. Check with the person first.',
       inputSchema: { type: 'object', properties: { id: { type: 'string' }, kind: { type: 'string', enum: ['business', 'personal'] }, to: { type: 'string' }, reason: { type: 'string' }, km: { type: 'number' } }, required: ['id', 'kind'] },
       run(uid, a) {
         const d = D.live(all(uid).drives).find(x => x.id === String(a.id || ''));
@@ -393,7 +393,8 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         if (a.kind === 'personal') { saved(h.saveFor(uid, [{ op: 'update', path: 'drives/' + d.id, data: { kind: 'personal' } }])); return `Marked the ${D.dayOf(d.start)} ${clock(d.start)} drive personal.`; }
         if (a.kind !== 'business') throw new Error('kind is business or personal.');
         const to = String(a.to || '').trim().slice(0, 120), reason = String(a.reason || '').trim().slice(0, 120);
-        if (!to || !reason) throw new Error('The logbook needs where (to) and why (reason).');
+        if (!to && !reason) { saved(h.saveFor(uid, [{ op: 'update', path: 'drives/' + d.id, data: { kind: 'business' } }])); return `Marked the ${D.dayOf(d.start)} ${clock(d.start)} drive business (${h.settingsFor(uid).platform} deliveries).`; }
+        if (!to || !reason) throw new Error('Give both where (to) and why (reason), or neither for a delivery drive.');
         const km = toKm(a.km, 'km', 2000) ?? D.driveKmOf(d); if (!(km > 0)) throw new Error('This drive has no km from the car. Pass km.');
         const tid = d.tripId || h.newId();
         saved(h.saveFor(uid, [{ op: 'set', path: 'trips/' + tid, data: { date: D.dayOf(d.start), to, reason, km } }, { op: 'update', path: 'drives/' + d.id, data: { kind: 'business', tripId: tid } }]));
@@ -411,6 +412,15 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         saved(h.saveFor(uid, [{ op: 'set', path: 'batches/' + h.newId(), data: b }]));
         const short = D.shortOf(b);
         return `Logged ${b.store || 'a batch'}: ${cad(b.pay)} + ${cad(b.tip)} tip${km != null ? ', ' + km + ' km' : ''}${b.minutes ? ', ' + b.minutes + ' min' : ''}.` + (short ? ` That pay is ${cad(short)} under Ontario’s minimum for ${b.minutes} minutes on a batch.` : '');
+      } },
+    { name: 'add_pay', title: 'Add pay from Instacart',
+      description: 'Records pay from the delivery app in one sum, like the weekly deposit or a cash-out, when batches aren’t logged one by one. amount in dollars (pay and tips together), tips in dollars if known (tips don’t count toward the GST/HST line), date YYYY-MM-DD (default today).',
+      inputSchema: { type: 'object', properties: { amount: { type: 'number' }, tips: { type: 'number' }, date: { type: 'string' }, note: { type: 'string' } }, required: ['amount'] },
+      run(uid, a) {
+        const p = { date: isoDay(a.date), amount: toCents(a.amount, 'amount') }; if (!(p.amount > 0)) throw new Error('amount has to be more than $0.');
+        if (a.tips != null) p.tips = toCents(a.tips, 'tips'); if (a.note) p.note = String(a.note).slice(0, 500);
+        saved(h.saveFor(uid, [{ op: 'set', path: 'pay/' + h.newId(), data: p }]));
+        return `Added pay of ${cad(p.amount)}${p.tips ? ' (tips ' + cad(p.tips) + ')' : ''} on ${p.date}.`;
       } },
     { name: 'check_batch', title: 'Is this batch worth it?', annotations: { readOnlyHint: true },
       description: 'Before accepting an offer: what it pays after gas and wear, per hour and per km, using the person’s own car costs. pay and tip in dollars, km of the trip, minutes it will take.',
@@ -487,7 +497,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         if (D.live(a1.batches).some(x => D.yearOf(x.at) === y) && D.yearSummary(y, a1, s).readings.missingStart) out.push({ kind: 'odometer', text: `Add the odometer reading for the start of ${y}.` });
         const odo = D.latestOdo(a1);
         for (const m of D.maintenance(s, odo && odo.km)) if (m.state === 'due') out.push({ kind: 'care', text: `${m.name} is due.` });
-        const g = D.gstWatch(a1.batches, Date.now(), s.gstRegistered);
+        const g = D.gstWatch(D.earningsOf(a1), Date.now(), s.gstRegistered);
         if (g.state === 'over') out.push({ kind: 'gst', text: 'Over $30,000 in four quarters: register for GST/HST.' }); else if (g.state === 'near') out.push({ kind: 'gst', text: `Close to $30,000 (${cad(g.total)}).` });
         const w = D.weekSummary(a1, s, h.localDay()); if (w.short) out.push({ kind: 'pay', text: `Batches this week paid ${cad(w.short)} under the minimum for time on them.` });
         return { text: out.length ? out.map(x => '- ' + x.text).join('\n') : 'Nothing needs you in Drive it.', data: { items: out } };

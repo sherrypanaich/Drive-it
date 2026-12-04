@@ -451,7 +451,7 @@ const validPath = p => /^[A-Za-z0-9_\-.~:@+]+(\/[A-Za-z0-9_\-.~:@+]+)*$/.test(p)
 // Everything in Drive it is private: each record carries `by`, the person it belongs to, and only they can see or
 // change it. Settings live at settings/{your id}. Only these collections exist, so the data folder can't be used as a
 // dumping ground.
-const COLLECTIONS = new Set(['shifts', 'batches', 'costs', 'trips', 'odo', 'drives']);
+const COLLECTIONS = new Set(['shifts', 'batches', 'costs', 'trips', 'odo', 'drives', 'pay']);
 function knownPath(p) {
   const s = segs(p);
   if (s[0] === 'settings') return s.length <= 2;
@@ -531,6 +531,12 @@ function recordProblem(uid, p, after) {   // -> what's wrong in plain words, or 
       if (!optional(after.km, v => within(v, 0, 2000))) return 'A drive is under 2,000 km.';
       if (after.kind != null && !['business', 'personal'].includes(after.kind)) return 'A drive is business or personal.';
       if (!optional(after.tripId, v => typeof v === 'string' && v.length <= 40)) return 'That trip isn’t one of yours.';
+      if (!shortText(after.to, 120) || !shortText(after.reason, 120)) return 'Keep where and why under 120 characters.';
+      return null;
+    case 'pay':   // pay from the app in one sum, like a weekly deposit
+      if (!isDay(after.date)) return 'Pay needs a date.';
+      if (!isCents(after.amount, 10000000) || after.amount <= 0) return 'The amount has to be more than $0 and under $100,000.';
+      if (!optional(after.tips, v => isCents(v, 10000000) && v <= after.amount)) return 'Tips are part of the amount, so they can’t be more than it.';
       return null;
     case 'odo':
       if (!isTime(after.at)) return 'A reading needs a time.';
@@ -1002,7 +1008,7 @@ async function notify(uids, message) {
 // ---------- one person's records ----------
 // Everything Drive it keeps for someone, in the shape drive.js works with.
 function recordsOf(uid) {
-  const all = { shifts: [], batches: [], costs: [], trips: [], odo: [], drives: [] };
+  const all = { shifts: [], batches: [], costs: [], trips: [], odo: [], drives: [], pay: [] };
   for (const [k, d] of Object.entries(db.docs)) {
     if (!d || d.by !== uid) continue;
     const s = segs(k); if (s.length === 2 && all[s[0]]) all[s[0]].push({ ...d, id: s[1] });
@@ -1126,7 +1132,7 @@ async function reminders(now = new Date()) {
     const odo = D.latestOdo(all);
     for (const m of D.maintenance(s, odo && odo.km)) if (m.state === 'due' && remindedKey(uid, `care-${m.key}-${m.due}`)) say.push({ title: `${m.name} due`, body: `${m.name} was due at ${Math.round(m.due).toLocaleString('en-CA')} km. Log it in Drive it when it’s done.`, tag: 'care-' + m.key });
     // the GST/HST line
-    const g = D.gstWatch(all.batches, Date.now(), s.gstRegistered);
+    const g = D.gstWatch(D.earningsOf(all), Date.now(), s.gstRegistered);
     if ((g.state === 'near' || g.state === 'over') && remindedKey(uid, 'gst-' + g.state + '-' + day.slice(0, 4))) say.push({ title: g.state === 'over' ? 'Over $30,000: register for GST/HST' : 'Close to $30,000 in sales',
       body: g.state === 'over' ? 'Your pay over four quarters passed $30,000. You have to register for GST/HST within 29 days. Open Drive it for what to do.' : `Your pay over four quarters is ${cad(g.total)}. At $30,000 you have to register for GST/HST.`, tag: 'gst' });
     for (const m of say) { await notify([uid], m).catch(e => console.error(e)); dirty = true; }
@@ -1402,7 +1408,7 @@ async function handle(req, res) {
   if (p === '/api/summary' && req.method === 'GET') {
     const y = +url.searchParams.get('year') || new Date().getFullYear();
     const all = recordsOf(uid), s = settingsFor(uid);
-    return send(res, 200, { year: y, summary: D.yearSummary(y, all, s), gst: D.gstWatch(all.batches, Date.now(), s.gstRegistered) });
+    return send(res, 200, { year: y, summary: D.yearSummary(y, all, s), gst: D.gstWatch(D.earningsOf(all), Date.now(), s.gstRegistered) });
   }
   const csv = p.match(/^\/api\/export\/(log|costs|batches)-(\d{4})\.csv$/);
   if (csv) {

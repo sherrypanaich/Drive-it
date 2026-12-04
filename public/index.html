@@ -145,7 +145,7 @@ code.addr{display:block;word-break:break-all;background:var(--surface-000);borde
 <script>
 'use strict';
 // ---------- state ----------
-const S = { me: null, db: null, shifts: [], batches: [], costs: [], trips: [], odo: [], drives: [], settings: {}, loaded: new Set(), tab: 'today', logView: 'shifts', year: new Date().getFullYear(), car: null, carBusy: false, assistants: null };
+const S = { me: null, db: null, shifts: [], batches: [], costs: [], trips: [], odo: [], drives: [], pay: [], settings: {}, loaded: new Set(), tab: 'today', logView: 'shifts', year: new Date().getFullYear(), car: null, carBusy: false, assistants: null };
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const money = c => D.money(c);
@@ -161,7 +161,7 @@ const localInput = ms => { const d = new Date(ms); d.setMinutes(d.getMinutes() -
 const fromLocalInput = v => { const t = new Date(v).getTime(); return Number.isFinite(t) ? t : null; };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
 const set = () => D.settingsOf(S.settings);
-const all = () => ({ shifts: S.shifts, batches: S.batches, costs: S.costs, trips: S.trips, odo: S.odo, drives: S.drives });
+const all = () => ({ shifts: S.shifts, batches: S.batches, costs: S.costs, trips: S.trips, odo: S.odo, drives: S.drives, pay: S.pay });
 const WP = () => D.workPeriods(all(), set());
 const live = D.live;
 const cpk = () => D.costPerKm(S.costs, set());
@@ -241,15 +241,18 @@ function viewToday() {
       <div class="btns"><button class="btn primary" data-act="batch">${svg('<path d="M12 5v14M5 12h14"/>')}Add batch</button><button class="btn" data-act="check">Is it worth it?</button></div></section>`;
     h += `<div class="sec-h">Today’s batches <button data-act="day">Details</button></div><div class="card">${tb.map(batchRow).join('')}</div>`;
   } else {
-    h += `<section class="card"><h2>${driving ? 'Driving now' : 'Ready when you are'}</h2><p class="muted small" style="margin:0">${driving ? `Since ${clock(driving.start)}. ` : ''}No shift to start: add each batch when it’s done, and every drive around them counts as business by itself.</p>
+    h += `<section class="card"><h2>${driving ? 'Driving now' : 'Ready when you are'}</h2><p class="muted small" style="margin:0">${driving ? `Since ${clock(driving.start)}. ` : ''}Your phone logs every drive. Tap Business or Personal on each one below. Pay can come in one sum each week.</p>
       ${S.carBusy ? '<p class="note">Asking the car…</p>' : carLine()}
-      <div class="btns"><button class="btn primary block" data-act="batch">${svg('<path d="M12 5v14M5 12h14"/>')}Add batch</button></div>
-      <div class="btns" style="margin-top:10px"><button class="btn" data-act="check">Is it worth it?</button><button class="btn" data-act="gas">Add gas</button></div></section>`;
+      <div class="btns"><button class="btn primary" data-act="pay">${svg('<path d="M12 5v14M5 12h14"/>')}Add pay</button><button class="btn" data-act="gas">Add gas</button></div>
+      <div class="btns" style="margin-top:10px"><button class="btn" data-act="check">Is it worth it?</button><button class="btn" data-act="batch">Add a batch</button></div></section>`;
   }
+  const ts = toSort();
+  if (ts.length) h += `<h2 style="font:600 20px/26px var(--font-display);margin:24px 2px 0">Drives to sort (${ts.length})</h2>` + sortList(ts.slice(0, 12)) + (ts.length > 12 ? `<div class="btns"><button class="btn block" data-act="drives">See all ${ts.length}</button></div>` : '');
+  else if (live(S.drives).length) h += `<p class="note" style="margin-top:18px">All drives sorted.</p>`;
   h += `<div class="sec-h">This week <button data-act="week">See days</button></div><section class="card">
-    <div class="stats"><div class="stat"><small>Earned</small><b>${money(w.earned)}</b></div><div class="stat ${w.perHour == null ? '' : w.perHour >= s.goalPerHour ? 'good' : w.perHour < D.minWageFor(today()).cents ? 'bad' : ''}"><small>Real pay / hour</small><b>${w.perHour != null ? money(w.perHour) : '–'}</b></div>
+    <div class="stats"><div class="stat"><small>Earned</small><b>${money(w.earned)}</b></div>${w.batches ? `<div class="stat ${w.perHour == null ? '' : w.perHour >= s.goalPerHour ? 'good' : w.perHour < D.minWageFor(today()).cents ? 'bad' : ''}"><small>Real pay / hour</small><b>${w.perHour != null ? money(w.perHour) : '–'}</b></div>` : `<div class="stat"><small>Left per business km</small><b>${w.businessKm > 0 ? money(Math.round(w.net / w.businessKm)) : '–'}</b></div>`}
     <div class="stat"><small>Business km</small><b>${km(w.businessKm)}</b></div><div class="stat"><small>Set aside for tax</small><b>${money(w.setAside)}</b></div></div>
-    <p class="note">Real pay is after gas (${c.gas}¢/km${c.from === 'fill-ups' ? ', from your fill-ups' : ', estimated'}) and wear (${c.wear}¢/km). ${w.shifts} day${w.shifts === 1 ? '' : 's'} of work, ${w.hours.toFixed(1)} h.</p></section>`;
+    <p class="note">Real pay is after gas (${c.gas}¢/km${c.from === 'fill-ups' ? ', from your fill-ups' : ', estimated'}) and wear (${c.wear}¢/km). ${w.batches ? `${w.shifts} day${w.shifts === 1 ? '' : 's'} of work, ${w.hours.toFixed(1)} h.` : `${w.drives || 0} business drive${w.drives === 1 ? '' : 's'}. Add batches if you want pay per hour.`}</p></section>`;
   const al = alerts();
   if (al.length) h += `<div class="sec-h">Needs you</div>` + al.join('');
   return h;
@@ -261,11 +264,9 @@ function alerts() {
   if (live(S.batches).some(x => D.yearOf(x.at) === y) && D.yearSummary(y, a, s).readings.missingStart) out.push(alertBox('', `Odometer for the start of ${y}`, 'The CRA asks for the reading at the start of the year. Add the closest one you have.', 'odo', 'Add'));
   const odo = D.latestOdo(a);
   for (const m of D.maintenance(s, odo && odo.km)) if (m.state === 'due' || m.state === 'soon') out.push(alertBox(m.state === 'due' ? 'bad' : '', m.name + (m.state === 'due' ? ' is due' : ` in ${m.left.toLocaleString('en-CA')} km`), `Every ${m.every.toLocaleString('en-CA')} km.`, 'care:' + m.key, 'Done'));
-  const g = D.gstWatch(S.batches, Date.now(), s.gstRegistered);
+  const g = D.gstWatch(D.earningsOf(all()), Date.now(), s.gstRegistered);
   if (g.state === 'over') out.push(alertBox('bad', 'Over $30,000: register for GST/HST', 'You passed the small-supplier line over four quarters. Register within 29 days, then add your number in the Instacart app (Account, Tax identification).', 'tab:money', 'Details'));
   else if (g.state === 'near') out.push(alertBox('', 'Close to the $30,000 GST/HST line', `${money(g.total)} over the last four quarters.`, 'tab:money', 'Details'));
-  const unsorted = Object.values(WP().kinds).filter(k => k === 'unsorted').length;
-  if (unsorted) out.push(alertBox('', `${unsorted} drive${unsorted === 1 ? '' : 's'} to sort`, 'Business drives go in the logbook. Personal ones only count in the year’s total.', 'drives', 'Sort'));
   const w = D.weekSummary(a, s, today()); if (w.short) out.push(alertBox('', `Paid ${money(w.short)} under the minimum this week`, `Ontario’s minimum for time on a batch is ${money(D.minWageFor(today()).cents)}/h, tips not counted. Instacart must top it up.`, null));
   return out;
 }
@@ -404,12 +405,13 @@ function viewLog() {
   }
   if (v === 'drives') {
     const kinds = WP().kinds, list = live(S.drives).sort((a, b) => b.start - a.start), open = list.filter(d => kinds[d.id] === 'unsorted');
-    h += `<p class="note">Every drive your phone noticed, from joining the car’s Bluetooth to leaving it${S.me.homeLinked ? ', with the odometer from the car' : ''}. Drives during, between, just before and just after your batches are work by themselves. Mark the others business or personal.</p>`;
+    h += `<p class="note">Every drive your phone noticed, from joining the car’s Bluetooth to leaving it${S.me.homeLinked ? ', with the odometer from the car' : ''}. Tap Business or Personal. Tap a drive to change it later.</p>`;
     if (!S.me.driveHook) h += `<div class="btns"><button class="btn primary block" data-act="hook">Set it up on your iPhone</button></div>`;
     if (!list.length) return h + `<div class="empty" style="margin-top:14px">No drives yet.</div>`;
-    if (open.length) h += `<div class="sec-h">To sort (${open.length})</div><div class="card">${open.map(d => driveRow(d, kinds)).join('')}</div>`;
+    if (open.length) h += `<h2 style="font:600 20px/26px var(--font-display);margin:20px 2px 0">To sort (${open.length})</h2>` + sortList(open);
     const rest = list.filter(d => !open.includes(d)).slice(0, 150);
     const days = {}; for (const d of rest) (days[D.dayOf(d.start)] = days[D.dayOf(d.start)] || []).push(d);
+    if (rest.length) h += `<h2 style="font:600 20px/26px var(--font-display);margin:24px 2px 0">Sorted</h2>`;
     for (const [dd, ds] of Object.entries(days)) h += `<div class="sec-h">${dayName(dd)} <span class="small" style="text-transform:none;letter-spacing:0">${ds.length} drive${ds.length === 1 ? '' : 's'} · ${km(ds.reduce((s1, d) => s1 + (driveKm(d) || 0), 0))}</span></div><div class="card" style="padding:4px 18px">${ds.map(d => driveRow(d, kinds, true)).join('')}</div>`;
     return h;
   }
@@ -482,28 +484,63 @@ function driveRow(d, kinds, timeOnly) {
   if (timeOnly) return `<button class="row" data-drive="${esc(d.id)}" style="min-height:48px;padding:8px 0"><div class="t"><span style="color:var(--ink)">${clock(d.start)}${mins != null ? ', ' + mins + ' min' : ''} ${tag}</span></div><div class="r"><b style="font-size:16px">${driveKm(d) != null ? km(driveKm(d)) : '–'}</b></div></button>`;
   return `<button class="row" data-drive="${esc(d.id)}"><div class="t"><b>${dayName(D.dayOf(d.start))}</b><span>${clock(d.start)}${mins != null ? ', ' + mins + ' min' : ''} ${tag}</span></div><div class="r"><b>${driveKm(d) != null ? km(driveKm(d)) : '–'}</b></div></button>`;
 }
+// one tap: a delivery drive is business with Instacart's reason; where and why are only for something else (buying bags)
+async function markDrives(list, kind) {
+  const ops = [];
+  for (const d of list) { ops.push({ op: 'update', path: 'drives/' + d.id, data: { kind, tripId: null } }); if (d.tripId) ops.push({ op: 'delete', path: 'trips/' + d.tripId }); }
+  if (!ops.length) return;
+  const back = list.map(d => ({ op: 'set', path: 'drives/' + d.id, data: strip(d) }));
+  if (await saveMany(ops)) toast(`${list.length === 1 ? 'Drive' : list.length + ' drives'} marked ${kind}.`, () => saveMany(back));
+}
+function driveSortRow(d) {
+  const k = driveKm(d), mins = d.end ? Math.round((d.end - d.start) / 60e3) : null;
+  return `<div class="row" style="cursor:default"><button class="t" data-drive="${esc(d.id)}" style="background:none;border:0;text-align:left;padding:0;cursor:pointer;color:inherit;font:inherit"><b>${clock(d.start)}</b><span>${k != null ? km(k) : 'no km yet'}${mins != null ? ', ' + mins + ' min' : ''}</span></button>
+    <button class="btn sm" data-mark="personal" data-id="${esc(d.id)}" style="padding:0 12px">Personal</button><button class="btn sm primary" data-mark="business" data-id="${esc(d.id)}" style="padding:0 12px;box-shadow:none">Business</button></div>`;
+}
+function sortList(list) {
+  const days = {}; for (const d of list) (days[D.dayOf(d.start)] = days[D.dayOf(d.start)] || []).push(d);
+  return Object.entries(days).map(([dd, ds]) => `<div class="sec-h">${dayName(dd)} <button data-mark-day="${dd}">All business</button></div><div class="card" style="padding:4px 16px">${ds.sort((a, b) => a.start - b.start).map(driveSortRow).join('')}</div>`).join('');
+}
+const toSort = () => { const k = WP().kinds; return live(S.drives).filter(d => k[d.id] === 'unsorted').sort((a, b) => b.start - a.start); };
 function driveSheet(d) {
-  const k = driveKm(d), trip = d.tripId && S.trips.find(t => t.id === d.tripId);
+  const k = driveKm(d), trip = d.tripId && S.trips.find(t => t.id === d.tripId), kind = WP().kinds[d.id];
+  const auto = ['work', 'shift', 'to-work', 'home'].includes(kind);
   sheet(`${sheetHead('Drive on ' + dayName(D.dayOf(d.start)), `${clock(d.start)}${d.end ? ' to ' + clock(d.end) : ', still going'}${k != null ? ' · ' + km(k) : ''}${d.odoStart != null ? ` · odometer ${Math.round(d.odoStart)}${d.odoEnd != null ? '–' + Math.round(d.odoEnd) : ''}` : ''}`)}
-    ${['work', 'shift', 'to-work', 'home'].includes(WP().kinds[d.id]) ? `<p>${WP().kinds[d.id] === 'to-work' ? 'Your drive to the first store' : WP().kinds[d.id] === 'home' ? 'Your drive home after the last batch' : 'Driven while you were working'}, so it’s business and already in the logbook.</p><div class="foot"><button class="btn" id="pers">It was personal</button><button class="btn primary" data-close>Close</button></div>` : `
-    <p class="muted small" style="margin:8px 0 0">${d.kind === 'business' ? 'Marked business' + (trip ? `: ${esc(trip.to)}, ${esc(trip.reason)}` : '') + '.' : d.kind === 'personal' ? 'Marked personal. It counts only in the year’s total km.' : 'Was it for work? Business drives go in the logbook as a trip.'}</p>
-    <label class="f" for="to">Where to</label><input class="in" id="to" maxlength="120" value="${esc(trip ? trip.to : '')}">
-    <label class="f" for="why">Why <small>the business reason</small></label><input class="in" id="why" maxlength="120" value="${esc(trip ? trip.reason : '')}" placeholder="Bought insulated bags">
-    <label class="f" for="km">Km</label><input class="in" id="km" inputmode="decimal" value="${esc(trip ? trip.km : k ?? '')}">
-    <p class="err" role="alert"></p>
+    <p class="muted small" style="margin:8px 0 0">${auto ? 'Business: it lines up with your batches.' : kind === 'trip' ? `Business: ${esc(trip ? trip.to + ', ' + trip.reason : 'a trip')}.` : kind === 'business' ? `Business: ${esc(d.to || set().platform + ' deliveries')}.` : kind === 'personal' ? 'Personal. It only counts in the year’s total km.' : 'Business or personal?'}</p>
     <div class="foot"><button class="btn" id="pers">Personal</button><button class="btn primary" id="biz">Business</button></div>
-    <div class="btns"><button class="btn sm danger" id="del">Delete drive</button></div>`}`, el => {
+    <details style="margin-top:14px"${trip ? ' open' : ''}><summary class="small"><b>Not a delivery drive?</b> Say where and why (buying bags, the garage)</summary>
+      <label class="f" for="to">Where to</label><input class="in" id="to" maxlength="120" value="${esc(trip ? trip.to : '')}">
+      <label class="f" for="why">Why</label><input class="in" id="why" maxlength="120" value="${esc(trip ? trip.reason : '')}" placeholder="Bought insulated bags">
+      <p class="err" role="alert"></p><div class="btns"><button class="btn" id="trip">Save as a business trip</button></div></details>
+    <div class="btns"><button class="btn sm danger" id="del">Delete drive</button></div>`, el => {
     const q = s => el.querySelector(s);
-    q('#pers').onclick = async () => { const ops = [{ op: 'update', path: 'drives/' + d.id, data: { kind: 'personal', tripId: null } }]; if (d.tripId) ops.push({ op: 'delete', path: 'trips/' + d.tripId }); if (await saveMany(ops)) { closeSheet(); toast('Marked personal.'); } };
-    if (!q('#biz')) return;
-    q('#biz').onclick = async () => {
-      const to = q('#to').value.trim(), why = q('#why').value.trim(), n = numOrNull(q('#km').value);
-      if (!to || !why) return errBox(el).textContent = 'The logbook needs where you went and why.';
-      if (n == null || Number.isNaN(n) || n <= 0) return errBox(el).textContent = 'Type the km.';
+    q('#pers').onclick = async () => { closeSheet(); await markDrives([d], 'personal'); };
+    q('#biz').onclick = async () => { closeSheet(); await markDrives([d], 'business'); };
+    q('#trip').onclick = async () => {
+      const to = q('#to').value.trim(), why = q('#why').value.trim();
+      if (!to || !why) return errBox(el).textContent = 'Say where you went and why.';
+      if (!(k > 0)) return errBox(el).textContent = 'This drive has no km from the car. Add it under Trips instead.';
       const tid = d.tripId || newId();
-      if (await saveMany([{ op: 'set', path: 'trips/' + tid, data: { date: D.dayOf(d.start), to, reason: why, km: Math.round(n * 10) / 10 } }, { op: 'update', path: 'drives/' + d.id, data: { kind: 'business', tripId: tid } }])) { closeSheet(); toast('In the logbook.'); }
+      if (await saveMany([{ op: 'set', path: 'trips/' + tid, data: { date: D.dayOf(d.start), to, reason: why, km: k } }, { op: 'update', path: 'drives/' + d.id, data: { kind: 'business', tripId: tid } }])) { closeSheet(); toast('In the logbook.'); }
     };
     q('#del').onclick = async () => { const ops = [{ op: 'delete', path: 'drives/' + d.id }]; if (d.tripId) ops.push({ op: 'delete', path: 'trips/' + d.tripId }); if (await saveMany(ops)) { closeSheet(); toast('Deleted.'); } };
+  });
+}
+function paySheet(o) {
+  const isNew = !o; o = o || { date: today() };
+  sheet(`${sheetHead(isNew ? 'Add pay' : 'Pay', 'What Instacart paid you in one sum, like the weekly deposit. Add batches one by one instead only if you want the detail.')}
+    <div class="grid2"><div><label class="f" for="amt">Amount ($) <small>pay and tips</small></label><input class="in" id="amt" inputmode="decimal" value="${esc(dollars(o.amount))}"></div>
+    <div><label class="f" for="tp">Of it, tips ($) <small>if you know</small></label><input class="in" id="tp" inputmode="decimal" value="${esc(dollars(o.tips))}"></div></div>
+    <label class="f" for="dt">Date</label><input class="in" id="dt" type="date" value="${esc(o.date)}">
+    <p class="err" role="alert"></p>
+    <div class="foot">${isNew ? '<button class="btn" data-close>Cancel</button>' : '<button class="btn danger" id="del">Delete</button>'}<button class="btn primary" id="go">${isNew ? 'Add' : 'Save'}</button></div>`, el => {
+    el.querySelector('#go').onclick = async () => {
+      const amt = cents(el.querySelector('#amt').value), tp = el.querySelector('#tp').value.trim() ? cents(el.querySelector('#tp').value) : null, dt = el.querySelector('#dt').value;
+      if (!amt) return errBox(el).textContent = 'Type the amount, like 412.50.';
+      if (el.querySelector('#tp').value.trim() && (tp == null || tp > amt)) return errBox(el).textContent = 'Tips are part of the amount.';
+      if (await save('pay/' + (o.id || newId()), { date: dt, amount: amt, ...(tp ? { tips: tp } : {}) })) { closeSheet(); toast('Pay saved.'); }
+    };
+    const del = el.querySelector('#del'); if (del) del.onclick = async () => { const keep = strip(o); if (await saveMany([{ op: 'delete', path: 'pay/' + o.id }])) { closeSheet(); toast('Deleted.', () => save('pay/' + o.id, keep)); } };
   });
 }
 async function hookSheet() {
@@ -568,7 +605,7 @@ function odoSheet(r) {
 
 // ---------- Taxes ----------
 function viewMoney() {
-  const s = set(), y = S.year, a = all(), r = D.yearSummary(y, a, s), g = D.gstWatch(S.batches, Date.now(), s.gstRegistered);
+  const s = set(), y = S.year, a = all(), r = D.yearSummary(y, a, s), g = D.gstWatch(D.earningsOf(all()), Date.now(), s.gstRegistered);
   const years = [...new Set([new Date().getFullYear(), ...live(S.shifts).map(x => D.yearOf(x.start)), ...live(S.costs).map(c => D.yearOf(c.date))])].sort((a, b) => b - a);
   let h = `<header class="top"><h1>Taxes<small>Estimates for the T2125 form, not tax advice</small></h1><button class="icon-btn noprint" data-act="print" aria-label="Print">${svg('<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/>')}</button></header>
     <div class="chips noprint" role="group" aria-label="Year">${years.map(yy => `<button class="chip" data-year="${yy}" aria-pressed="${yy === y}">${yy}</button>`).join('')}</div>
@@ -579,7 +616,9 @@ function viewMoney() {
   if (r.readings.missingStart || r.readings.missingEnd) h += alertBox('', 'The logbook is missing an odometer reading', `${r.readings.missingStart ? 'Start of the year. ' : ''}${r.readings.missingEnd ? 'End of the year. ' : ''}The business-use % needs both.`, 'odo', 'Add');
   h += `<div class="sec-h">Kilometres</div><section class="card"><div class="kv"><span>Business km</span><b>${km(r.km.business)}</b></div><div class="kv"><span>Total km (odometer ${r.readings.first ? km(r.readings.first.km) + ' → ' + km(r.readings.last.km) : 'not read yet'})</span><b>${km(r.km.total)}</b></div>
     <div class="kv"><span class="muted">On batches</span><span>${km(r.km.batch)}</span></div><div class="kv"><span class="muted">Between batches ${s.claimBetween ? '' : '(not counted)'}</span><span>${km(r.km.between)}</span></div>
-    <div class="kv"><span class="muted">Getting there and home ${s.claimCommute ? '' : '(not counted)'}</span><span>${km(r.km.commute)}</span></div><div class="kv"><span class="muted">Other trips</span><span>${km(r.km.trips)}</span></div></section>`;
+    <div class="kv"><span class="muted">Getting there and home ${s.claimCommute ? '' : '(not counted)'}</span><span>${km(r.km.commute)}</span></div><div class="kv"><span class="muted">Drives you marked business</span><span>${km(r.km.drives)}</span></div><div class="kv"><span class="muted">Other trips</span><span>${km(r.km.trips)}</span></div></section>`;
+  const pays = live(S.pay).filter(o => D.yearOf(o.date) === y).sort((a1, b1) => b1.date.localeCompare(a1.date));
+  h += `<div class="sec-h">Pay from ${esc(s.platform)} <button data-act="pay">Add</button></div><section class="card">${pays.length ? pays.slice(0, 60).map(o => `<button class="row" data-pay="${esc(o.id)}"><div class="t"><b>${dayName(o.date)}</b><span>${o.tips ? 'tips ' + money(o.tips) : 'pay and tips'}</span></div><div class="r"><b>${money(o.amount)}</b></div></button>`).join('') : '<p class="muted small" style="margin:0">Add what Instacart pays you each week (the deposit), or ask your assistant to add it from a screenshot. Batches you add count too.</p>'}</section>`;
   h += `<div class="sec-h">Expenses</div><section class="card"><table class="lines"><tr><th>What</th><th>Paid</th><th>Counts</th></tr>
     ${r.lines.map(l => `<tr><td>${esc(l.name)}${l.capped ? ' <span class="pill">CRA limit</span>' : ''}</td><td>${money(l.paid)}</td><td>${money(l.claim)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">No costs yet. Add them on the Car page.</td></tr>'}
     <tr><td>Depreciation (CCA${r.cca.cls ? ', Class ' + r.cca.cls : ''})</td><td></td><td>${money(r.cca.claim)}</td></tr>
@@ -718,6 +757,12 @@ const later = () => { if (renderQueued) return; renderQueued = true; requestAnim
 setInterval(() => { const t = $('#timer'), sh = openShift(); if (t && sh) t.textContent = dur((Date.now() - sh.start) / 3600e3); }, 15000);
 
 document.addEventListener('click', e => {
+  const mk = e.target.closest('[data-mark],[data-mark-day],[data-pay]');
+  if (mk && !mk.closest('.sheet')) {
+    if (mk.dataset.pay) return paySheet(S.pay.find(x => x.id === mk.dataset.pay));
+    if (mk.dataset.markDay) return markDrives(toSort().filter(d => D.dayOf(d.start) === mk.dataset.markDay), 'business');
+    const d = S.drives.find(x => x.id === mk.dataset.id); if (d) markDrives([d], mk.dataset.mark); return;
+  }
   const t = e.target.closest('[data-tab],[data-act],[data-log],[data-year],[data-shift],[data-trip],[data-odo],[data-cost],[data-edit-batch],[data-drive]'); if (!t || t.closest('.sheet')) return;
   if (t.dataset.tab) { S.tab = t.dataset.tab; render(); scrollTo(0, 0); if ((S.tab === 'car') && S.me.homeLinked && !S.car) readCar(false); return; }
   if (t.dataset.log) { S.logView = t.dataset.log; return render(); }
@@ -730,6 +775,7 @@ document.addEventListener('click', e => {
   if (t.dataset.editBatch) return batchSheet(S.batches.find(x => x.id === t.dataset.editBatch));
   const a = t.dataset.act;
   if (a === 'batch') return batchSheet(null, null);
+  if (a === 'pay') return paySheet();
   if (a === 'day') { const p = WP().periods.filter(x => D.dayOf(x.start) === today()).pop(); return p ? workSheet(p) : null; }
   if (a === 'check') return checkSheet();
   if (a === 'gas') return costSheet(null, 'gas');
@@ -755,12 +801,12 @@ document.addEventListener('click', e => {
     const id = await user.id(); const me = await fetch('/api/me').then(r => r.json()).catch(() => ({ uid: id, name: '', version: '' }));
     S.me = { uid: id, name: me.name || '', version: me.version || '', homeLinked: !!me.homeLinked, isOwner: !!me.isOwner, driveHook: !!me.driveHook };
   } catch (e) { $('#main').innerHTML = `<div class="loading">Couldn’t open Drive it. ${esc(e.message || '')}<br><a href="/login">Sign in</a></div>`; return; }
-  const need = ['shifts', 'batches', 'costs', 'trips', 'odo', 'drives'];
+  const need = ['shifts', 'batches', 'costs', 'trips', 'odo', 'drives', 'pay'];
   for (const name of need) S.db.collection(name).onSnapshot(snap => { S[name] = snap.docs.map(d => ({ ...d.data(), id: d.id })); S.loaded.add(name); if (S.loaded.size >= need.length) later(); });
   S.db.doc('settings/' + S.me.uid).onSnapshot(snap => { S.settings = snap.exists ? snap.data() : {}; S.loaded.add('settings'); later(); });
   if (S.me.homeLinked) readCar(false);
   const q = new URLSearchParams(location.search).get('do');
-  if (q) { history.replaceState(null, '', '/'); const go = () => { if (S.loaded.size < 6) return setTimeout(go, 200); if (q === 'batch') batchSheet(null, null); if (q === 'gas') costSheet(null, 'gas'); if (q === 'check') checkSheet(); }; go(); }
+  if (q) { history.replaceState(null, '', '/'); const go = () => { if (S.loaded.size < 7) return setTimeout(go, 200); if (q === 'batch') batchSheet(null, null); if (q === 'gas') costSheet(null, 'gas'); if (q === 'check') checkSheet(); }; go(); }
   if ('serviceWorker' in navigator) try { swReg = await navigator.serviceWorker.register('/sw.js'); } catch {}
   addEventListener('hs-offline', () => { const p = $('#netpill'); p.hidden = false; p.textContent = 'Offline: changes are kept and sent when the laptop answers'; });
   addEventListener('hs-online', () => { $('#netpill').hidden = true; });

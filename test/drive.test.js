@@ -252,3 +252,15 @@ test('a stop on the way home (gas, a coffee) still counts as getting home; a dri
   const { kinds } = D.workPeriods(all, D.settingsOf({}));
   assert.strictEqual(kinds.d3, 'home'); assert.strictEqual(kinds.g1, 'home'); assert.strictEqual(kinds.g2, 'unsorted');
 });
+test('drives tapped business count in the year, the week and the logbook; weekly pay counts as income, tips kept apart', () => {
+  const all = { shifts: [], batches: [], costs: [], trips: [], odo: [{ at: M('2027-01-01T12:00:00Z'), km: 1000 }, { at: M('2027-12-31T12:00:00Z'), km: 1100 }],
+    drives: [{ id: 'a', start: M('2027-04-06T14:00:00Z'), end: M('2027-04-06T14:20:00Z'), km: 12, kind: 'business' }, { id: 'b', start: M('2027-04-06T20:00:00Z'), end: M('2027-04-06T20:20:00Z'), km: 8, kind: 'personal' }],
+    pay: [{ id: 'p', date: '2027-04-07', amount: 50000, tips: 12000 }] };
+  const y = D.yearSummary(2027, all, D.settingsOf({}));
+  assert.strictEqual(y.km.drives, 12); assert.strictEqual(y.km.business, 12); assert.strictEqual(y.income, 50000); assert.strictEqual(y.usePct, 0.12);
+  const w = D.weekSummary(all, D.settingsOf({}), '2027-04-06');
+  assert.strictEqual(w.earned, 50000); assert.strictEqual(w.businessKm, 12); assert.strictEqual(w.drives, 1);
+  const rows = D.logRows(2027, all, D.settingsOf({}));
+  assert.deepStrictEqual(rows.map(r => [r.kind, r.km, r.reason]), [['drive', 12, 'Instacart deliveries']]);
+  assert.strictEqual(D.gstWatch(D.earningsOf(all), M('2027-05-01T12:00:00Z')).total, 38000, 'tips don’t count toward $30,000');
+});

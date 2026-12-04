@@ -139,7 +139,7 @@
     const work = periods.filter(p => p.derived);
     for (const d of drives) {
       const a = num(d.start), z = num(d.end) || a;
-      if (d.kind === 'business' || d.kind === 'personal') { kinds[d.id] = d.tripId ? 'trip' : d.kind; continue; }
+      if (d.kind === 'business' || d.kind === 'personal') { kinds[d.id] = d.tripId ? 'trip' : d.kind; continue; }   // your tap wins
       const sh = periods.find(p => !p.derived && (d.shiftId === p.id || (a < (num(p.end) || Date.now()) && z > num(p.start))));
       if (sh) { kinds[d.id] = 'shift'; sh.drives.push(d); continue; }
       const w = work.find(p => a < p.end && z > p.start);
@@ -163,6 +163,10 @@
     }
     return { periods: periods.sort((a, b) => num(a.start) - num(b.start)), kinds };
   }
+  // Drives you tapped Business (not turned into a trip with its own where and why)
+  const businessDrives = (all, s) => { const { kinds } = workPeriods(all, s); return live(all.drives || []).filter(d => kinds[d.id] === 'business'); };
+  // What Instacart paid: batches you added, and pay you added in one sum (a weekly deposit). Tips are kept apart.
+  const earningsOf = all => [...live(all.batches), ...live(all.pay || []).map(o => ({ id: o.id, at: new Date(o.date + 'T12:00:00').getTime(), pay: Math.max(0, cents(o.amount) - cents(o.tips)), tip: cents(o.tips) }))];
   const businessKmOf = (k, s) => km1(k.batch + (s.claimBetween !== false ? k.between : 0) + (s.claimCommute ? k.commute : 0));
   const hoursOf = (shift, now = Date.now()) => Math.max(0, (num(shift.end) || now) - num(shift.start)) / 3600e3;
   function shiftSummary(shift, batches, settings, cpk) {
@@ -257,7 +261,8 @@
     const costs = live(all.costs).filter(c => yearOf(c.date) === year);
     let businessKm = 0, batchKm = 0, betweenKm = 0, commuteKm = 0, hours = 0;
     for (const sh of shifts) { const k = shiftKm(sh, sh.batches); businessKm += businessKmOf(k, s); batchKm += k.batch; betweenKm += k.between; commuteKm += k.commute; hours += hoursOf(sh, now); }
-    const tripKm = sum(trips, t => t.km); businessKm = km1(businessKm + tripKm);
+    const tripKm = sum(trips, t => t.km), bizDrives = businessDrives(all, s).filter(d => yearOf(num(d.start)) === year), driveKm = km1(sum(bizDrives, driveKmOf));
+    businessKm = km1(businessKm + tripKm + driveKm);
     const readings = readingsIn(year, all);
     const first = readings[0], last = readings[readings.length - 1];
     const totalKm = readings.length >= 2 ? km1(last.km - first.km) : 0;
@@ -267,7 +272,8 @@
     const missingStart = !first || dayOf(first.at) > addDays(begin, 14);
     const yearOver = dayOf(now) > `${year}-12-31`;
     const missingEnd = yearOver && (!last || dayOf(last.at) < `${year}-12-17`);
-    const pay = cents(sum(batches, b => b.pay)), tip = cents(sum(batches, b => b.tip)), income = pay + tip + cents(sum(live(all.other || []).filter(o => yearOf(o.date) === year), o => o.amount));
+    const pay = cents(sum(batches, b => b.pay)), tip = cents(sum(batches, b => b.tip)), paid = live(all.pay || []).filter(o => yearOf(o.date) === year),
+      income = pay + tip + cents(sum(paid, o => o.amount));
     // costs, line by line
     const lim = limitsFor(yearOf(s.car.businessStart) || year), months = monthsOfBusiness(year, s);
     const lines = {};
@@ -292,7 +298,8 @@
     const cpp = cppOn(net, year, s.jobIncome);
     const tax = Math.max(0, Math.round(net * num(s.setAsidePct, 25) / 100));
     return { year, shifts: shifts.length, batches: batches.length, hours: Math.round(hours * 10) / 10, pay, tip, income,
-      km: { business: businessKm, total: totalKm, batch: km1(batchKm), between: km1(betweenKm), commute: km1(commuteKm), trips: km1(tripKm) },
+      km: { business: businessKm, total: totalKm, batch: km1(batchKm), between: km1(betweenKm), commute: km1(commuteKm), trips: km1(tripKm), drives: driveKm },
+      drives: bizDrives.length, deposits: cents(sum(paid, o => o.amount)),
       usePct, usePctText: pct(usePct) + '%', readings: { first: first || null, last: last || null, count: readings.length, missingStart, missingEnd },
       lines: Object.values(lines).sort((a, b) => b.claim - a.claim), cca, expenses, net, cpp, tax, setAside: Math.max(0, cpp + tax),
       perHour: hours > 0 ? Math.round((income - sum(Object.values(lines).filter(l => l.kind === 'gas'), l => l.paid)) / hours) : null };
@@ -380,9 +387,12 @@
         odoStart: num(sh.odoStart) || null, odoEnd: num(sh.odoEnd) || null, km: businessKmOf(k, s), totalKm: k.total,
         batchKm: k.batch, betweenKm: k.between, commuteKm: k.commute });
     }
+    for (const d of businessDrives(all, s).filter(x => yearOf(num(x.start)) === +year))
+      rows.push({ date: dayOf(num(d.start)), kind: 'drive', id: d.id, destination: String(d.to || 'Stores and customers'), reason: String(d.reason || `${s.platform} deliveries`),
+        odoStart: num(d.odoStart) || null, odoEnd: num(d.odoEnd) || null, km: driveKmOf(d), totalKm: driveKmOf(d), time: num(d.start) });
     for (const t of live(all.trips).filter(x => yearOf(x.date) === +year))
       rows.push({ date: t.date, kind: 'trip', id: t.id, destination: String(t.to || ''), reason: String(t.reason || 'Business'), odoStart: null, odoEnd: null, km: km1(t.km), totalKm: km1(t.km) });
-    return rows.sort((a, b) => a.date.localeCompare(b.date));
+    return rows.sort((a, b) => a.date.localeCompare(b.date) || num(a.time) - num(b.time));
   }
   const csvCell = v => { const t = v == null ? '' : String(v); return /^[=+\-@\t\r]/.test(t) ? `"'${t.replace(/"/g, '""')}"` : /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
   const toCsv = (head, rows) => [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
@@ -397,12 +407,21 @@
       t.batches += x.batches; t.hours += x.hours; t.earned += x.earned; t.tip += x.tip; t.gas += x.gas; t.wear += x.wear; t.net += x.net; t.km += x.km.total; t.businessKm += x.businessKm; t.setAside += x.setAside;
       for (const b of sh.batches) t.short += shortOf(b);
     }
+    const c = cpk || costPerKm(all.costs || [], settings), pctAside = num(settingsOf(settings).setAsidePct, 25) / 100;
+    for (const d of businessDrives(all, settings)) {
+      const dd = dayOf(num(d.start)); if (dd < start || dd >= end) continue;
+      const k = driveKmOf(d), gas = Math.round(k * c.gas), wear = Math.round(k * c.wear);
+      t.km += k; t.businessKm += k; t.drives = (t.drives || 0) + 1; t.gas += gas; t.wear += wear; t.net -= gas + wear; t.setAside -= Math.round(gas * pctAside);
+      t.hours += Math.max(0, (num(d.end) || num(d.start)) - num(d.start)) / 3600e3;
+    }
+    for (const o of live(all.pay || [])) if (o.date >= start && o.date < end) { t.earned += cents(o.amount); t.tip += cents(o.tips); t.net += cents(o.amount); t.setAside += Math.round(cents(o.amount) * pctAside); }
+    t.setAside = Math.max(0, t.setAside);
     t.hours = Math.round(t.hours * 100) / 100; t.km = km1(t.km); t.businessKm = km1(t.businessKm);
     t.perHour = t.hours > 0.05 ? Math.round(t.net / t.hours) : null;
     return t;
   }
 
-  return { LIMITS, CPP, MIN_WAGE, GST_LINE, KINDS, DEFAULTS, limitsFor, cppFor, settingsOf, costPerKm, shiftKm, shiftSummary, workPeriods, driveKmOf, batchCheck, minWageFor, shortOf,
+  return { LIMITS, CPP, MIN_WAGE, GST_LINE, KINDS, DEFAULTS, limitsFor, cppFor, settingsOf, costPerKm, shiftKm, shiftSummary, workPeriods, driveKmOf, businessDrives, earningsOf, batchCheck, minWageFor, shortOf,
     yearSummary, ccaFor, cppOn, gstWatch, maintenance, latestOdo, bestTimes, byStore, logRows, toCsv, weekSummary, weekStart, readingsIn, groupBatches,
     dayOf, yearOf, addDays, money, pct, live };
 });

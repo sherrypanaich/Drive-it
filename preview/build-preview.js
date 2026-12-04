@@ -9,25 +9,22 @@ const drive = fs.readFileSync(path.join(root, 'drive.js'), 'utf8');
 const fake = `<script>
 (function () {
   'use strict';
-  var KEY = 'drive-it-preview-v2', H = 3600e3, now = Date.now(), uid = 'u_sherry';
+  var KEY = 'drive-it-preview-v3', H = 3600e3, now = Date.now(), uid = 'u_sherry';
   var day = function (n) { var d = new Date(now - n * 24 * H); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
   function sample() {
     var docs = {}, odo = 41150, stores = ['Costco', 'Loblaws', 'Shoppers Drug Mart', 'Real Canadian Superstore', 'Sobeys', 'No Frills'];
     docs['odo/o1'] = { at: new Date(new Date().getFullYear(), 0, 1, 12).getTime(), km: 39020, why: 'year start' };
     var ID = 0, drive = function (a, z, km, extra) { var x = { by: uid, start: a, end: z, odoStart: odo, odoEnd: Math.round((odo + km) * 10) / 10, km: km }; for (var k in extra || {}) x[k] = extra[k]; docs['drives/v' + (++ID)] = x; odo = x.odoEnd; };
-    for (var d = 20; d >= 1; d--) {
-      if (d % 3 === 0) continue;
-      var t0 = now - d * 24 * H - (d % 2 ? 7 : 4) * H, n = 3 + (d % 3), b, t = t0;
-      drive(t, t + 14 * 60e3, 8.5); t += 20 * 60e3;                          // home to the first store
-      for (b = 0; b < n; b++) {
-        var k = 6 + ((d * 7 + b * 5) % 9) + 0.5, mins = 30 + ((d + b * 3) % 5) * 6, pay = 700 + ((d * 13 + b * 17) % 10) * 150, tip = ((d + b) % 4) * 250 + 300;
-        drive(t + 8 * 60e3, t + mins * 60e3, k);                              // store to customer
-        docs['batches/b' + d + '_' + b] = { by: uid, at: t + mins * 60e3, store: stores[(d + b) % stores.length], pay: pay, tip: tip, km: k, minutes: mins, items: 12 + ((d + b * 5) % 30) };
-        t += (mins + 6) * 60e3; drive(t, t + 7 * 60e3, 3.2); t += 10 * 60e3;   // on to the next store
-      }
-      drive(t + 5 * 60e3, t + 22 * 60e3, 9.1);                                // home
-      if (d % 4 === 1) drive(t0 - 5 * H, t0 - 4.6 * H, 11.4, d === 1 ? {} : { kind: 'personal' });   // an errand on a day off work
+    // a delivery day: lots of short drives (store, customer, next store), then home. Older days are already sorted.
+    for (var d = 20; d >= 0; d--) {
+      if (d % 3 === 0 && d > 0) { if (d % 2) drive(now - d * 24 * H - 6 * H, now - d * 24 * H - 5.6 * H, 11.4, { kind: 'personal' }); continue; }
+      var t = now - d * 24 * H - (d % 2 ? 7 : 4) * H, n = 6 + (d % 4), mark = d > 1 ? { kind: 'business' } : null;
+      if (d === 0) { t = now - 3.5 * H; n = 5; }
+      for (var b = 0; b < n; b++) { var k = Math.round((3 + ((d * 7 + b * 5) % 9) + 0.5) * 10) / 10, m = 8 + ((d + b * 3) % 5) * 4; drive(t, t + m * 60e3, k, mark); t += (m + 12 + (b % 2) * 15) * 60e3; }
+      if (d % 4 === 1) drive(t + 2 * H, t + 2.3 * H, 6.2, d > 1 ? { kind: 'personal' } : null);   // to the mall later
     }
+    // the weekly deposits from Instacart
+    for (var w = 3; w >= 1; w--) docs['pay/w' + w] = { by: uid, date: day(w * 7 - 3), amount: 38000 + w * 4150, tips: 9000 + w * 1100 };
     [[18, 5820, 38.2, 'Petro-Canada'], [13, 6110, 40.1, 'Costco Gas'], [8, 5540, 36.4, 'Esso'], [3, 5980, 39.0, 'Costco Gas']].forEach(function (g, i) {
       docs['costs/g' + i] = { by: uid, kind: 'gas', amount: g[1], date: day(g[0]), litres: g[2], odo: Math.round(41150 + 300 + i * 530), place: g[3] }; });
     docs['costs/c1'] = { by: uid, kind: 'insurance', amount: 18900, date: day(15), note: 'Monthly' };
