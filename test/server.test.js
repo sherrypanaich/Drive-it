@@ -1,0 +1,253 @@
+// The whole server, started for real on a spare port with an empty data folder:
+// sign-in, each person seeing only their own driving, the record rules, the tax numbers, spreadsheet files, backups and the assistant connector.
+// Run with: node --test test/*.test.js
+const { test, before, after } = require('node:test');
+const assert = require('node:assert');
+const { spawn, spawnSync } = require('child_process');
+const fs = require('fs');
+const net = require('net');
+const os = require('os');
+const path = require('path');
+
+const SERVER = path.join(__dirname, '..', 'server.js');
+const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'drive-it-test-'));
+const DATA = path.join(DIR, 'data');
+let PORT, proc, env, addr = 0;
+
+const freePort = () => new Promise(res => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+const cli = (args, input = '') => { const r = spawnSync(process.execPath, [SERVER, ...args], { env, input, encoding: 'utf8' }); return (r.stdout || '') + (r.stderr || ''); };
+function browser() {
+  const from = `10.9.${++addr >> 8}.${addr & 255}`; let cookie = '';
+  const call = async (method, url, body, raw) => {
+    const r = await fetch(`http://127.0.0.1:${PORT}${url}`, { method, redirect: 'manual',
+      headers: { 'X-Forwarded-For': from, ...(cookie ? { Cookie: cookie } : {}), ...(body !== undefined ? { 'Content-Type': raw || 'application/json' } : {}) },
+      body: body === undefined ? undefined : raw ? body : JSON.stringify(body) });
+    const set = r.headers.get('set-cookie'); if (set) cookie = set.split(';')[0];
+    const buf = Buffer.from(await r.arrayBuffer()); let data = null; try { data = JSON.parse(buf.toString('utf8')); } catch {}
+    return { status: r.status, data, buf, text: buf.toString('utf8'), type: r.headers.get('content-type') || '' };
+  };
+  const me = {
+    get: url => call('GET', url), post: (url, body) => call('POST', url, body === undefined ? {} : body), upload: (url, buf, type) => call('POST', url, buf, type),
+    signIn: (name, password) => me.post('/api/login', { name, password }),
+    write: (...ops) => me.post('/api/write', { ops }), set: (p, data) => me.write({ op: 'set', path: p, data }), update: (p, data) => me.write({ op: 'update', path: p, data }), del: p => me.write({ op: 'delete', path: p }),
+    doc: p => me.get('/api/doc?path=' + encodeURIComponent(p)), col: p => me.get('/api/col?path=' + encodeURIComponent(p)),
+  };
+  return me;
+}
+async function as(name) { const b = browser(); const r = await b.signIn(name, name.toLowerCase() + '-password'); assert.strictEqual(r.status, 200, `${name} signs in`); b.uid = (await b.get('/api/me')).data.uid; return b; }
+const mcpCall = async (key, method, params) => {
+  const r = await fetch(`http://127.0.0.1:${PORT}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: 'Bearer ' + key }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+  return { status: r.status, data: await r.json().catch(() => null) };
+};
+const tool = async (key, name, args = {}) => { const r = await mcpCall(key, 'tools/call', { name, arguments: args }); const res = r.data.result; return { text: res.content[0].text, data: res.structuredContent, isError: !!res.isError }; };
+
+let ana, ben;
+const T = iso => Date.parse(iso);
+const S1 = { start: T('2027-03-01T15:00:00Z'), end: T('2027-03-01T19:00:00Z'), odoStart: 1000, odoEnd: 1080, commuteKm: 10, platform: 'Instacart' };
+
+before(async () => {
+  PORT = await freePort();
+  env = { ...process.env, DATA_DIR: DATA, PORT: String(PORT), HOST: '127.0.0.1', TZ: 'America/Toronto', UPDATE_CHECK: '', RESEND_API_KEY: '', GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', PUBLIC_URL: '', HOME_IT_URL: '' };
+  for (const name of ['Ana', 'Ben']) assert.match(cli(['add-user', name], name.toLowerCase() + '-password\n'), /Added/);
+  proc = spawn(process.execPath, [SERVER], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  await new Promise((res, rej) => { let out = ''; const t = setTimeout(() => rej(new Error('server did not start: ' + out)), 15000);
+    const on = d => { out += d; if (/running at/.test(out)) { clearTimeout(t); res(); } }; proc.stdout.on('data', on); proc.stderr.on('data', on); proc.on('exit', c => rej(new Error('server stopped early (' + c + '): ' + out))); });
+  ana = await as('Ana'); ben = await as('Ben');
+});
+after(async () => {
+  if (proc) { const gone = new Promise(r => proc.on('exit', r)); proc.kill(); await gone; }
+  fs.rmSync(DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+});
+
+// ---------- signing in ----------
+test('a wrong password is refused, and nothing answers without a sign-in', async () => {
+  const b = browser();
+  assert.strictEqual((await b.signIn('Ana', 'not-her-password')).status, 401);
+  for (const url of ['/api/me', '/api/col?path=shifts', '/api/summary?year=2027', '/api/export/log-2027.csv', '/api/car', '/api/me/export']) assert.strictEqual((await b.get(url)).status, 401, url);
+  assert.strictEqual((await b.write({ op: 'set', path: 'shifts/x', data: S1 })).status, 401);
+});
+test('the page, the maths file and the app icon are served; data files are not', async () => {
+  const b = browser();
+  const page = await ana.get('/'); assert.strictEqual(page.status, 200); assert.match(page.text, /Drive it/);
+  for (const url of ['/manifest.webmanifest', '/icon.svg', '/sw.js', '/login']) assert.strictEqual((await b.get(url)).status, 200, url);
+  for (const url of ['/drive.js', '/shim.js']) assert.strictEqual((await ana.get(url)).status, 200, url);
+  for (const url of ['/data/db.json', '/server.js', '/../server.js', '/users.json']) assert.notStrictEqual((await ana.get(url)).status, 200, url);
+});
+test('/api/me says who you are and that Home it is not linked yet', async () => {
+  const me = (await ana.get('/api/me')).data;
+  assert.strictEqual(me.name, 'Ana'); assert.strictEqual(me.homeLinked, false); assert.match(me.version, /^\d+\.\d+\.\d+$/);
+});
+
+// ---------- your driving is yours ----------
+test('a shift and its batches are saved, stamped with their owner', async () => {
+  assert.strictEqual((await ana.set('shifts/s1', S1)).status, 200);
+  assert.strictEqual((await ana.write(
+    { op: 'set', path: 'batches/b1', data: { shiftId: 's1', at: S1.start + 3600e3, store: 'Costco', pay: 1000, tip: 500, km: 20, minutes: 60 } },
+    { op: 'set', path: 'batches/b2', data: { shiftId: 's1', at: S1.start + 7200e3, store: 'Loblaws', pay: 800, tip: 0, km: 15, minutes: 50 } })).status, 200);
+  const d = (await ana.doc('shifts/s1')).data;
+  assert.strictEqual(d.data.by, ana.uid); assert.strictEqual(d.data.odoStart, 1000);
+  assert.strictEqual((await ana.col('batches')).data.docs.length, 2);
+});
+test('someone else sees none of it, and can’t read, change or delete it', async () => {
+  assert.strictEqual((await ben.col('shifts')).data.docs.length, 0);
+  assert.strictEqual((await ben.col('batches')).data.docs.length, 0);
+  const d = await ben.doc('shifts/s1'); assert.ok(d.status === 404 || d.status === 403 || (d.data && !d.data.exists), 'not readable: ' + d.status);
+  assert.notStrictEqual((await ben.update('shifts/s1', { odoEnd: 5000 })).status, 200);
+  assert.notStrictEqual((await ben.del('shifts/s1')).status, 200);
+  assert.notStrictEqual((await ben.set('shifts/s1', S1)).status, 200, 'nor take the id over');
+  assert.strictEqual((await ana.doc('shifts/s1')).data.data.odoEnd, 1080);
+});
+test('nobody can save a record in another person’s name', async () => {
+  await ben.set('trips/tb', { date: '2027-03-02', to: 'Depot', reason: 'Bags', km: 4, by: ana.uid });
+  const mine = (await ben.col('trips')).data.docs, hers = (await ana.col('trips')).data.docs;
+  assert.ok(hers.every(d => d.id !== 'tb'), 'it never lands with Ana');
+  if (mine.length) assert.strictEqual(mine[0].data.by, ben.uid);
+});
+test('settings are one page per person', async () => {
+  assert.strictEqual((await ana.set('settings/' + ana.uid, { setAsidePct: 30, car: { name: 'Elantra', paid: 'owned', value: 2000000, businessStart: '2027-01-01' } })).status, 200);
+  assert.notStrictEqual((await ben.set('settings/' + ana.uid, { setAsidePct: 1 })).status, 200);
+  const d = await ben.doc('settings/' + ana.uid); assert.ok(d.status !== 200 || !d.data.exists);
+});
+
+// ---------- the record rules ----------
+test('records that make no sense are refused with a plain reason', async () => {
+  const bad = [
+    ['shifts/x1', { start: 'yesterday' }], ['shifts/x2', { ...S1, end: S1.start - 1 }], ['shifts/x3', { ...S1, odoEnd: 900 }], ['shifts/x4', { ...S1, odoStart: -5 }],
+    ['batches/x1', { shiftId: 's1', at: S1.start, pay: -100 }], ['batches/x2', { shiftId: 's1', at: S1.start, pay: 12.5 }], ['batches/x3', { shiftId: 'nope', at: S1.start, pay: 100 }], ['batches/x4', { shiftId: 's1', at: S1.start, pay: 100, km: 99999 }],
+    ['costs/x1', { kind: 'bribes', amount: 100, date: '2027-03-01' }], ['costs/x2', { kind: 'gas', amount: 100, date: 'March 1' }], ['costs/x3', { kind: 'gas', amount: 0, date: '2027-03-01' }],
+    ['trips/x1', { date: '2027-03-01', to: '', reason: 'Bags', km: 4 }], ['trips/x2', { date: '2027-03-01', to: 'Depot', reason: '', km: 4 }], ['trips/x3', { date: '2027-03-01', to: 'Depot', reason: 'Bags', km: 0 }],
+    ['odo/x1', { at: S1.start, km: -1 }], ['secrets/x1', { a: 1 }],
+  ];
+  for (const [p, data] of bad) { const r = await ana.set(p, data); assert.ok(r.status >= 400 && r.status < 500, `${p} ${JSON.stringify(data)} -> ${r.status}`); assert.ok(r.data && r.data.error, p + ' says why'); }
+  assert.strictEqual((await ana.col('shifts')).data.docs.length, 1);
+});
+test('a batch of writes is all or nothing', async () => {
+  const r = await ana.write({ op: 'set', path: 'trips/ok1', data: { date: '2027-03-03', to: 'Canadian Tire', reason: 'Insulated bags', km: 5 } }, { op: 'set', path: 'trips/bad1', data: { date: 'nope', to: 'x', reason: 'y', km: 1 } });
+  assert.notStrictEqual(r.status, 200);
+  assert.strictEqual((await ana.col('trips')).data.docs.length, 0);
+  assert.strictEqual((await ana.set('trips/t1', { date: '2027-03-03', to: 'Canadian Tire', reason: 'Insulated bags', km: 5 })).status, 200);
+});
+test('only one shift runs at a time', async () => {
+  assert.strictEqual((await ana.set('shifts/run1', { start: Date.now() - 3600e3, end: null, platform: 'Instacart' })).status, 200);
+  assert.notStrictEqual((await ana.set('shifts/run2', { start: Date.now(), end: null, platform: 'Instacart' })).status, 200);
+  assert.strictEqual((await ana.del('shifts/run1')).status, 200);
+});
+
+// ---------- the numbers ----------
+test('costs, odometer readings and the year summary for taxes', async () => {
+  assert.strictEqual((await ana.write(
+    { op: 'set', path: 'costs/c1', data: { kind: 'gas', amount: 5000, date: '2027-03-01', litres: 32.5, odo: 1040, place: 'Esso' } },
+    { op: 'set', path: 'costs/c2', data: { kind: 'phone', amount: 6000, date: '2027-03-02' } },
+    { op: 'set', path: 'costs/c3', data: { kind: 'parking', amount: 500, date: '2027-03-02' } },
+    { op: 'set', path: 'odo/o1', data: { at: T('2027-01-01T17:00:00Z'), km: 900, why: 'year start' } },
+    { op: 'set', path: 'odo/o2', data: { at: T('2027-12-31T17:00:00Z'), km: 1300, why: 'year end' } })).status, 200);
+  const y = (await ana.get('/api/summary?year=2027')).data.summary;
+  assert.strictEqual(y.income, 2300); assert.strictEqual(y.km.business, 75); assert.strictEqual(y.km.total, 400); assert.strictEqual(y.usePctText, '18.8%');
+  assert.strictEqual(y.lines.find(l => l.kind === 'gas').claim, 938); assert.strictEqual(y.lines.find(l => l.kind === 'phone').claim, 3000);
+  assert.strictEqual(y.cca.cls, '10'); assert.strictEqual(y.cca.claim, 56250);
+  const his = (await ben.get('/api/summary?year=2027')).data.summary; assert.strictEqual(his.income, 0); assert.ok(his.km.business < 10, 'none of Ana’s km');
+  assert.ok((await ana.get('/api/summary?year=banana')).data.year > 2000, 'a silly year falls back to this one');
+});
+test('the logbook, costs and batches come out as spreadsheet files, yours only', async () => {
+  const log = await ana.get('/api/export/log-2027.csv');
+  assert.strictEqual(log.status, 200); assert.match(log.type, /text\/csv/);
+  assert.match(log.text, /2027-03-01/); assert.match(log.text, /Costco/); assert.match(log.text, /Canadian Tire/); assert.match(log.text, /Insulated bags/); assert.match(log.text, /1000/); assert.match(log.text, /1080/);
+  const costs = await ana.get('/api/export/costs-2027.csv'); assert.match(costs.text, /Esso/); assert.match(costs.text, /50\.00/);
+  const bat = await ana.get('/api/export/batches-2027.csv'); assert.match(bat.text, /Loblaws/);
+  const his = await ben.get('/api/export/log-2027.csv'); assert.doesNotMatch(his.text, /Costco|Canadian Tire/);
+  assert.notStrictEqual((await ana.get('/api/export/secrets-2027.csv')).status, 200);
+});
+test('a deleted batch leaves the numbers', async () => {
+  assert.strictEqual((await ana.set('batches/b3', { shiftId: 's1', at: S1.start + 9000e3, store: 'Extra', pay: 5000, tip: 0, km: 1, minutes: 10 })).status, 200);
+  assert.strictEqual((await ana.get('/api/summary?year=2027')).data.summary.income, 7300);
+  assert.strictEqual((await ana.del('batches/b3')).status, 200);
+  assert.strictEqual((await ana.get('/api/summary?year=2027')).data.summary.income, 2300);
+});
+
+// ---------- receipts ----------
+test('a receipt photo is kept for its owner only, and only JPEGs are taken', async () => {
+  const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1), Buffer.from([0xff, 0xd9])]);
+  const up = await ana.upload('/api/photo', jpg, 'image/jpeg');
+  assert.strictEqual(up.status, 200); assert.ok(up.data.id);
+  const got = await ana.get('/api/photo/' + up.data.id); assert.strictEqual(got.status, 200); assert.match(got.type, /image\/jpeg/); assert.ok(got.buf.equals(jpg));
+  assert.notStrictEqual((await ben.get('/api/photo/' + up.data.id)).status, 200);
+  assert.notStrictEqual((await ana.upload('/api/photo', Buffer.from('<html><script>alert(1)</script>'), 'image/jpeg')).status, 200);
+  assert.notStrictEqual((await ana.get('/api/photo/..%2F..%2Fusers.json')).status, 200);
+});
+
+// ---------- the car ----------
+test('with Home it not linked, the car answers "not linked" and never errors', async () => {
+  const r = await ana.get('/api/car'); assert.strictEqual(r.status, 200); assert.strictEqual(r.data.linked, false);
+});
+
+// ---------- drives the phone notices ----------
+test('the phone’s drive address logs a drive, for its owner only, and can be turned off', async () => {
+  const mk = await ana.post('/api/drive-hook'); assert.strictEqual(mk.status, 200);
+  assert.match(mk.data.on, /\/hook\/drive\/[A-Za-z0-9_-]{30,}\?event=on$/);
+  const path = u => new URL(u).pathname + new URL(u).search;
+  const hook = (u, extra = '') => fetch(`http://127.0.0.1:${PORT}` + path(u) + extra, { method: 'POST' }).then(async r => ({ status: r.status, data: await r.json().catch(() => null) }));
+  assert.strictEqual((await ana.get('/api/me')).data.driveHook, true);
+  assert.strictEqual((await hook(mk.data.on)).status, 200);
+  assert.match((await hook(mk.data.on)).data.said, /Already/);
+  const on = (await ana.col('drives')).data.docs; assert.strictEqual(on.length, 1); assert.strictEqual(on[0].data.end, null); assert.strictEqual(on[0].data.by, ana.uid);
+  assert.strictEqual((await hook(mk.data.off)).status, 200);
+  const off = (await ana.col('drives')).data.docs; assert.ok(off[0].data.end >= off[0].data.start);
+  assert.strictEqual((await ben.col('drives')).data.docs.length, 0, 'Ben sees none of it');
+  assert.strictEqual((await hook(mk.data.on.replace(/drive\/[^?]+/, 'drive/' + 'x'.repeat(32)))).status, 404, 'a made-up address does nothing');
+  assert.strictEqual((await hook(mk.data.on.replace('event=on', 'event=sideways'))).status, 400);
+  // marking it business turns it into a trip in the logbook
+  const id = off[0].id;
+  assert.strictEqual((await ana.write({ op: 'set', path: 'trips/td', data: { date: '2027-03-04', to: 'Bulk Barn', reason: 'Bags', km: 7 } }, { op: 'update', path: 'drives/' + id, data: { kind: 'business', tripId: 'td' } })).status, 200);
+  assert.notStrictEqual((await ana.update('drives/' + id, { kind: 'maybe' })).status, 200);
+  const again = await ana.post('/api/drive-hook'); assert.notStrictEqual(again.data.on, mk.data.on);
+  assert.strictEqual((await hook(mk.data.on)).status, 404, 'a new address stops the old one');
+});
+
+// ---------- the assistant connector ----------
+test('an assistant needs a key, and sees the twelve tools', async () => {
+  assert.strictEqual((await mcpCall('dik_wrong', 'tools/list')).status, 401);
+  const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ana']))[1];
+  const list = (await mcpCall(key, 'tools/list')).data.result.tools.map(t => t.name).sort();
+  assert.deepStrictEqual(list, ['add_cost', 'add_trip', 'car_care', 'check_batch', 'drive_status', 'end_shift', 'log_batch', 'mileage_log', 'start_shift', 'week_summary', 'what_needs_me', 'year_summary']);
+  const init = (await mcpCall(key, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } })).data.result;
+  assert.strictEqual(init.serverInfo.name, 'drive-it');
+});
+test('an assistant runs a whole shift: start, batch, end, and the year shows it', async () => {
+  const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ben']))[1];
+  const st = await tool(key, 'start_shift', { odometer: 50000 }); assert.strictEqual(st.isError, false, st.text);
+  assert.strictEqual((await tool(key, 'start_shift', { odometer: 50001 })).isError, true, 'a second one is refused');
+  const b = await tool(key, 'log_batch', { store: 'Costco', pay: 14.5, tip: 6, km: 12, minutes: 40 }); assert.strictEqual(b.isError, false, b.text);
+  assert.strictEqual((await tool(key, 'log_batch', { store: 'Costco', pay: -3 })).isError, true);
+  const en = await tool(key, 'end_shift', { odometer: 50040, commute_km: 6 }); assert.strictEqual(en.isError, false, en.text); assert.match(en.text, /20\.50/);
+  assert.strictEqual((await tool(key, 'end_shift', {})).isError, true, 'nothing left to end');
+  const docs = (await ben.col('batches')).data.docs; assert.strictEqual(docs.length, 1); assert.strictEqual(docs[0].data.pay, 1450); assert.strictEqual(docs[0].data.by, ben.uid);
+  assert.strictEqual((await ana.col('batches')).data.docs.filter(d => !d.data.deletedAt).length, 2, 'Ana’s are untouched');
+  const y = await tool(key, 'year_summary', { year: new Date().getFullYear() }); assert.match(y.text, /20\.50/);
+});
+test('an assistant can check a batch, add a cost and a trip, and read the logbook', async () => {
+  const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ben']))[1];
+  const c = await tool(key, 'check_batch', { pay: 25, tip: 15, km: 10, minutes: 45 }); assert.strictEqual(c.isError, false); assert.match(c.text, /worth|good/i);
+  assert.strictEqual((await tool(key, 'add_cost', { kind: 'gas', amount: 54.2, litres: 35.1, odometer: 50040 })).isError, false);
+  assert.strictEqual((await tool(key, 'add_cost', { kind: 'yacht', amount: 5 })).isError, true);
+  assert.strictEqual((await tool(key, 'add_trip', { to: 'Canadian Tire', reason: 'Bags', km: 14 })).isError, false);
+  assert.strictEqual((await tool(key, 'add_trip', { to: 'Canadian Tire', km: 14 })).isError, true, 'the logbook needs a reason');
+  const log = await tool(key, 'mileage_log', { year: new Date().getFullYear() }); assert.match(log.text, /Canadian Tire/); assert.match(log.text, /Costco/);
+  for (const name of ['drive_status', 'week_summary', 'car_care', 'what_needs_me']) assert.strictEqual((await tool(key, name)).isError, false, name);
+  assert.strictEqual((await ben.col('costs')).data.docs[0].data.amount, 5420);
+});
+test('a revoked key stops working', async () => {
+  const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ben']))[1];
+  assert.strictEqual((await mcpCall(key, 'tools/list')).status, 200);
+  cli(['mcp-revoke', 'Ben']);
+  assert.strictEqual((await mcpCall(key, 'tools/list')).status, 401);
+});
+
+// ---------- your data ----------
+test('"download everything" holds your records and nobody else’s', async () => {
+  const r = await ana.get('/api/me/export'); assert.strictEqual(r.status, 200);
+  assert.match(r.text, /Loblaws/); assert.match(r.text, /Insulated bags/); assert.doesNotMatch(r.text, new RegExp(ben.uid));
+});
+test('a backup file can be made on the laptop and holds the data', async () => {
+  const file = path.join(DIR, 'copy.zip');
+  const out = cli(['backup', file]); assert.ok(fs.existsSync(file), out); assert.ok(fs.statSync(file).size > 200);
+});

@@ -1,0 +1,10 @@
+data
+node_modules
+*.tar.gz
+docs
+scripts
+test
+.git
+.github
+drive-it.env
+preview

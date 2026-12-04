@@ -1,0 +1,35 @@
+# docker compose up -d
+# Then: docker compose exec drive-it node server.js add-user YOURNAME
+# Restore a backup (works while it runs; the file must be inside the container, e.g. in /backup-copy):
+#   docker compose exec drive-it node server.js restore /backup-copy/drive-it-backup-2026-11-11.locked
+services:
+  drive-it:
+    build: .
+    container_name: drive-it
+    restart: unless-stopped
+    ports:
+      - "8110:8110"
+    volumes:
+      - drive-it-data:/data
+      # A second place for backups (a USB drive or a synced folder on the host). Uncomment both lines marked "copy".
+      # - /path/on/this/computer:/backup-copy          # copy
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # Fill these in, or mount a drive-it.env file at /app/drive-it.env
+      - PUBLIC_URL=
+      - RESEND_API_KEY=
+      - MAIL_FROM=
+      - GOOGLE_CLIENT_ID=
+      - GOOGLE_CLIENT_SECRET=
+      # Your time zone, so shifts, reminders and "today" follow your clock and not UTC.
+      - TZ=${TZ:-America/Toronto}
+      - REMIND_HOUR=9
+      # Home it's address, to read the car's odometer through it (then: node server.js link-home YOURNAME)
+      - HOME_IT_URL=
+      # - BACKUP_COPY_DIR=/backup-copy                 # copy
+      # Locks the copies off the laptop. Keep it somewhere that isn't the laptop: without it nobody can open them, you included.
+      # - BACKUP_PASSPHRASE=a long phrase only you know
+volumes:
+  drive-it-data:
