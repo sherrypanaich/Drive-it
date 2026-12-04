@@ -1,17 +1,17 @@
 # Drive it
 
-**A mileage log that keeps itself, what a shift really paid, and the year's numbers for tax time.** For people who deliver with their own car in Canada (built around Instacart in Ontario). It runs on a computer you own: no account with anyone, no subscription, and your records never leave home.
+**A mileage log that keeps itself, what a day of driving really paid, and the year's numbers for tax time.** For people who deliver with their own car in Canada (built around Instacart in Ontario). It runs on a computer you own: no account with anyone, no subscription, and your records never leave home.
 
 Drive it is part of the **Budget it** family, next to [Split it](https://github.com/sherrypanaich/split-it) (shared bills), [Budget it](https://github.com/sherrypanaich/Budget-it) (your money) and [Home it](https://github.com/sherrypanaich/Home-it) (your day).
 
 ## What it does
 
-- **Shifts with one tap.** Start when you leave, end when you're home. The time and the odometer are noted for you.
-- **The odometer from the car.** With Home it linked, the reading comes from the car itself (Hyundai Bluelink) at the start and end of each shift. Or type it.
-- **Every drive, logged by your phone.** An iPhone Shortcut on the car's Bluetooth logs each drive with its times and odometer; you mark the ones outside a shift as business or personal.
+- **No shift to start.** Your phone logs every drive; your batches say when you worked. Drives to the first store, during and between batches, and home again count as business by themselves.
+- **The odometer from the car.** With Home it linked, the reading comes from the car itself (Hyundai Bluelink) at the start and end of each drive. Or type it.
+- **Every drive, logged by your phone.** An iPhone Shortcut on the car's Bluetooth logs each drive with its times and odometer. Only a drive that doesn't line up with any batch asks you: business or personal.
 - **Batches.** Store, pay, tip, km and minutes, from the app's pay details.
 - **Is it worth it?** An offer's real pay per hour after gas and wear, before you accept it.
-- **Real pay.** Every shift and week after what the km cost you. Gas per km is learned from your own fill-ups.
+- **Real pay.** Every day and week after what the km cost you. Gas per km is learned from your own fill-ups.
 - **The CRA logbook.** Date, destination, reason and km for every business trip, the odometer at the start and end of the year, and CSV files for an accountant.
 - **Car costs with receipts.** Gas, insurance, maintenance, tires, interest or lease, parking, phone and more, each with an optional photo.
 - **Taxes.** The year laid out for form T2125: income, expense lines by business-use %, depreciation (CCA), an estimate of CPP, and how much to set aside.
@@ -55,14 +55,14 @@ Copy `drive-it.env.example` to `drive-it.env`, fill in what you use, and restart
 
 | Setting | What it does |
 | --- | --- |
-| `TZ` | Your time zone, so shifts and "today" follow your clock. |
+| `TZ` | Your time zone, so drives and "today" follow your clock. |
 | `PUBLIC_URL` | The address you open it at, for email links and assistants. |
 | `HOME_IT_URL` | Home it's address, to read the car's odometer through it. |
 | `BACKUP_COPY_DIR`, `BACKUP_PASSPHRASE` | A second, locked copy of your records off the laptop. |
 
 ## Reach it from your phone
 
-Drive it is most useful on your phone, in the car. Put the laptop behind something that gives it a private or https address, such as [Tailscale](https://tailscale.com) or a Cloudflare tunnel, set `PUBLIC_URL` to that address, then open it on your phone and add it to your home screen. Long-press the icon for Start shift, Add batch and Add gas.
+Drive it is most useful on your phone, in the car. Put the laptop behind something that gives it a private or https address, such as [Tailscale](https://tailscale.com) or a Cloudflare tunnel, set `PUBLIC_URL` to that address, then open it on your phone and add it to your home screen. Long-press the icon for Is it worth it?, Add batch and Add gas.
 
 ## The odometer from the car
 
@@ -72,7 +72,7 @@ Home it already holds the Hyundai Bluelink sign-in, so Drive it asks Home it and
 2. In Home it's folder, make a key: `node server.js mcp-key YOURNAME`.
 3. In Drive it's folder: `APP_URL=http://localhost:8100 APP_KEY=the-key node server.js link-home YOURNAME`.
 
-Or run Home it's `all-apps/apps link YOURNAME`, which does it for every app. When the car doesn't answer, the shift still starts and you can type the number.
+Or run Home it's `all-apps/apps link YOURNAME`, which does it for every app. When the car doesn’t answer, the drive is still logged, and the year’s total comes from the next reading.
 
 ## Log every drive from your iPhone
 
@@ -82,7 +82,7 @@ Settings, Drives from your iPhone makes two private addresses. In the Shortcuts 
 
 - **On a batch** (store to customers): business.
 - **Between batches** (online, waiting or moving to a better spot): business. A switch in Settings turns this off.
-- **Getting to the first store and home again:** kept apart and not counted, because the CRA can treat it as commuting. A switch in Settings turns it on; ask an accountant first.
+- **Getting to the first store and home again:** business. You have no office or depot, so home is your main place of business, and the CRA counts driving from it for the work (its own example is a fisher driving from home to the boat). The logbook keeps these km on their own line, and a switch in Settings leaves them out if you ever work from somewhere else.
 - **Other business trips** (buying bags, a visit to a site): logged with where and why.
 
 The business-use % is business km divided by all km the car drove in the year, from the odometer. Costs shared with personal driving count by that %.
@@ -91,7 +91,7 @@ The business-use % is business km divided by all km the car drove in the year, f
 
 Settings, AI assistants shows the address to give your assistant (`https://your-address/mcp`). It opens a Drive it sign-in to approve. For an assistant that needs a key instead: `node server.js mcp-key YOURNAME`.
 
-Tools: `drive_status`, `start_shift`, `end_shift`, `log_batch`, `check_batch`, `add_cost`, `add_trip`, `week_summary`, `year_summary`, `mileage_log`, `car_care`, `what_needs_me`.
+Tools: `drive_status`, `log_batch`, `drives_to_sort`, `sort_drive`, `check_batch`, `add_cost`, `add_trip`, `week_summary`, `year_summary`, `mileage_log`, `car_care`, `what_needs_me`.
 
 ## Backups
 

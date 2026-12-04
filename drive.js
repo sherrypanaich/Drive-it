@@ -68,7 +68,7 @@
     platform: 'Instacart',
     setAsidePct: 25,          // income tax set aside, % of net pay (CPP is worked out on top)
     claimBetween: true,       // driving between batches while online counts as business
-    claimCommute: false,      // getting to the first store and home again: off until an accountant says otherwise
+    claimCommute: true,       // getting to the first store and home again: business when home is the main place of business (no office or depot)
     lPer100: 7.2,             // litres per 100 km, until there are enough fill-ups to know
     gasPrice: 155,            // cents a litre, until the first fill-up
     wearPerKm: 10,            // cents a km for oil, tires, brakes and the car losing value
@@ -111,10 +111,57 @@
     const b = live(batches);
     const batch = km1(sum(b, x => x.km));
     const commute = km1(Math.max(0, num(shift.commuteKm)));
-    const hasOdo = num(shift.odoStart) > 0 && num(shift.odoEnd) >= num(shift.odoStart);
-    const total = hasOdo ? km1(num(shift.odoEnd) - num(shift.odoStart)) : km1(batch + commute);
+    const fromDrives = !!shift.fromDrives && num(shift.driveKm) > 0;
+    const hasOdo = fromDrives || (num(shift.odoStart) > 0 && num(shift.odoEnd) >= num(shift.odoStart));
+    const total = fromDrives ? km1(num(shift.driveKm)) : hasOdo ? km1(num(shift.odoEnd) - num(shift.odoStart)) : km1(batch + commute);
     const between = km1(Math.max(0, total - batch - commute));
     return { total, batch, commute, between, fromOdo: hasOdo, short: hasOdo && batch + commute > total + 0.5 };
+  }
+  // ---------- work periods, without a shift button ----------
+  // The phone logs drives (car Bluetooth on to off); batches say when you were working. A work period runs from the
+  // start of the first batch to the end of the last, with no gap over 3 hours. Drives in it are work (on a batch or
+  // between batches); drives that end at most 90 minutes before it are getting there, and the drive that starts at
+  // most 90 minutes after it (with any that follow within 30 minutes) is getting home. A drive you marked yourself keeps your mark. Shifts typed with a
+  // start and end (from an assistant or before this) still count as they are, and their batches stay with them.
+  const GAP = 3 * 3600e3, NEAR = 90 * 60e3;
+  const batchStart = b => num(b.at) - Math.max(5, num(b.minutes, 30)) * 60e3;
+  const driveKmOf = d => num(d.km) > 0 ? km1(num(d.km)) : (num(d.odoStart) > 0 && num(d.odoEnd) >= num(d.odoStart) ? km1(num(d.odoEnd) - num(d.odoStart)) : 0);
+  function workPeriods(all, settings) {
+    const s = settingsOf(settings), shifts = live(all.shifts), ids = new Set(shifts.map(x => x.id));
+    const loose = live(all.batches).filter(b => !b.shiftId || !ids.has(b.shiftId)).sort((a, b) => num(a.at) - num(b.at));
+    const periods = shifts.map(sh => ({ ...sh, kind: 'shift', batches: live(all.batches).filter(b => b.shiftId === sh.id).sort((a, b) => num(a.at) - num(b.at)), drives: [] }));
+    let cur = null;
+    for (const b of loose) {
+      if (!cur || batchStart(b) - cur.end > GAP) { cur = { id: 'w:' + b.id, kind: 'work', derived: true, start: batchStart(b), end: num(b.at), batches: [], drives: [], platform: s.platform }; periods.push(cur); }
+      cur.batches.push(b); cur.start = Math.min(cur.start, batchStart(b)); cur.end = Math.max(cur.end, num(b.at));
+    }
+    const kinds = {}, drives = live(all.drives || []).filter(d => num(d.start) > 0).sort((a, b) => num(a.start) - num(b.start));
+    const work = periods.filter(p => p.derived);
+    for (const d of drives) {
+      const a = num(d.start), z = num(d.end) || a;
+      if (d.kind === 'business' || d.kind === 'personal') { kinds[d.id] = d.tripId ? 'trip' : d.kind; continue; }
+      const sh = periods.find(p => !p.derived && (d.shiftId === p.id || (a < (num(p.end) || Date.now()) && z > num(p.start))));
+      if (sh) { kinds[d.id] = 'shift'; sh.drives.push(d); continue; }
+      const w = work.find(p => a < p.end && z > p.start);
+      if (w) { kinds[d.id] = 'work'; w.drives.push(d); continue; }
+      // getting there: every drive that ends within 90 minutes of the first batch (a stop for gas on the way included)
+      const to = work.find(p => z <= p.start && p.start - z <= NEAR);
+      if (to) { kinds[d.id] = 'to-work'; to.drives.push({ ...d, role: 'to' }); continue; }
+      // getting home: the first drive within 90 minutes of the last batch, then each one that follows it within 30 minutes
+      const home = work.find(p => { if (a < p.end) return false; const h = p.drives.filter(x => x.role === 'home'); return h.length ? a - Math.max(...h.map(x => num(x.end) || num(x.start))) <= 30 * 60e3 : a - p.end <= NEAR; });
+      if (home) { kinds[d.id] = 'home'; home.drives.push({ ...d, role: 'home' }); continue; }
+      kinds[d.id] = d.end ? 'unsorted' : 'driving';
+    }
+    for (const p of work) {
+      const ds = p.drives;
+      p.commuteKm = km1(sum(ds.filter(d => d.role), driveKmOf));
+      p.driveKm = km1(sum(ds, driveKmOf));
+      p.fromDrives = ds.length > 0 && ds.every(d => driveKmOf(d) > 0);
+      const odoS = ds.map(d => num(d.odoStart)).filter(v => v > 0), odoE = ds.map(d => num(d.odoEnd)).filter(v => v > 0);
+      p.odoStart = odoS.length ? Math.min(...odoS) : null; p.odoEnd = odoE.length ? Math.max(...odoE) : null;
+      if (ds.length) { p.start = Math.min(p.start, ...ds.map(d => num(d.start))); p.end = Math.max(p.end, ...ds.map(d => num(d.end) || num(d.start))); }
+    }
+    return { periods: periods.sort((a, b) => num(a.start) - num(b.start)), kinds };
   }
   const businessKmOf = (k, s) => km1(k.batch + (s.claimBetween !== false ? k.between : 0) + (s.claimCommute ? k.commute : 0));
   const hoursOf = (shift, now = Date.now()) => Math.max(0, (num(shift.end) || now) - num(shift.start)) / 3600e3;
@@ -170,6 +217,10 @@
       if (yearOf(num(sh.start)) === year && num(sh.odoStart) > 0) out.push({ at: num(sh.start), km: num(sh.odoStart), why: 'shift start' });
       if (sh.end && yearOf(num(sh.end)) === year && num(sh.odoEnd) > 0) out.push({ at: num(sh.end), km: num(sh.odoEnd), why: 'shift end' });
     }
+    for (const d of live(all.drives || [])) {
+      if (yearOf(num(d.start)) === year && num(d.odoStart) > 0) out.push({ at: num(d.start), km: num(d.odoStart), why: 'drive start' });
+      if (d.end && yearOf(num(d.end)) === year && num(d.odoEnd) > 0) out.push({ at: num(d.end), km: num(d.odoEnd), why: 'drive end' });
+    }
     return out.sort((a, b) => a.at - b.at);
   }
 
@@ -200,13 +251,12 @@
 
   function yearSummary(year, all, settings, now = Date.now()) {
     year = +year; const s = settingsOf(settings);
-    const shifts = live(all.shifts).filter(x => yearOf(num(x.start)) === year);
-    const batchesBy = groupBatches(all.batches);
+    const shifts = workPeriods(all, s).periods.filter(x => yearOf(num(x.start)) === year);
     const batches = live(all.batches).filter(b => yearOf(num(b.at)) === year);
     const trips = live(all.trips).filter(t => yearOf(t.date) === year);
     const costs = live(all.costs).filter(c => yearOf(c.date) === year);
     let businessKm = 0, batchKm = 0, betweenKm = 0, commuteKm = 0, hours = 0;
-    for (const sh of shifts) { const k = shiftKm(sh, batchesBy[sh.id] || []); businessKm += businessKmOf(k, s); batchKm += k.batch; betweenKm += k.between; commuteKm += k.commute; hours += hoursOf(sh, now); }
+    for (const sh of shifts) { const k = shiftKm(sh, sh.batches); businessKm += businessKmOf(k, s); batchKm += k.batch; betweenKm += k.between; commuteKm += k.commute; hours += hoursOf(sh, now); }
     const tripKm = sum(trips, t => t.km); businessKm = km1(businessKm + tripKm);
     const readings = readingsIn(year, all);
     const first = readings[0], last = readings[readings.length - 1];
@@ -286,6 +336,7 @@
     const see = (at, km) => { if (num(km) > 0 && (!best || num(at) > best.at)) best = { at: num(at), km: num(km) }; };
     for (const r of live(all.odo)) see(r.at, r.km);
     for (const sh of live(all.shifts)) { see(sh.start, sh.odoStart); if (sh.end) see(sh.end, sh.odoEnd); }
+    for (const d of live(all.drives || [])) { see(d.start, d.odoStart); if (d.end) see(d.end, d.odoEnd); }
     for (const c of live(all.costs)) if (c.odo) see(new Date(c.date + 'T12:00:00').getTime(), c.odo);
     return best;
   }
@@ -294,10 +345,9 @@
   // Each shift's net pay and hours spread over the hours of the week it ran in: grid[weekday 0=Mon][hour] = { hours, net }.
   function bestTimes(all, settings, cpk) {
     const grid = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => ({ hours: 0, net: 0 })));
-    const by = groupBatches(all.batches);
-    for (const sh of live(all.shifts)) {
+    for (const sh of workPeriods(all, settings).periods) {
       if (!sh.end || !(num(sh.end) > num(sh.start))) continue;
-      const sum1 = shiftSummary(sh, by[sh.id] || [], settings, cpk), len = num(sh.end) - num(sh.start);
+      const sum1 = shiftSummary(sh, sh.batches, settings, cpk), len = num(sh.end) - num(sh.start);
       for (let t = num(sh.start); t < num(sh.end);) {
         const d = new Date(t), next = new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours() + 1).getTime(), part = Math.min(next, num(sh.end)) - t;
         const cell = grid[(d.getDay() + 6) % 7][d.getHours()];
@@ -321,10 +371,10 @@
   // ---------- the CRA logbook ----------
   // One row per business trip: each shift (its business km, the stores it went to) and each other trip typed in.
   function logRows(year, all, settings) {
-    const s = settingsOf(settings), by = groupBatches(all.batches), rows = [];
-    for (const sh of live(all.shifts).filter(x => yearOf(num(x.start)) === +year)) {
-      const b = by[sh.id] || [], k = shiftKm(sh, b), stores = [...new Set(b.map(x => String(x.store || '').trim()).filter(Boolean))];
-      rows.push({ date: dayOf(num(sh.start)), kind: 'shift', id: sh.id,
+    const s = settingsOf(settings), rows = [];
+    for (const sh of workPeriods(all, s).periods.filter(x => yearOf(num(x.start)) === +year)) {
+      const b = sh.batches, k = shiftKm(sh, b), stores = [...new Set(b.map(x => String(x.store || '').trim()).filter(Boolean))];
+      rows.push({ date: dayOf(num(sh.start)), kind: sh.derived ? 'work' : 'shift', id: sh.id,
         destination: stores.length ? stores.join(', ') + ' and customers' : 'Customers',
         reason: `${sh.platform || s.platform} deliveries (${b.length} batch${b.length === 1 ? '' : 'es'})`,
         odoStart: num(sh.odoStart) || null, odoEnd: num(sh.odoEnd) || null, km: businessKmOf(k, s), totalKm: k.total,
@@ -339,20 +389,20 @@
 
   // ---------- weeks ----------
   function weekSummary(all, settings, day = dayOf(), cpk) {
-    const start = weekStart(day), end = addDays(start, 7), by = groupBatches(all.batches);
-    const shifts = live(all.shifts).filter(sh => { const d = dayOf(num(sh.start)); return d >= start && d < end; });
+    const start = weekStart(day), end = addDays(start, 7);
+    const shifts = workPeriods(all, settings).periods.filter(sh => { const d = dayOf(num(sh.start)); return d >= start && d < end; });
     const t = { start, end: addDays(start, 6), shifts: shifts.length, batches: 0, hours: 0, earned: 0, tip: 0, gas: 0, wear: 0, net: 0, km: 0, businessKm: 0, setAside: 0, short: 0 };
     for (const sh of shifts) {
-      const x = shiftSummary(sh, by[sh.id] || [], settings, cpk);
+      const x = shiftSummary(sh, sh.batches, settings, cpk);
       t.batches += x.batches; t.hours += x.hours; t.earned += x.earned; t.tip += x.tip; t.gas += x.gas; t.wear += x.wear; t.net += x.net; t.km += x.km.total; t.businessKm += x.businessKm; t.setAside += x.setAside;
-      for (const b of by[sh.id] || []) t.short += shortOf(b);
+      for (const b of sh.batches) t.short += shortOf(b);
     }
     t.hours = Math.round(t.hours * 100) / 100; t.km = km1(t.km); t.businessKm = km1(t.businessKm);
     t.perHour = t.hours > 0.05 ? Math.round(t.net / t.hours) : null;
     return t;
   }
 
-  return { LIMITS, CPP, MIN_WAGE, GST_LINE, KINDS, DEFAULTS, limitsFor, cppFor, settingsOf, costPerKm, shiftKm, shiftSummary, batchCheck, minWageFor, shortOf,
+  return { LIMITS, CPP, MIN_WAGE, GST_LINE, KINDS, DEFAULTS, limitsFor, cppFor, settingsOf, costPerKm, shiftKm, shiftSummary, workPeriods, driveKmOf, batchCheck, minWageFor, shortOf,
     yearSummary, ccaFor, cppOn, gstWatch, maintenance, latestOdo, bestTimes, byStore, logRows, toCsv, weekSummary, weekStart, readingsIn, groupBatches,
     dayOf, yearOf, addDays, money, pct, live };
 });

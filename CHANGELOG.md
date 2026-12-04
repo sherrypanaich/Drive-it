@@ -2,17 +2,17 @@
 
 ## v1.0.0 · December 4, 2026
 
-**The first Drive it: a logbook that keeps itself, what a shift really paid, and the year's numbers for tax time.** Made for delivery driving in Ontario with your own car.
+**The first Drive it: a logbook that keeps itself, what a day of driving really paid, and the year's numbers for tax time.** Made for delivery driving in Ontario with your own car.
 
 ### New
-- **Shifts.** Tap Start shift when you leave and End shift when you're home. Drive it notes the time and the odometer, and shows the shift running with what you've earned so far.
-- **The odometer from the car.** Link Home it once and Drive it reads the odometer, fuel and range from the car at the start and end of every shift, through the Bluelink sign-in Home it already has. No typing, and Drive it never sees your Hyundai password. You can always type the number instead.
-- **Every drive, logged by your phone.** An iPhone Shortcut tells Drive it when your phone joins and leaves the car's Bluetooth. Each drive gets its times and, with Home it linked, the odometer at both ends. Drives during a shift go with the shift; any other drive waits in the Logbook for one tap: business (it becomes a trip in the logbook) or personal. When the car starts outside a shift, Drive it asks if you're driving for work.
+- **No shift to start.** Your phone logs every drive, and your batches say when you were working. Drive it puts them together: the drive to your first store, the drives during and between batches, and the drive home all count as business by themselves. Your working day runs from your first batch to your last.
+- **The odometer from the car.** Link Home it once and Drive it reads the odometer, fuel and range from the car at the start and end of every drive, through the Bluelink sign-in Home it already has. No typing, and Drive it never sees your Hyundai password. You can always type a reading instead.
+- **Every drive, logged by your phone.** An iPhone Shortcut tells Drive it when your phone joins and leaves the car's Bluetooth. A drive that doesn't line up with any batch waits in Drives to sort for one tap: Business (it goes in the logbook as a trip, with where and why) or Personal.
 - **Batches.** Add each batch with the store, pay, tip, km and minutes from Instacart's pay details. Stores you've been to are one tap.
 - **Is it worth it?** Type an offer's pay, tip, km and minutes and see what's left per hour after gas and wear, against your own goal.
-- **Real pay.** Every shift and week shows what you earned after what the km cost you. Gas per km comes from your own fill-ups once you've logged three; until then it's an estimate you can set.
-- **The CRA logbook.** One row per shift and per other business trip, with the date, where, why and the km, plus the odometer at the start and end of the year. Driving between batches counts as business; getting to the first store and home is kept apart and off by default, with a switch.
-- **Other trips and odometer readings.** Log a business drive that isn't a shift, and add a reading any time.
+- **Real pay.** Every day and week shows what you earned after what the km cost you. Gas per km comes from your own fill-ups once you've logged three; until then it's an estimate you can set.
+- **The CRA logbook.** One row per work period and per other business trip, with the date, where, why and the km, plus the odometer at the start and end of the year. Driving on batches, between batches, and from home to the first store and back home all count as business, each on its own line.
+- **Other trips and odometer readings.** Log a business drive by hand, and add a reading any time.
 - **Car costs.** Gas, insurance, maintenance, repairs, tires, registration, loan interest, lease, car washes, parking, tolls, supplies and your phone, each with an optional receipt photo. Costs shared with personal driving count by your business-use %; work-only costs count in full.
 - **Taxes.** The year laid out for the T2125 form: income, each expense line, business-use % from the logbook, depreciation (Class 10 and 10.1 with the CRA's ceiling), an estimate of CPP for the self-employed, and how much to set aside.
 - **GST/HST watch.** Your pay over the last four quarters against the $30,000 small-supplier line, with a warning as you get close and when you pass it.
@@ -20,13 +20,13 @@
 - **Car care by km.** Oil, tire rotation, cabin filter and brakes count down from the odometer, on the shorter schedule city delivery driving needs.
 - **When it pays, and where.** A week grid of your real pay per hour, and your stores ranked.
 - **Spreadsheet files and print.** The logbook, costs and batches for a year as CSV files for an accountant, and a clean printed Taxes page.
-- **Reminders.** Your week on Monday, a shift left running, car care that's due, the GST/HST line, and the odometer at New Year.
-- **Assistants.** Connect Claude, Muse or another assistant (MCP) to start and end shifts, log batches from a screenshot of your pay, add costs, and ask about your week or your year. Nothing inside Drive it uses AI.
+- **Reminders.** Your week on Monday, car care that's due, the GST/HST line, and the odometer at New Year.
+- **Assistants.** Connect Claude, Muse or another assistant (MCP) to log batches from a screenshot of your pay, sort drives, add costs, and ask about your week or your year. Nothing inside Drive it uses AI.
 - **Part of your apps.** The "Your apps" button opens Split it, Budget it and Home it, already signed in.
-- Works offline and installs on your phone's home screen, with shortcuts for Start shift, Add batch and Add gas. Light and dark.
+- Works offline and installs on your phone's home screen, with shortcuts for Is it worth it?, Add batch and Add gas. Light and dark.
 
 ### Security
-- Each person's shifts, costs and settings are theirs alone: nobody else on the same laptop can read or change them, and receipt photos open only for the person who took them.
+- Each person's drives, batches, costs and settings are theirs alone: nobody else on the same laptop can read or change them, and receipt photos open only for the person who took them.
 - The key that links Home it is kept sealed on the laptop.
 - Sign-in, backups (with optional locked copies off the laptop), two-step codes and the assistant sign-in are the same hardened ones Split it and Budget it use.
 

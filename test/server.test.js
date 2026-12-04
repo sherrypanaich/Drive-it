@@ -104,7 +104,7 @@ test('nobody can save a record in another person’s name', async () => {
   if (mine.length) assert.strictEqual(mine[0].data.by, ben.uid);
 });
 test('settings are one page per person', async () => {
-  assert.strictEqual((await ana.set('settings/' + ana.uid, { setAsidePct: 30, car: { name: 'Elantra', paid: 'owned', value: 2000000, businessStart: '2027-01-01' } })).status, 200);
+  assert.strictEqual((await ana.set('settings/' + ana.uid, { setAsidePct: 30, claimCommute: false, car: { name: 'Elantra', paid: 'owned', value: 2000000, businessStart: '2027-01-01' } })).status, 200);
   assert.notStrictEqual((await ben.set('settings/' + ana.uid, { setAsidePct: 1 })).status, 200);
   const d = await ben.doc('settings/' + ana.uid); assert.ok(d.status !== 200 || !d.data.exists);
 });
@@ -204,24 +204,31 @@ test('the phone’s drive address logs a drive, for its owner only, and can be t
 });
 
 // ---------- the assistant connector ----------
-test('an assistant needs a key, and sees the twelve tools', async () => {
+test('an assistant needs a key, and sees the twelve tools (no shift to start)', async () => {
   assert.strictEqual((await mcpCall('dik_wrong', 'tools/list')).status, 401);
   const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ana']))[1];
   const list = (await mcpCall(key, 'tools/list')).data.result.tools.map(t => t.name).sort();
-  assert.deepStrictEqual(list, ['add_cost', 'add_trip', 'car_care', 'check_batch', 'drive_status', 'end_shift', 'log_batch', 'mileage_log', 'start_shift', 'week_summary', 'what_needs_me', 'year_summary']);
+  assert.deepStrictEqual(list, ['add_cost', 'add_trip', 'car_care', 'check_batch', 'drive_status', 'drives_to_sort', 'log_batch', 'mileage_log', 'sort_drive', 'week_summary', 'what_needs_me', 'year_summary']);
   const init = (await mcpCall(key, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } })).data.result;
   assert.strictEqual(init.serverInfo.name, 'drive-it');
 });
-test('an assistant runs a whole shift: start, batch, end, and the year shows it', async () => {
+test('an assistant logs batches with no shift, and sorts a drive the phone logged', async () => {
   const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ben']))[1];
-  const st = await tool(key, 'start_shift', { odometer: 50000 }); assert.strictEqual(st.isError, false, st.text);
-  assert.strictEqual((await tool(key, 'start_shift', { odometer: 50001 })).isError, true, 'a second one is refused');
   const b = await tool(key, 'log_batch', { store: 'Costco', pay: 14.5, tip: 6, km: 12, minutes: 40 }); assert.strictEqual(b.isError, false, b.text);
   assert.strictEqual((await tool(key, 'log_batch', { store: 'Costco', pay: -3 })).isError, true);
-  const en = await tool(key, 'end_shift', { odometer: 50040, commute_km: 6 }); assert.strictEqual(en.isError, false, en.text); assert.match(en.text, /20\.50/);
-  assert.strictEqual((await tool(key, 'end_shift', {})).isError, true, 'nothing left to end');
-  const docs = (await ben.col('batches')).data.docs; assert.strictEqual(docs.length, 1); assert.strictEqual(docs[0].data.pay, 1450); assert.strictEqual(docs[0].data.by, ben.uid);
+  const docs = (await ben.col('batches')).data.docs; assert.strictEqual(docs.length, 1); assert.strictEqual(docs[0].data.pay, 1450); assert.strictEqual(docs[0].data.by, ben.uid); assert.strictEqual(docs[0].data.shiftId, undefined);
   assert.strictEqual((await ana.col('batches')).data.docs.filter(d => !d.data.deletedAt).length, 2, 'Ana’s are untouched');
+  const st = await tool(key, 'drive_status'); assert.match(st.text, /Today: .*1 batch/);
+  // a drive far from any batch waits to be sorted
+  const t0 = Date.now() - 20 * 3600e3;
+  assert.strictEqual((await ben.set('drives/far', { start: t0, end: t0 + 1800e3, odoStart: 100, odoEnd: 114 })).status, 200);
+  const list = await tool(key, 'drives_to_sort'); assert.match(list.text, /far: .*14 km/);
+  assert.match((await tool(key, 'what_needs_me')).text, /1 drive to mark/);
+  assert.strictEqual((await tool(key, 'sort_drive', { id: 'far', kind: 'business', to: 'Bulk Barn' })).isError, true, 'the logbook needs why');
+  const ok = await tool(key, 'sort_drive', { id: 'far', kind: 'business', to: 'Bulk Barn', reason: 'Insulated bags' }); assert.strictEqual(ok.isError, false, ok.text);
+  assert.match((await tool(key, 'drives_to_sort')).text, /No drives to sort/);
+  assert.ok((await ben.col('trips')).data.docs.some(d => d.data.to === 'Bulk Barn' && d.data.km === 14));
+  assert.strictEqual((await tool(key, 'sort_drive', { id: 'nope', kind: 'personal' })).isError, true);
   const y = await tool(key, 'year_summary', { year: new Date().getFullYear() }); assert.match(y.text, /20\.50/);
 });
 test('an assistant can check a batch, add a cost and a trip, and read the logbook', async () => {

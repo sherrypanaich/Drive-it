@@ -499,8 +499,7 @@ function recordProblem(uid, p, after) {   // -> what's wrong in plain words, or 
       if (!shortText(after.platform, 40)) return 'That app name is too long.';
       return null;
     case 'batches':
-      if (typeof after.shiftId !== 'string' || !after.shiftId) return 'A batch belongs to a shift.';
-      { const sh = db.docs['shifts/' + after.shiftId]; if (!sh || sh.by !== uid) return 'That shift isn’t one of yours.'; }
+      if (after.shiftId != null) { const sh = typeof after.shiftId === 'string' && db.docs['shifts/' + after.shiftId]; if (!sh || sh.by !== uid) return 'That shift isn’t one of yours.'; }
       if (!isTime(after.at)) return 'A batch needs a time.';
       if (!isCents(after.pay ?? 0, 100000) || !isCents(after.tip ?? 0, 100000)) return 'Pay and tip are amounts under $1,000.';
       if (!optional(after.km, v => within(v, 0, 1000))) return 'A batch’s km is a number under 1,000.';
@@ -1054,8 +1053,8 @@ async function carReading(uid, maxAge = 2 * 60e3) {
 // ---------- drives the phone notices ----------
 // An iPhone Shortcut (or an Android automation) calls the person's own address when the phone joins the car's
 // Bluetooth (event=on) and when it leaves (event=off). Each pair becomes a drive with the time and, with Home it
-// linked, the odometer at both ends. A drive during a shift belongs to the shift; any other drive waits in the
-// Logbook to be marked business (it becomes a trip) or personal. The address is a secret like a password.
+// linked, the odometer at both ends. Which drives were work is worked out from the batches (drive.js workPeriods);
+// the rest wait in the Logbook to be marked business (it becomes a trip) or personal. The address is a secret like a password.
 const hookSha = t => crypto.createHash('sha256').update('drive-hook|' + t).digest('hex');
 function hookOwner(token) {
   const want = hookSha(token);
@@ -1085,7 +1084,6 @@ async function driveHook(req, res, token, event) {
     const id = newId(), km = await odo(), shift = openShift(uid);
     ops.push({ op: 'set', path: 'drives/' + id, data: { start: now, end: null, ...(km != null ? { odoStart: km } : {}), ...(shift ? { shiftId: shift.id, kind: 'business' } : {}) } });
     const r = saveFor(uid, ops); if (r.status !== 200) return send(res, r.status, r.body);
-    if (!shift) notify([uid], { title: 'Driving for work?', body: 'Tap to start a shift. If it’s a personal drive, there’s nothing to do.', url: '/?do=start', tag: 'drive-on' }).catch(() => {});
     return send(res, 200, { ok: true, said: shift ? 'Drive added to your shift.' : 'Drive started.' });
   }
   if (!open) return send(res, 200, { ok: true, said: 'No drive was running.' });

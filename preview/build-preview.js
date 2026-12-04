@@ -9,38 +9,46 @@ const drive = fs.readFileSync(path.join(root, 'drive.js'), 'utf8');
 const fake = `<script>
 (function () {
   'use strict';
-  var KEY = 'drive-it-preview-v1', H = 3600e3, now = Date.now(), uid = 'u_sherry';
+  var KEY = 'drive-it-preview-v2', H = 3600e3, now = Date.now(), uid = 'u_sherry';
   var day = function (n) { var d = new Date(now - n * 24 * H); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
   function sample() {
     var docs = {}, odo = 41150, stores = ['Costco', 'Loblaws', 'Shoppers Drug Mart', 'Real Canadian Superstore', 'Sobeys', 'No Frills'];
     docs['odo/o1'] = { at: new Date(new Date().getFullYear(), 0, 1, 12).getTime(), km: 39020, why: 'year start' };
+    var ID = 0, drive = function (a, z, km, extra) { var x = { by: uid, start: a, end: z, odoStart: odo, odoEnd: Math.round((odo + km) * 10) / 10, km: km }; for (var k in extra || {}) x[k] = extra[k]; docs['drives/v' + (++ID)] = x; odo = x.odoEnd; };
     for (var d = 20; d >= 1; d--) {
       if (d % 3 === 0) continue;
-      var st = now - d * 24 * H - (d % 2 ? 6 : 3) * H, id = 's' + d, n = 3 + (d % 3), kmTot = 0, b;
+      var t0 = now - d * 24 * H - (d % 2 ? 7 : 4) * H, n = 3 + (d % 3), b, t = t0;
+      drive(t, t + 14 * 60e3, 8.5); t += 20 * 60e3;                          // home to the first store
       for (b = 0; b < n; b++) {
         var k = 6 + ((d * 7 + b * 5) % 9) + 0.5, mins = 30 + ((d + b * 3) % 5) * 6, pay = 700 + ((d * 13 + b * 17) % 10) * 150, tip = ((d + b) % 4) * 250 + 300;
-        docs['batches/b' + d + '_' + b] = { by: uid, shiftId: id, at: st + (b + 1) * 52 * 60e3, store: stores[(d + b) % stores.length], pay: pay, tip: tip, km: k, minutes: mins, items: 12 + ((d + b * 5) % 30) };
-        kmTot += k + 3.2;
+        drive(t + 8 * 60e3, t + mins * 60e3, k);                              // store to customer
+        docs['batches/b' + d + '_' + b] = { by: uid, at: t + mins * 60e3, store: stores[(d + b) % stores.length], pay: pay, tip: tip, km: k, minutes: mins, items: 12 + ((d + b * 5) % 30) };
+        t += (mins + 6) * 60e3; drive(t, t + 7 * 60e3, 3.2); t += 10 * 60e3;   // on to the next store
       }
-      kmTot = Math.round(kmTot * 10) / 10;
-      docs['shifts/' + id] = { by: uid, start: st, end: st + (n + 0.6) * 52 * 60e3, odoStart: odo, odoEnd: Math.round((odo + kmTot + 9) * 10) / 10, odoFrom: 'car', odoEndFrom: 'car', commuteKm: 9, platform: 'Instacart' };
-      odo = Math.round((odo + kmTot + 9 + 14) * 10) / 10;
+      drive(t + 5 * 60e3, t + 22 * 60e3, 9.1);                                // home
+      if (d % 4 === 1) drive(t0 - 5 * H, t0 - 4.6 * H, 11.4, d === 1 ? {} : { kind: 'personal' });   // an errand on a day off work
     }
     [[18, 5820, 38.2, 'Petro-Canada'], [13, 6110, 40.1, 'Costco Gas'], [8, 5540, 36.4, 'Esso'], [3, 5980, 39.0, 'Costco Gas']].forEach(function (g, i) {
-      docs['costs/g' + i] = { by: uid, kind: 'gas', amount: g[1], date: day(g[0]), litres: g[2], odo: Math.round(odo - 2000 + i * 530), place: g[3] }; });
+      docs['costs/g' + i] = { by: uid, kind: 'gas', amount: g[1], date: day(g[0]), litres: g[2], odo: Math.round(41150 + 300 + i * 530), place: g[3] }; });
     docs['costs/c1'] = { by: uid, kind: 'insurance', amount: 18900, date: day(15), note: 'Monthly' };
     docs['costs/c2'] = { by: uid, kind: 'phone', amount: 6500, date: day(10) };
     docs['costs/c3'] = { by: uid, kind: 'maintenance', amount: 8995, date: day(12), place: 'Hyundai dealer', note: 'Oil change' };
     docs['costs/c4'] = { by: uid, kind: 'supplies', amount: 3497, date: day(9), place: 'Canadian Tire', note: 'Insulated bags' };
     docs['trips/t1'] = { by: uid, date: day(9), to: 'Canadian Tire, Brampton', reason: 'Bought insulated bags', km: 14 };
-    docs['drives/d1'] = { by: uid, start: now - 26 * H, end: now - 25.6 * H, odoStart: odo - 40, odoEnd: odo - 27.6, km: 12.4 };
-    docs['drives/d2'] = { by: uid, start: now - 50 * H, end: now - 49.7 * H, odoStart: odo - 90, odoEnd: odo - 84, km: 6, kind: 'personal' };
     docs['settings/' + uid] = { car: { name: '2022 Hyundai Elantra', paid: 'owned', value: 2100000, businessStart: day(21) }, maint: { oilLast: odo - 6900, rotateLast: odo - 4000 } };
     return { docs: docs, odo: odo };
   }
   var state; try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
   if (!state || !state.docs) state = sample();
   var save = function () { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+  // what the iPhone Shortcut does when the phone joins (car on) or leaves (car off) the car's Bluetooth
+  window.DRIVE_PREVIEW_DRIVE = function () {
+    var open = null, k; for (k in state.docs) if (k.indexOf('drives/') === 0 && state.docs[k].end == null && !state.docs[k].deletedAt) open = k;
+    var top = 0; for (k in state.docs) { var x = state.docs[k]; if (!x.deletedAt) [x.odoEnd, x.odoStart].forEach(function (v) { if (v > top) top = v; }); }
+    if (open) { var d = state.docs[open], km = Math.round((4 + Math.random() * 9) * 10) / 10; d.end = Date.now(); d.odoEnd = Math.round((d.odoStart + km) * 10) / 10; d.km = km; fire(); toast('Car off: drive saved, ' + km + ' km.'); }
+    else { state.docs['drives/p' + Date.now().toString(36)] = { by: uid, start: Date.now(), end: null, odoStart: top }; fire(); toast('Car on: drive started.'); }
+    var b = document.getElementById('pvDrive'); if (b) b.textContent = open ? 'Car on' : 'Car off';
+  };
   window.DRIVE_PREVIEW_RESET = function () { try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); };
 
   var listeners = [];
@@ -70,7 +78,7 @@ const fake = `<script>
   var reply = function (body) { return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })); };
   window.fetch = function (url, opt) {
     url = String(url); var m = (opt && opt.method) || 'GET';
-    if (url === '/api/me') return reply({ uid: uid, name: 'Sherry', version: '1.0.0', homeLinked: true, isOwner: true, driveHook: hook });
+    if (url === '/api/me') return reply({ uid: uid, name: 'Sherry', version: '1.0.0', homeLinked: true, isOwner: true, driveHook: true });
     if (url.indexOf('/api/car') === 0) { var km = 0; for (var k in state.docs) { var d = state.docs[k]; if (d.deletedAt) continue; [d.odoEnd, d.odoStart, d.km && k.indexOf('odo/') === 0 ? d.km : null].forEach(function (v) { if (v > km) km = v; }); }
       return new Promise(function (r) { setTimeout(function () { r(new Response(JSON.stringify({ linked: true, km: Math.round(km + 3), fuel: 42, range: 286, lowFuel: false, at: Date.now() }), { headers: { 'Content-Type': 'application/json' } })); }, 900); }); }
     if (url === '/api/drive-hook' && m === 'POST') { hook = true; return reply({ on: 'https://drive.your-address.ca/hook/drive/sample-address-only-in-the-preview?event=on', off: 'https://drive.your-address.ca/hook/drive/sample-address-only-in-the-preview?event=off' }); }
@@ -84,7 +92,7 @@ const fake = `<script>
 })();
 </script>`;
 
-const bar = `<div class="wrap noprint" style="display:flex;gap:8px;align-items:center;padding-top:10px"><span class="pill warn">Preview with sample data</span><button class="chip" style="min-height:32px;margin-left:auto" onclick="DRIVE_PREVIEW_RESET()">Start over</button></div>`;
+const bar = `<div class="wrap noprint" style="display:flex;gap:8px;align-items:center;padding-top:10px"><span class="pill warn">Sample data</span><button class="chip" style="min-height:32px;margin-left:auto" id="pvDrive" onclick="DRIVE_PREVIEW_DRIVE()">Car on</button><button class="chip" style="min-height:32px" onclick="DRIVE_PREVIEW_RESET()">Start over</button></div>`;
 
 const swap = (a, b) => { if (!html.includes(a)) throw new Error('missing: ' + a); html = html.replace(a, b); };
 html = html.replace(/<link rel="(manifest|icon|apple-touch-icon)"[^>]*>\n/g, '').replace(/<meta name="apple-mobile[^>]*>\n/g, '');

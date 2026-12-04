@@ -32,9 +32,9 @@
   ],
   "shortcuts": [
     {
-      "name": "Start a shift",
-      "short_name": "Start",
-      "url": "/?do=start",
+      "name": "Is this batch worth it?",
+      "short_name": "Worth it?",
+      "url": "/?do=check",
       "icons": [
         {
           "src": "/icon-192.png",

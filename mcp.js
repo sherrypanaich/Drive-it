@@ -357,51 +357,54 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
 
   const tools = [
     { name: 'drive_status', title: 'Drive it at a glance', annotations: { readOnlyHint: true },
-      description: 'Whether a shift is running, today and this week so far (pay, tips, km, real pay per hour after gas and wear), the tax set-aside, the GST/HST $30,000 line, and car care coming due.',
+      description: 'Whether the car is being driven now, today and this week so far (pay, tips, km, real pay per hour after gas and wear), the tax set-aside, the GST/HST $30,000 line, and car care coming due.',
       inputSchema: { type: 'object', properties: {} },
       run(uid) {
-        const a = all(uid), s = h.settingsFor(uid), cpk = D.costPerKm(a.costs, s), by = D.groupBatches(a.batches), open = h.openShift(uid, a);
+        const a = all(uid), s = h.settingsFor(uid), cpk = D.costPerKm(a.costs, s), wp = D.workPeriods(a, s), today = h.localDay();
+        const todays = wp.periods.filter(p => D.dayOf(p.start) === today), driving = D.live(a.drives).find(d => !d.end), unsorted = Object.values(wp.kinds).filter(k => k === 'unsorted').length;
         const w = D.weekSummary(a, s, h.localDay(), cpk), g = D.gstWatch(a.batches, Date.now(), s.gstRegistered), odo = D.latestOdo(a);
         const care = D.maintenance(s, odo && odo.km).filter(m => m.state === 'due' || m.state === 'soon');
         const lines = [];
-        if (open) lines.push('Shift running: ' + shiftLine(open, D.shiftSummary(open, by[open.id] || [], s, cpk)));
-        else lines.push('No shift running.');
+        if (driving) lines.push('Driving now, since ' + clock(driving.start) + '.');
+        lines.push(todays.length ? 'Today: ' + todays.map(p => shiftLine(p, D.shiftSummary(p, p.batches, s, cpk))).join('; ') : 'No batches today yet.');
+        if (unsorted) lines.push(`${unsorted} drive${unsorted === 1 ? '' : 's'} to sort as business or personal (drives_to_sort).`);
         lines.push(`This week (from ${w.start}): ${w.shifts} shifts, ${w.batches} batches, ${w.hours.toFixed(1)} h, ${cad(w.earned)} earned, ${w.km} km, after gas and wear ${cad(w.net)}${w.perHour != null ? ' (' + cad(w.perHour) + '/h)' : ''}. Set aside ${cad(w.setAside)}.`);
         if (w.short) lines.push(`Paid under Ontario’s minimum for time on batches this week by ${cad(w.short)} in total.`);
         lines.push(g.registered ? 'Registered for GST/HST.' : `GST/HST: ${cad(g.total)} over the last four quarters (${g.state === 'over' ? 'over the $30,000 line: register within 29 days' : g.state === 'near' ? 'close to the $30,000 line' : cad(g.left) + ' below the $30,000 line'}).`);
         for (const m of care) lines.push(`${m.name}: ${m.state === 'due' ? 'due now' : 'due in ' + m.left + ' km'}.`);
         lines.push(`Car cost per km: gas ${cpk.gas}¢ (${cpk.from === 'fill-ups' ? 'from fill-ups' : 'estimate'}), wear ${cpk.wear}¢.`);
-        return { text: lines.join('\n'), data: { open: open ? { id: open.id, start: open.start } : null, week: w, gst: g, care, costPerKm: cpk } };
+        return { text: lines.join('\n'), data: { driving: driving ? { id: driving.id, start: driving.start } : null, unsorted, week: w, gst: g, care, costPerKm: cpk } };
       } },
-    { name: 'start_shift', title: 'Start a shift',
-      description: 'Starts a delivery shift now. The odometer is read from the car through Home it when it is linked; otherwise pass odometer (km). Only one shift runs at a time.',
-      inputSchema: { type: 'object', properties: { odometer: { type: 'number', description: 'km on the odometer, if the car can’t be read' }, platform: { type: 'string', description: 'Default: Instacart' } } },
-      async run(uid, a) {
-        if (h.openShift(uid)) throw new Error('A shift is already running. End it first with end_shift.');
-        const o = await odoNow(uid, a.odometer), id = h.newId();
-        saved(h.saveFor(uid, [{ op: 'set', path: 'shifts/' + id, data: { start: Date.now(), end: null, odoStart: o.km, odoFrom: o.from || null, platform: String(a.platform || h.settingsFor(uid).platform).slice(0, 40) } }]));
-        return `Shift started at ${clock(Date.now())}${o.km != null ? `, odometer ${o.km} km (${o.from === 'car' ? 'from the car' : 'typed'})` : '. ' + o.why}.`;
+    { name: 'drives_to_sort', title: 'Drives to sort', annotations: { readOnlyHint: true },
+      description: 'Drives the phone logged that Drive it could not match to work (not during, between, just before or just after batches). Each needs to be marked business (with where and why, for the CRA logbook) or personal with sort_drive.',
+      inputSchema: { type: 'object', properties: {} },
+      run(uid) {
+        const a1 = all(uid), { kinds } = D.workPeriods(a1, h.settingsFor(uid));
+        const list = D.live(a1.drives).filter(d => kinds[d.id] === 'unsorted').sort((x, y) => y.start - x.start).slice(0, 30)
+          .map(d => ({ id: d.id, day: D.dayOf(d.start), from: clock(d.start), to: clock(d.end), km: D.driveKmOf(d) || null }));
+        return { text: list.length ? list.map(d => `- ${d.id}: ${d.day} ${d.from}–${d.to}${d.km ? ', ' + d.km + ' km' : ''}`).join('\n') : 'No drives to sort.', data: { drives: list } };
       } },
-    { name: 'end_shift', title: 'End the shift',
-      description: 'Ends the running shift now and reads the odometer (from the car through Home it, or pass odometer). commute_km: the km of getting to the first store and home again, if known.',
-      inputSchema: { type: 'object', properties: { odometer: { type: 'number' }, commute_km: { type: 'number' } } },
-      async run(uid, a) {
-        const sh = h.openShift(uid); if (!sh) throw new Error('No shift is running.');
-        const o = await odoNow(uid, a.odometer), patch = { end: Date.now() };
-        if (o.km != null) { if (sh.odoStart != null && o.km < sh.odoStart) throw new Error(`The odometer (${o.km}) is less than at the start (${sh.odoStart}).`); patch.odoEnd = o.km; patch.odoEndFrom = o.from; }
-        const ck = toKm(a.commute_km, 'commute_km', 2000); if (ck != null) patch.commuteKm = ck;
-        saved(h.saveFor(uid, [{ op: 'update', path: 'shifts/' + sh.id, data: patch }]));
-        const a2 = all(uid), s = h.settingsFor(uid), x = D.shiftSummary({ ...sh, ...patch }, D.groupBatches(a2.batches)[sh.id] || [], s, D.costPerKm(a2.costs, s));
-        return 'Shift ended. ' + shiftLine({ ...sh, ...patch }, x) + `. Set aside ${cad(x.setAside)}.` + (o.km == null ? ' ' + o.why : '');
+    { name: 'sort_drive', title: 'Mark a drive business or personal',
+      description: 'Marks a drive from drives_to_sort. kind business needs to (where) and reason (why), and puts it in the CRA logbook as a trip (km from the drive, or pass km). kind personal leaves it out of business km. Check with the person first.',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, kind: { type: 'string', enum: ['business', 'personal'] }, to: { type: 'string' }, reason: { type: 'string' }, km: { type: 'number' } }, required: ['id', 'kind'] },
+      run(uid, a) {
+        const d = D.live(all(uid).drives).find(x => x.id === String(a.id || ''));
+        if (!d) throw new Error('No drive with that id. drives_to_sort lists them.');
+        if (a.kind === 'personal') { saved(h.saveFor(uid, [{ op: 'update', path: 'drives/' + d.id, data: { kind: 'personal' } }])); return `Marked the ${D.dayOf(d.start)} ${clock(d.start)} drive personal.`; }
+        if (a.kind !== 'business') throw new Error('kind is business or personal.');
+        const to = String(a.to || '').trim().slice(0, 120), reason = String(a.reason || '').trim().slice(0, 120);
+        if (!to || !reason) throw new Error('The logbook needs where (to) and why (reason).');
+        const km = toKm(a.km, 'km', 2000) ?? D.driveKmOf(d); if (!(km > 0)) throw new Error('This drive has no km from the car. Pass km.');
+        const tid = d.tripId || h.newId();
+        saved(h.saveFor(uid, [{ op: 'set', path: 'trips/' + tid, data: { date: D.dayOf(d.start), to, reason, km } }, { op: 'update', path: 'drives/' + d.id, data: { kind: 'business', tripId: tid } }]));
+        return `In the logbook: ${km} km to ${to} on ${D.dayOf(d.start)} (${reason}).`;
       } },
     { name: 'log_batch', title: 'Log a batch',
-      description: 'Adds a finished batch to the running shift (or, with no shift running, to today’s last shift). pay and tip in dollars as Instacart shows them; km from the offer; minutes from accepting to the last drop-off. Check the numbers with the person first.',
+      description: 'Adds a finished batch. There is no shift to start: the batches themselves mark when you worked, and the drives around them become business km. pay and tip in dollars as Instacart shows them; km from the offer; minutes from accepting to the last drop-off. Check the numbers with the person first.',
       inputSchema: { type: 'object', properties: { store: { type: 'string' }, pay: { type: 'number' }, tip: { type: 'number' }, km: { type: 'number' }, minutes: { type: 'number' }, items: { type: 'number' }, time: { type: 'string', description: 'When it finished, like 2027-03-14T18:30. Default now.' } }, required: ['pay'] },
       run(uid, a) {
-        const all1 = all(uid), today = h.localDay();
-        const sh = h.openShift(uid, all1) || D.live(all1.shifts).filter(x => D.dayOf(x.start) === today).sort((x, y) => y.start - x.start)[0];
-        if (!sh) throw new Error('There is no shift today. Start one with start_shift first.');
-        const b = { shiftId: sh.id, at: timeOf(a.time), store: String(a.store || '').trim().slice(0, 80), pay: toCents(a.pay, 'pay'), tip: toCents(a.tip, 'tip') };
+        const sh = h.openShift(uid);
+        const b = { ...(sh ? { shiftId: sh.id } : {}), at: timeOf(a.time), store: String(a.store || '').trim().slice(0, 80), pay: toCents(a.pay, 'pay'), tip: toCents(a.tip, 'tip') };
         const km = toKm(a.km, 'km'); if (km != null) b.km = km;
         if (a.minutes != null) { const m = Number(a.minutes); if (!(m >= 0 && m <= 1440)) throw new Error('minutes is a number under 1,440.'); b.minutes = Math.round(m); }
         if (a.items != null) b.items = Math.max(0, Math.min(1000, Math.round(Number(a.items) || 0)));
@@ -429,7 +432,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         return `Added ${D.KINDS[c.kind].name.toLowerCase()} ${cad(c.amount)} on ${c.date}.`;
       } },
     { name: 'add_trip', title: 'Log a business trip',
-      description: 'A business drive that isn’t a shift (buying insulated bags, a trip to the Instacart office), for the CRA logbook: date, where to, why, and km.',
+      description: 'A business drive that isn’t part of a work period (buying insulated bags, a trip to the Instacart office), for the CRA logbook: date, where to, why, and km.',
       inputSchema: { type: 'object', properties: { date: { type: 'string' }, to: { type: 'string' }, reason: { type: 'string' }, km: { type: 'number' } }, required: ['to', 'reason', 'km'] },
       run(uid, a) {
         const t = { date: isoDay(a.date), to: String(a.to || '').slice(0, 120), reason: String(a.reason || '').slice(0, 120), km: toKm(a.km, 'km', 2000) };
@@ -437,13 +440,13 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         return `Logged ${t.km} km to ${t.to} on ${t.date} (${t.reason}).`;
       } },
     { name: 'week_summary', title: 'A week of driving', annotations: { readOnlyHint: true },
-      description: 'One week (Monday to Sunday), shift by shift: pay, tips, km, gas and wear, real pay per hour, and what to set aside. week_of: any day in the week (default this week).',
+      description: 'One week (Monday to Sunday), work period by work period (first batch to last, with the drives around them): pay, tips, km, gas and wear, real pay per hour, and what to set aside. week_of: any day in the week (default this week).',
       inputSchema: { type: 'object', properties: { week_of: { type: 'string' } } },
       run(uid, a) {
-        const day = isoDay(a.week_of), a1 = all(uid), s = h.settingsFor(uid), cpk = D.costPerKm(a1.costs, s), by = D.groupBatches(a1.batches), w = D.weekSummary(a1, s, day, cpk);
-        const shifts = D.live(a1.shifts).filter(x => { const d = D.dayOf(x.start); return d >= w.start && d <= w.end; }).sort((x, y) => x.start - y.start);
+        const day = isoDay(a.week_of), a1 = all(uid), s = h.settingsFor(uid), cpk = D.costPerKm(a1.costs, s), w = D.weekSummary(a1, s, day, cpk);
+        const shifts = D.workPeriods(a1, s).periods.filter(x => { const d = D.dayOf(x.start); return d >= w.start && d <= w.end; }).sort((x, y) => x.start - y.start);
         return { text: [`Week of ${w.start}: ${cad(w.earned)} earned, ${w.hours.toFixed(1)} h, ${w.km} km (${w.businessKm} for business), gas ${cad(w.gas)}, wear ${cad(w.wear)}, after car costs ${cad(w.net)}${w.perHour != null ? ' = ' + cad(w.perHour) + '/h' : ''}. Set aside ${cad(w.setAside)}.`,
-          ...shifts.map(x => '- ' + shiftLine(x, D.shiftSummary(x, by[x.id] || [], s, cpk)))].join('\n'), data: w };
+          ...shifts.map(x => '- ' + shiftLine(x, D.shiftSummary(x, x.batches, s, cpk)))].join('\n'), data: w };
       } },
     { name: 'year_summary', title: 'The year for taxes', annotations: { readOnlyHint: true },
       description: 'A tax year as the T2125 form needs it: gross income, business and total km, business-use %, each car cost and the part that counts, CCA (depreciation), net income, and the CPP and income tax to set aside. An estimate, not tax advice.',
@@ -474,12 +477,14 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         return { text: (odo ? `Odometer ${odo.km} km.\n` : 'No odometer reading yet.\n') + m.map(x => `- ${x.name}: ${x.state === 'unknown' ? 'last one not recorded (Settings)' : x.state === 'due' ? 'due now (was due at ' + x.due + ' km)' : 'in ' + x.left + ' km'}`).join('\n'), data: { odometer: odo, care: m } };
       } },
     { name: 'what_needs_me', title: 'What needs me', annotations: { readOnlyHint: true },
-      description: 'Things in Drive it waiting on the person: a shift left running, a missing odometer reading, car care due, the GST/HST line, batches paid under minimum this week.',
+      description: 'Things in Drive it waiting on the person: drives to mark business or personal, a missing odometer reading, car care due, the GST/HST line, batches paid under minimum this week.',
       inputSchema: { type: 'object', properties: {} },
       run(uid) {
         const a1 = all(uid), s = h.settingsFor(uid), out = [], open = h.openShift(uid, a1), y = new Date().getFullYear();
         if (open && Date.now() - open.start > 14 * 3600e3) out.push({ kind: 'shift', text: 'A shift has been running since ' + D.dayOf(open.start) + '. End it.' });
-        if (D.live(a1.shifts).some(x => D.yearOf(x.start) === y) && D.yearSummary(y, a1, s).readings.missingStart) out.push({ kind: 'odometer', text: `Add the odometer reading for the start of ${y}.` });
+        const unsorted = Object.values(D.workPeriods(a1, s).kinds).filter(k => k === 'unsorted').length;
+        if (unsorted) out.push({ kind: 'drives', text: `${unsorted} drive${unsorted === 1 ? '' : 's'} to mark business or personal.` });
+        if (D.live(a1.batches).some(x => D.yearOf(x.at) === y) && D.yearSummary(y, a1, s).readings.missingStart) out.push({ kind: 'odometer', text: `Add the odometer reading for the start of ${y}.` });
         const odo = D.latestOdo(a1);
         for (const m of D.maintenance(s, odo && odo.km)) if (m.state === 'due') out.push({ kind: 'care', text: `${m.name} is due.` });
         const g = D.gstWatch(a1.batches, Date.now(), s.gstRegistered);

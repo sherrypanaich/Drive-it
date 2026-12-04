@@ -4,7 +4,8 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const D = require('../drive.js');
 
-const s = D.settingsOf({});
+// The older numbers below leave the drive there and home out; the default (it counts) is checked on its own.
+const s = D.settingsOf({ claimCommute: false });
 const T = iso => Date.parse(iso);
 const shift = { id: 's', start: T('2027-03-01T15:00:00Z'), end: T('2027-03-01T19:00:00Z'), odoStart: 1000, odoEnd: 1080, commuteKm: 10 };
 const batches = [
@@ -13,7 +14,7 @@ const batches = [
 ];
 
 test('settings fall back to sensible defaults and keep what was typed', () => {
-  assert.strictEqual(s.platform, 'Instacart'); assert.strictEqual(s.setAsidePct, 25); assert.strictEqual(s.claimCommute, false);
+  const d = D.settingsOf({}); assert.strictEqual(d.platform, 'Instacart'); assert.strictEqual(d.setAsidePct, 25); assert.strictEqual(d.claimCommute, true, 'home is the place of business: the drive there and home counts');
   const mine = D.settingsOf({ setAsidePct: 30, car: { name: 'Elantra' }, maint: { oilEvery: 6000 } });
   assert.strictEqual(mine.setAsidePct, 30); assert.strictEqual(mine.car.name, 'Elantra'); assert.strictEqual(mine.car.paid, 'owned');
   assert.strictEqual(mine.maint.oilEvery, 6000); assert.strictEqual(mine.maint.rotateEvery, 10000);
@@ -50,7 +51,8 @@ test('batches adding up to more than the odometer are flagged, never counted as 
 test('a shift summary: money in, the car’s share out, real pay per hour', () => {
   const x = D.shiftSummary(shift, batches, s, D.costPerKm([], s));
   assert.strictEqual(x.earned, 2300); assert.strictEqual(x.tip, 500); assert.strictEqual(x.hours, 4); assert.strictEqual(x.batches, 2);
-  assert.strictEqual(x.businessKm, 70, 'commuting is not business by default');
+  assert.strictEqual(x.businessKm, 70, 'with the drive there and home switched off');
+  assert.strictEqual(D.shiftSummary(shift, batches, D.settingsOf({}), D.costPerKm([], s)).businessKm, 80, 'by default it counts');
   assert.strictEqual(x.gas + x.wear, 1696); assert.strictEqual(x.net, 604); assert.strictEqual(x.perHour, 151); assert.strictEqual(x.grossPerHour, 575);
 });
 test('business km follow the two switches in Settings', () => {
@@ -185,4 +187,68 @@ test('best times is a 7 by 24 grid with pay where there was driving', () => {
 
 test('money is written the Canadian way', () => {
   assert.strictEqual(D.money(123456), '$1,234.56'); assert.strictEqual(D.money(0), '$0.00'); assert.match(D.money(-50), /0\.50/);
+});
+
+// ---------- no shift button: work periods from batches, and the phone's drives ----------
+const M = iso => Date.parse(iso);
+const day = {
+  batches: [
+    { id: 'p1', at: M('2027-03-02T15:00:00Z'), minutes: 40, pay: 1200, tip: 500, km: 10, store: 'Costco' },
+    { id: 'p2', at: M('2027-03-02T16:00:00Z'), minutes: 45, pay: 1000, tip: 300, km: 12, store: 'Loblaws' },
+    { id: 'p3', at: M('2027-03-02T23:30:00Z'), minutes: 30, pay: 900, tip: 0, km: 6, store: 'No Frills' },
+  ],
+  drives: [
+    { id: 'd0', start: M('2027-03-02T13:50:00Z'), end: M('2027-03-02T14:10:00Z'), odoStart: 5000, odoEnd: 5009 },    // home to the first store
+    { id: 'd1', start: M('2027-03-02T14:25:00Z'), end: M('2027-03-02T14:55:00Z'), odoStart: 5009, odoEnd: 5021 },    // on a batch
+    { id: 'd2', start: M('2027-03-02T15:05:00Z'), end: M('2027-03-02T15:55:00Z'), odoStart: 5021, odoEnd: 5040 },    // between and on the next
+    { id: 'd3', start: M('2027-03-02T16:20:00Z'), end: M('2027-03-02T16:40:00Z'), odoStart: 5040, odoEnd: 5051 },    // home again
+    { id: 'd4', start: M('2027-03-02T19:00:00Z'), end: M('2027-03-02T19:30:00Z'), odoStart: 5051, odoEnd: 5060 },    // the mall: nobody knows
+    { id: 'd5', start: M('2027-03-02T20:00:00Z'), end: M('2027-03-02T20:20:00Z'), odoStart: 5060, odoEnd: 5068, kind: 'personal' },
+    { id: 'd6', start: M('2027-03-03T12:00:00Z'), end: null, odoStart: 5068 },
+  ],
+  shifts: [], costs: [], trips: [], odo: [],
+};
+test('batches make work periods by themselves, split by a gap over three hours', () => {
+  const { periods } = D.workPeriods(day, D.settingsOf({}));
+  assert.strictEqual(periods.length, 2);
+  assert.deepStrictEqual(periods[0].batches.map(b => b.id), ['p1', 'p2']); assert.deepStrictEqual(periods[1].batches.map(b => b.id), ['p3']);
+  assert.ok(periods.every(p => p.derived));
+});
+test('drives during, between, just before and just after batches are work; the rest wait to be sorted', () => {
+  const { periods, kinds } = D.workPeriods(day, D.settingsOf({}));
+  assert.deepStrictEqual(kinds, { d0: 'to-work', d1: 'work', d2: 'work', d3: 'home', d4: 'unsorted', d5: 'personal', d6: 'driving' });
+  const k = D.shiftKm(periods[0], periods[0].batches);
+  assert.deepStrictEqual([k.total, k.batch, k.commute, k.between, k.fromOdo], [51, 22, 20, 9, true]);
+  assert.strictEqual(D.shiftSummary(periods[0], periods[0].batches, D.settingsOf({})).businessKm, 51, 'all of it counts by default');
+  assert.strictEqual(D.shiftSummary(periods[0], periods[0].batches, D.settingsOf({ claimCommute: false })).businessKm, 31);
+  assert.ok(periods[0].start <= day.drives[0].start && periods[0].end >= day.drives[3].end, 'the day runs from leaving home to getting back');
+});
+test('a drive marked business goes in the logbook as its trip, once', () => {
+  const all = { ...day, drives: day.drives.map(d => d.id === 'd4' ? { ...d, kind: 'business', tripId: 't9' } : d), trips: [{ id: 't9', date: '2027-03-02', to: 'Bulk Barn', reason: 'Bags', km: 9 }] };
+  assert.strictEqual(D.workPeriods(all, D.settingsOf({})).kinds.d4, 'trip');
+  const y = D.yearSummary(2027, all, D.settingsOf({}));
+  assert.strictEqual(y.km.trips, 9);
+  assert.strictEqual(y.km.business, 51 + 6 + 9, 'day one from the drives, the evening batch from its own km, and the trip');
+});
+test('the year counts the drives’ odometer readings, and the week adds up work periods', () => {
+  const y = D.yearSummary(2027, day, D.settingsOf({}));
+  assert.strictEqual(y.readings.first.km, 5000); assert.strictEqual(y.km.total, 68);
+  assert.strictEqual(y.shifts, 2); assert.strictEqual(y.income, 3900);
+  const w = D.weekSummary(day, D.settingsOf({}), '2027-03-02');
+  assert.strictEqual(w.shifts, 2); assert.strictEqual(w.batches, 3); assert.strictEqual(w.earned, 3900);
+  assert.strictEqual(D.latestOdo(day).km, 5068);
+});
+test('a typed shift still keeps its own batches and drives', () => {
+  const all = { ...day, shifts: [{ id: 'sx', start: M('2027-03-02T14:00:00Z'), end: M('2027-03-02T17:00:00Z'), odoStart: 5009, odoEnd: 5051 }],
+    batches: day.batches.map(b => b.id === 'p3' ? b : { ...b, shiftId: 'sx' }) };
+  const { periods, kinds } = D.workPeriods(all, D.settingsOf({}));
+  assert.strictEqual(periods.length, 2); assert.strictEqual(periods.find(p => p.id === 'sx').batches.length, 2);
+  assert.strictEqual(kinds.d1, 'shift'); assert.strictEqual(kinds.d2, 'shift');
+});
+test('a stop on the way home (gas, a coffee) still counts as getting home; a drive much later does not', () => {
+  const all = { ...day, drives: [...day.drives.filter(d => d.id !== 'd4' && d.id !== 'd5'),
+    { id: 'g1', start: M('2027-03-02T16:55:00Z'), end: M('2027-03-02T17:05:00Z'), odoStart: 5051, odoEnd: 5055 },
+    { id: 'g2', start: M('2027-03-02T21:00:00Z'), end: M('2027-03-02T21:10:00Z'), odoStart: 5055, odoEnd: 5058 }] };
+  const { kinds } = D.workPeriods(all, D.settingsOf({}));
+  assert.strictEqual(kinds.d3, 'home'); assert.strictEqual(kinds.g1, 'home'); assert.strictEqual(kinds.g2, 'unsorted');
 });
