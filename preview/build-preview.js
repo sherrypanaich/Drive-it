@@ -9,11 +9,11 @@ const drive = fs.readFileSync(path.join(root, 'drive.js'), 'utf8');
 const fake = `<script>
 (function () {
   'use strict';
-  var KEY = 'drive-it-preview-v4', H = 3600e3, now = Date.now(), uid = 'u_sherry';
+  var KEY = 'drive-it-preview-v5', H = 3600e3, now = Date.now(), uid = 'u_sherry';
   var day = function (n) { var d = new Date(now - n * 24 * H); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
   function sample() {
     var docs = {}, odo = 41150, stores = ['Costco', 'Loblaws', 'Shoppers Drug Mart', 'Real Canadian Superstore', 'Sobeys', 'No Frills'];
-    docs['odo/o1'] = { at: new Date(new Date().getFullYear(), 0, 1, 12).getTime(), km: 39020, why: 'year start' };
+    docs['odo/o1'] = { at: new Date(new Date().getFullYear(), 0, 1, 12).getTime(), km: 40350, why: 'year start' };
     var ID = 0, drive = function (a, z, km, extra) { var x = { by: uid, start: a, end: z, odoStart: odo, odoEnd: Math.round((odo + km) * 10) / 10, km: km }; for (var k in extra || {}) x[k] = extra[k]; docs['drives/v' + (++ID)] = x; odo = x.odoEnd; };
     // a delivery day: lots of short drives (store, customer, next store), then home. Older days are already sorted.
     for (var d = 20; d >= 0; d--) {
@@ -28,7 +28,8 @@ const fake = `<script>
     docs['pay/dd1'] = { by: uid, date: day(12), amount: 8640, platform: 'DoorDash', txn: 'tx9', note: 'From Budget it: DOORDASH CANADA' };
     [[18, 5820, 38.2, 'Petro-Canada'], [13, 6110, 40.1, 'Costco Gas'], [8, 5540, 36.4, 'Esso'], [3, 5980, 39.0, 'Costco Gas']].forEach(function (g, i) {
       docs['costs/g' + i] = { by: uid, kind: 'gas', amount: g[1], date: day(g[0]), litres: g[2], odo: Math.round(41150 + 300 + i * 530), place: g[3] }; });
-    docs['costs/c1'] = { by: uid, kind: 'insurance', amount: 18900, date: day(15), note: 'Monthly' };
+    docs['costs/c1'] = { by: uid, kind: 'insurance', amount: 18900, date: day(33), note: 'Monthly', photo: 'a'.repeat(24) };
+    docs['costs/c5'] = { by: uid, kind: 'interest', amount: 7240, date: day(31), note: 'Car loan, interest part' };
     docs['costs/c2'] = { by: uid, kind: 'phone', amount: 6500, date: day(10) };
     docs['costs/c3'] = { by: uid, kind: 'maintenance', amount: 8995, date: day(12), place: 'Hyundai dealer', note: 'Oil change' };
     docs['costs/c4'] = { by: uid, kind: 'supplies', amount: 3497, date: day(9), place: 'Canadian Tire', note: 'Insulated bags' };

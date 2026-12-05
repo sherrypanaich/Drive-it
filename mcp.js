@@ -506,7 +506,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         return { text: (odo ? `Odometer ${odo.km} km.\n` : 'No odometer reading yet.\n') + m.map(x => `- ${x.name}: ${x.state === 'unknown' ? 'last one not recorded (Settings)' : x.state === 'due' ? 'due now (was due at ' + x.due + ' km)' : 'in ' + x.left + ' km'}`).join('\n'), data: { odometer: odo, care: m } };
       } },
     { name: 'what_needs_me', title: 'What needs me', annotations: { readOnlyHint: true },
-      description: 'Things in Drive it waiting on the person: drives to mark business or personal, a missing odometer reading, car care due, the GST/HST line, batches paid under minimum this week.',
+      description: 'Things in Drive it waiting on the person: drives to mark business or personal, write-offs that are missing and what each is worth in tax, a missing odometer reading, car care due, the GST/HST line, batches paid under minimum this week.',
       inputSchema: { type: 'object', properties: {} },
       run(uid) {
         const a1 = all(uid), s = h.settingsFor(uid), out = [], open = h.openShift(uid, a1), y = new Date().getFullYear();
@@ -514,6 +514,10 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         const unsorted = Object.values(D.workPeriods(a1, s).kinds).filter(k => k === 'unsorted').length;
         if (unsorted) out.push({ kind: 'drives', text: `${unsorted} drive${unsorted === 1 ? '' : 's'} to mark business or personal.` });
         if (D.live(a1.batches).some(x => D.yearOf(x.at) === y) && D.yearSummary(y, a1, s).readings.missingStart) out.push({ kind: 'odometer', text: `Add the odometer reading for the start of ${y}.` });
+        // write-offs that are missing (a monthly bill, gas, the car's value), with what each is worth in tax
+        const sv = D.taxSaver(y, a1, s);
+        for (const f of sv.finds) if (!['sort', 'odo'].includes(f.key)) out.push({ kind: 'write-off', text: f.title + (f.gain ? ` (about ${cad(f.gain)} less tax)` : '') + '.' });
+        if (sv.saved > 0) out.push({ kind: 'saved', text: `Write-offs of ${cad(sv.writeOffs)} have cut this year’s tax by about ${cad(sv.saved)}.` });
         const odo = D.latestOdo(a1);
         for (const m of D.maintenance(s, odo && odo.km)) if (m.state === 'due') out.push({ kind: 'care', text: `${m.name} is due.` });
         const g = D.gstWatch(D.earningsOf(a1), Date.now(), s.gstRegistered);

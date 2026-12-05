@@ -332,6 +332,57 @@
       lines: Object.values(lines).sort((a, b) => b.claim - a.claim), cca, expenses, net, cpp, tax, setAside: Math.max(0, cpp + tax),
       perHour: hours > 0 ? Math.round((income - sum(Object.values(lines).filter(l => l.kind === 'gas'), l => l.paid)) / hours) : null };
   }
+  // ---------- getting the most back ----------
+  // What the write-offs are worth, and what would add to them. The tax saved is the difference between what you'd set
+  // aside with no expenses at all and what you set aside now (CPP and your income-tax %). Each find says what it could
+  // add, worked out by running the year again with that one thing fixed. -> { saved, writeOffs, usePct, finds: [...] }
+  const MONTHLY = [['insurance', 'Insurance'], ['interest', 'Car loan interest'], ['lease', 'Lease payment'], ['phone', 'Phone bill']];
+  function taxSaver(year, all, settings, now = Date.now()) {
+    year = +year; const s = settingsOf(settings), r = yearSummary(year, all, s, now);
+    const owed = net => Math.max(0, cppOn(net, year, s.jobIncome) + Math.max(0, Math.round(net * num(s.setAsidePct, 25) / 100)));
+    const saved = Math.max(0, owed(r.income) - owed(r.net));
+    // a write-off's worth in tax, at the rate the last dollars are taxed (so it is right even before pay has come in)
+    const rate = num(s.setAsidePct, 25) / 100 + (r.net > 0 ? Math.min(1, (owed(r.net) - owed(Math.max(0, r.net - 10000))) / 10000) - num(s.setAsidePct, 25) / 100 : cppFor(year).rate);
+    const worth = c => Math.max(0, Math.round(c * Math.max(0, Math.min(0.6, rate))));
+    const again = (a2, s2) => worth(yearSummary(year, a2, s2 || s, now).expenses - r.expenses);
+    const finds = [], today = dayOf(now), thisYear = yearOf(today) === year;
+    const add = (key, title, body, act, gain, extra) => finds.push({ key, title, body, act, gain: gain > 0 ? gain : null, ...(extra || {}) });
+    // 1. nothing car-related counts without the two odometer readings
+    if (r.readings.missingStart) add('odo', 'Add the odometer for the start of the year', 'Car costs only count by your business-use %, and that needs the reading at the start.', 'odo', null, { must: true });
+    // 2. drives waiting to be sorted
+    const kinds = workPeriods(all, s).kinds, open = live(all.drives || []).filter(d => kinds[d.id] === 'unsorted' && yearOf(num(d.start)) === year);
+    if (open.length) {
+      const km = km1(sum(open, driveKmOf)), trips = driveGroups(all, s, kinds).filter(g => g.kind === 'unsorted' && yearOf(g.start) === year).length;
+      const as = { ...all, drives: (all.drives || []).map(d => kinds[d.id] === 'unsorted' ? { ...d, kind: 'business' } : d) };
+      add('sort', `Sort ${trips} trip${trips === 1 ? '' : 's'} (${km} km)`, 'Every work km raises the share of your car costs that counts.', 'drives', again(as), { km, trips });
+    }
+    // 3. the car's value, for depreciation
+    if (s.car.paid !== 'lease' && !(cents(s.car.value) > 0)) add('value', 'Add what the car is worth', 'Depreciation is often the biggest write-off, and it needs the car’s value when you started.', 'settings', null, { must: true });
+    if (!s.car.businessStart) add('start', 'Set the day you started driving for work', 'The logbook and depreciation count from then.', 'settings', null, { must: true });
+    // 4. bills that come every month and aren't in for this month (one tap adds the same as last time)
+    if (thisYear) for (const [kind, name] of MONTHLY) {
+      if (kind === 'interest' && s.car.paid !== 'loan') continue; if (kind === 'lease' && s.car.paid !== 'lease') continue;
+      const mine = live(all.costs).filter(c => c.kind === kind).sort((a, b) => String(b.date).localeCompare(String(a.date))), last = mine[0];
+      if (last && (String(last.date).slice(0, 7) === today.slice(0, 7) || cents(last.amount) >= 60000 && addDays(last.date, 365) > today)) continue;   // in this month, or paid for the year
+      if (last && addDays(last.date, 25) > today) continue;
+      const amount = last ? cents(last.amount) : 0;
+      const gain = amount ? again({ ...all, costs: [...(all.costs || []), { id: '?', kind, amount, date: today }] }) : null;
+      add('bill:' + kind, last ? `${name} for ${monthName(today)}` : `Add your ${name.toLowerCase()}`, last ? `Last time ${money(amount)} on ${last.date}. One tap adds the same.` : kind === 'phone' ? 'Half of a phone plan you also use for work counts.' : kind === 'interest' ? 'The interest part of your car payments counts (up to the CRA’s monthly limit).' : 'Your business-use % of it counts.',
+        'bill:' + kind, gain, { kind, amount: amount || null, last: last ? last.date : null });
+    }
+    // 5. gas with no receipts lately, while the work km keep coming
+    if (thisYear) {
+      const lastGas = live(all.costs).filter(c => c.kind === 'gas').map(c => String(c.date)).sort().pop();
+      const recent = km1(sum(live(all.drives || []).filter(d => num(d.start) > now - 14 * 864e5 && ['business', 'work', 'to-work', 'home', 'shift', 'trip'].includes(kinds[d.id])), driveKmOf));
+      if (recent >= 100 && (!lastGas || addDays(lastGas, 14) < today)) add('gas', 'Add your gas', `${recent} work km in two weeks and no fill-up added.`, 'gas', worth(Math.round(recent * costPerKm(all.costs, s).gas * r.usePct)) || null);
+    }
+    // 6. receipts: the CRA can refuse a cost with no receipt
+    const bare = live(all.costs).filter(c => yearOf(c.date) === year && !c.photo && cents(c.amount) >= 3000 && c.kind !== 'interest').length;
+    if (bare) add('receipts', `${bare} cost${bare === 1 ? ' has' : 's have'} no receipt photo`, 'Keep receipts for six years. A photo here is enough.', 'costs', null, { keep: true });
+    finds.sort((a, b) => (b.must ? 1 : 0) - (a.must ? 1 : 0) || (a.keep ? 1 : 0) - (b.keep ? 1 : 0) || (b.gain || 0) - (a.gain || 0));
+    return { year, saved, writeOffs: r.expenses, income: r.income, net: r.net, setAside: r.setAside, usePct: r.usePct, usePctText: r.usePctText, rate: Math.round(rate * 100), more: sum(finds, f => f.gain || 0), finds };
+  }
+  const monthName = day => new Date(day + 'T12:00:00').toLocaleDateString('en-CA', { month: 'long' });
   const addDays = (day, n) => { const d = new Date(day + 'T12:00:00'); d.setDate(d.getDate() + n); return dayOf(d.getTime()); };
   // months of the year the car was in business use (interest and lease limits are per month)
   function monthsOfBusiness(year, s) {
@@ -454,7 +505,7 @@
     return t;
   }
 
-  return { LIMITS, CPP, MIN_WAGE, GST_LINE, KINDS, DEFAULTS, limitsFor, cppFor, settingsOf, costPerKm, shiftKm, shiftSummary, workPeriods, driveGroups, reasonOf, driveKmOf, businessDrives, earningsOf, batchCheck, minWageFor, shortOf,
+  return { LIMITS, CPP, MIN_WAGE, GST_LINE, KINDS, DEFAULTS, limitsFor, cppFor, settingsOf, costPerKm, shiftKm, shiftSummary, workPeriods, driveGroups, reasonOf, taxSaver, driveKmOf, businessDrives, earningsOf, batchCheck, minWageFor, shortOf,
     yearSummary, ccaFor, cppOn, gstWatch, maintenance, latestOdo, bestTimes, byStore, logRows, toCsv, weekSummary, weekStart, readingsIn, groupBatches,
     dayOf, yearOf, addDays, money, pct, live };
 });

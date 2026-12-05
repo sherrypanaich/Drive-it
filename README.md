@@ -6,6 +6,7 @@ Drive it is part of the **Budget it** family, next to [Split it](https://github.
 
 ## What it does
 
+- **Built to save tax.** Home shows what your write-offs have saved this year and what would save more, each with its worth in dollars. A monthly bill is one tap.
 - **No shift to start.** Your phone logs every drive; your batches say when you worked. Drives to the first store, during and between batches, and home again count as business by themselves.
 - **The odometer from the car.** With Home it linked, the reading comes from the car itself (Hyundai Bluelink) at the start and end of each drive. Or type it.
 - **Every drive, logged by your phone.** An iPhone Shortcut on the car's Bluetooth logs each drive with its times and odometer. Drives with only a short stop between them show as one trip; tap Business or Personal, and join or split trips yourself.

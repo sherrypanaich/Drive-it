@@ -5,6 +5,7 @@
 **The first Drive it: a logbook that keeps itself, what a day of driving really paid, and the year's numbers for tax time.** Made for delivery driving in Ontario with your own car.
 
 ### New
+- **Built to save tax.** Home opens on what your write-offs have saved you this year, and a "Get more back" list of what is missing, each with what it is worth: this month's insurance, loan interest or phone bill (one tap adds the same as last time), gas with no receipt, the car's value for depreciation, drives still to sort. Costs has one-tap buttons for every kind and a list of write-offs people forget.
 - **No shift to start.** Your phone logs every drive, and your batches say when you were working. Drive it puts them together: the drive to your first store, the drives during and between batches, and the drive home all count as business by themselves. Your working day runs from your first batch to your last.
 - **The odometer from the car.** Link Home it once and Drive it reads the odometer, fuel and range from the car at the start and end of every drive, through the Bluelink sign-in Home it already has. No typing, and Drive it never sees your Hyundai password. You can always type a reading instead.
 - **Every drive, logged by your phone.** An iPhone Shortcut tells Drive it when your phone joins and leaves the car's Bluetooth. Every drive waits in Drives to sort for one tap, Business or Personal, with All business for a whole day. Drives with only a short stop between them (15 minutes, or what you set) show as one trip, and you can join or split trips yourself.

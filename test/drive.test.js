@@ -280,3 +280,21 @@ test('drives with short stops are one trip; joins and splits you make win; the l
   assert.deepStrictEqual(rows.map(r => [r.kind, r.km, r.stops]), [['drive', 7, 1]]);
   assert.strictEqual(D.reasonOf(D.settingsOf({ apps: ['Instacart', 'Uber Eats'] })), 'Delivery driving (Instacart, Uber Eats)');
 });
+
+test('the tax saver: what write-offs saved, and what each missing thing would add', () => {
+  const all = { shifts: [], batches: [], trips: [], odo: [{ at: M('2027-01-01T12:00:00Z'), km: 1000 }, { at: M('2027-06-30T12:00:00Z'), km: 6000 }],
+    drives: [{ id: 'a', start: M('2027-04-06T14:00:00Z'), end: M('2027-04-06T14:20:00Z'), km: 2000, kind: 'business' }, { id: 'b', start: M('2027-06-06T20:00:00Z'), end: M('2027-06-06T20:20:00Z'), km: 500 }],
+    pay: [{ id: 'p', date: '2027-04-07', amount: 1500000 }], costs: [{ id: 'i', kind: 'insurance', amount: 18900, date: '2027-05-02' }, { id: 'g', kind: 'gas', amount: 60000, date: '2027-05-20', photo: 'x' }] };
+  const s = D.settingsOf({ car: { paid: 'loan', value: 1950000, businessStart: '2027-01-01' } }), now = M('2027-06-30T12:00:00Z');
+  const t = D.taxSaver(2027, all, s, now), y = D.yearSummary(2027, all, s, now);
+  assert.strictEqual(t.writeOffs, y.expenses); assert.ok(t.saved > 0 && t.saved < t.writeOffs, 'saved is the tax on the write-offs, not the write-offs');
+  const keys = t.finds.map(f => f.key);
+  assert.deepStrictEqual(keys, ['sort', 'bill:insurance', 'bill:interest', 'bill:phone', 'receipts']);
+  const ins = t.finds.find(f => f.key === 'bill:insurance'); assert.strictEqual(ins.amount, 18900); assert.strictEqual(ins.last, '2027-05-02');
+  assert.ok(Math.abs(ins.gain - 18900 * 0.4 * t.rate / 100) < 60, '40% work use of the bill, at the rate the last dollars are taxed');
+  assert.ok(t.finds[0].gain > ins.gain, 'sorting 500 km as work is worth more than one bill');
+  // once this month's bill is in, it stops asking; a paid-off car has no interest; no value means no depreciation
+  const t2 = D.taxSaver(2027, { ...all, costs: [...all.costs, { id: 'j', kind: 'insurance', amount: 18900, date: '2027-06-28', photo: 'x' }] }, D.settingsOf({ car: { paid: 'owned', businessStart: '2027-01-01' } }), now);
+  assert.ok(!t2.finds.some(f => f.key === 'bill:insurance' || f.key === 'bill:interest')); assert.strictEqual(t2.finds[0].key, 'value');
+  assert.strictEqual(D.taxSaver(2027, { ...all, odo: [] }, s, now).finds[0].key, 'odo', 'no odometer at the start: nothing car-related counts');
+});

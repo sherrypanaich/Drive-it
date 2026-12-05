@@ -73,6 +73,25 @@ header.top small{display:block;font:500 14px/20px var(--font-sans);color:var(--i
 .row .r{text-align:right;flex:none}.row .r b{display:block;font:600 19px/24px var(--font-display);letter-spacing:-.01em}.row .r span{font-size:14px;color:var(--ink-muted)}
 .pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;background:var(--surface-200);color:var(--ink-muted);font:600 13px/18px var(--font-sans);padding:3px 10px}
 .pill.warn{background:var(--glow-soft);color:var(--glow-ink)} .pill.bad{background:var(--alert-soft);color:var(--alert-ink)} .pill.ok{background:var(--cool-soft);color:var(--cool-ink)}
+.hero{background:var(--glow);color:var(--on-glow);border-radius:28px;padding:20px 20px 18px;box-shadow:var(--shadow-halo)}
+.hero small{display:block;font:600 13px/18px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;opacity:.8}
+.hero .big{font-size:52px;line-height:56px;margin-top:2px}
+.hero p{margin:6px 0 0;font-size:15px;line-height:21px}
+.hero .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.hero .two div{background:rgba(255,255,255,.34);border-radius:14px;padding:9px 12px;font:600 18px/24px var(--font-display)}
+.hero .two small{font-size:11px;line-height:15px;letter-spacing:.05em;opacity:.75}
+.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.quick.two{grid-template-columns:repeat(2,1fr)}
+.quick button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:76px;justify-content:center;background:var(--surface-100);border:1.5px solid var(--line);border-radius:20px;font:600 15px/20px var(--font-sans);cursor:pointer;padding:8px 4px}
+.quick button svg{width:24px;height:24px;stroke:var(--glow-ink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.find{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:14px 0;min-height:64px;cursor:pointer;color:inherit}
+.card .find:first-of-type{border-top:0}
+.find .t{flex:1;min-width:0}.find .t b{display:block;font-weight:600;line-height:22px}.find .t span{display:block;font-size:14px;line-height:20px;color:var(--ink-muted)}
+.find .g{flex:none;text-align:right;font:600 17px/22px var(--font-display);color:var(--cool-ink);background:var(--cool-soft);border-radius:999px;padding:5px 12px;white-space:nowrap}
+.find .g.do{background:var(--glow);color:var(--on-glow)}
+.find .g.plain{background:var(--surface-200);color:var(--ink-muted);font:600 14px/20px var(--font-sans)}
+.chipgrid{display:flex;flex-wrap:wrap;gap:8px}
+.chipgrid button{min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface-100);font:600 15px/20px var(--font-sans);cursor:pointer}
 .alert{display:flex;gap:12px;align-items:flex-start;background:var(--glow-soft);border-radius:16px;padding:12px 14px;margin-top:10px;font-size:15px;line-height:21px}
 .alert.bad{background:var(--alert-soft)} .alert.info{background:var(--cool-soft)}
 .alert b{display:block}
@@ -133,10 +152,10 @@ code.addr{display:block;word-break:break-all;background:var(--surface-000);borde
 <div class="netpill" id="netpill" hidden role="status"></div>
 <main class="wrap" id="main" aria-live="polite"><div class="loading">Opening Drive it…</div></main>
 <nav class="tabs" aria-label="Sections"><div class="in2">
-  <button data-tab="today" aria-current="page"><svg viewBox="0 0 24 24"><path d="M5 12l2-5.5h10L19 12"/><rect x="3" y="12" width="18" height="5" rx="1.5"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></svg>Today</button>
-  <button data-tab="log"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h3"/></svg>Logbook</button>
+  <button data-tab="today" aria-current="page"><svg viewBox="0 0 24 24"><path d="M5 12l2-5.5h10L19 12"/><rect x="3" y="12" width="18" height="5" rx="1.5"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></svg>Home</button>
+  <button data-tab="log"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h3"/></svg>Drives</button>
   <button data-tab="money"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.5-.9-1.6-1.4-2.8-1.4-1.6 0-2.8.8-2.8 2.1 0 2.9 5.8 1.5 5.8 4.3 0 1.3-1.3 2.1-3 2.1-1.3 0-2.4-.6-2.9-1.5M12 6.3v1.5M12 16.4v1.4"/></svg>Taxes</button>
-  <button data-tab="car"><svg viewBox="0 0 24 24"><path d="M14 4h3l2 3v13H5V7l2-3h3"/><path d="M9 11h6M12 8v6"/></svg>Car</button>
+  <button data-tab="car"><svg viewBox="0 0 24 24"><path d="M14 4h3l2 3v13H5V7l2-3h3"/><path d="M9 11h6M12 8v6"/></svg>Costs</button>
   <button data-tab="more"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
 </div></nav>
 <div id="layer"></div>
@@ -145,7 +164,7 @@ code.addr{display:block;word-break:break-all;background:var(--surface-000);borde
 <script>
 'use strict';
 // ---------- state ----------
-const S = { me: null, db: null, shifts: [], batches: [], costs: [], trips: [], odo: [], drives: [], pay: [], settings: {}, loaded: new Set(), tab: 'today', logView: 'shifts', year: new Date().getFullYear(), car: null, carBusy: false, assistants: null };
+const S = { me: null, db: null, shifts: [], batches: [], costs: [], trips: [], odo: [], drives: [], pay: [], settings: {}, loaded: new Set(), tab: 'today', logView: 'drives', year: new Date().getFullYear(), car: null, carBusy: false, assistants: null };
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const money = c => D.money(c);
@@ -224,44 +243,43 @@ const carLine = () => {
 };
 
 // ---------- Today ----------
+const I = {
+  gas: '<path d="M5 20V6a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v14M4 20h11M7 9h5M14 11h2a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0V9l-3-3"/>',
+  cost: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  pay: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>'
+};
+const SAVER = () => D.taxSaver(new Date().getFullYear(), all(), set());
+function findRow(f) {
+  const tag = f.act && f.act.startsWith('bill:') && f.amount ? `<span class="g do">Add ${money(f.amount)}</span>` : f.gain ? `<span class="g">+${money(f.gain).replace(/\.\d\d$/, '')}</span>` : `<span class="g plain">${f.keep ? 'Check' : 'Add'}</span>`;
+  return `<button class="find" data-act="${esc(f.act)}"><div class="t"><b>${esc(f.title)}</b><span>${f.act.startsWith('bill:') && f.amount ? `Same as ${dayName(f.last)}.${f.gain ? ` About ${money(f.gain).replace(/\.\d\d$/, '')} less tax.` : ''}` : esc(f.body)}</span></div>${tag}</button>`;
+}
 function viewToday() {
-  const s = set(), c = cpk(), a = all(), wp = WP(), w = D.weekSummary(a, s, today(), c);
-  const driving = live(S.drives).filter(d => !d.end).sort((x, y) => y.start - x.start)[0];
-  const mine = wp.periods.filter(p => D.dayOf(p.start) === today() || (p.end && D.dayOf(p.end) === today()));
-  const tb = mine.flatMap(p => p.batches).sort((x, y) => y.at - x.at);
-  let h = `<header class="top"><h1>Drive it<small>${new Date().toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' })}</small></h1><button class="icon-btn" data-apps aria-label="Your apps">${svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>')}</button></header>`;
-  if (mine.length) {
-    const xs = mine.map(p => D.shiftSummary(p, p.batches, s, c)), sumOf = k => xs.reduce((t, x) => t + (x[k] || 0), 0);
-    const hours = sumOf('hours'), net = sumOf('net'), earned = sumOf('earned'), bkm = xs.reduce((t, x) => t + x.businessKm, 0);
-    const first = Math.min(...mine.map(p => p.start)), last = Math.max(...mine.map(p => p.end || Date.now()));
-    h += `<section class="card" aria-label="Today"><p class="muted small" style="margin:0">${driving ? '<span class="pill ok">driving now</span> · ' : ''}Working ${clock(first)}–${clock(last)}</p>
-      <div class="big num" style="margin-top:4px">${money(earned)}</div>
-      <div class="stats"><div class="stat"><small>Batches</small><b>${tb.length}</b></div><div class="stat"><small>Tips</small><b>${money(sumOf('tip'))}</b></div>
-      <div class="stat"><small>Business km</small><b>${km(bkm)}</b></div><div class="stat ${hours > 0.05 && net / hours >= s.goalPerHour ? 'good' : ''}"><small>Real pay / hour</small><b>${hours > 0.05 ? money(Math.round(net / hours)) : '–'}</b></div></div>
-      <div class="btns"><button class="btn primary" data-act="batch">${svg('<path d="M12 5v14M5 12h14"/>')}Add batch</button><button class="btn" data-act="check">Is it worth it?</button></div></section>`;
-    h += `<div class="sec-h">Today’s batches <button data-act="day">Details</button></div><div class="card">${tb.map(batchRow).join('')}</div>`;
-  } else {
-    h += `<section class="card"><h2>${driving ? 'Driving now' : 'Ready when you are'}</h2><p class="muted small" style="margin:0">${driving ? `Since ${clock(driving.start)}. ` : ''}Your phone logs every drive. Tap Business or Personal on each trip below. ${S.me.budgetLinked ? 'Pay comes in from the bank by itself.' : 'Pay can come in one sum each week.'}</p>
-      ${S.carBusy ? '<p class="note">Asking the car…</p>' : carLine()}
-      <div class="btns"><button class="btn primary" data-act="pay">${svg('<path d="M12 5v14M5 12h14"/>')}Add pay</button><button class="btn" data-act="gas">Add gas</button></div>
-      <div class="btns" style="margin-top:10px"><button class="btn" data-act="check">Is it worth it?</button><button class="btn" data-act="batch">Add a batch</button></div></section>`;
-  }
+  const s = set(), c = cpk(), a = all(), w = D.weekSummary(a, s, today(), c), sv = SAVER(), y = sv.year;
+  const driving = live(S.drives).filter(d => !d.end).sort((x, y1) => y1.start - x.start)[0];
+  let h = `<header class="top"><h1>Drive it<small>${new Date().toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' })}${driving ? ' · driving since ' + clock(driving.start) : ''}</small></h1><button class="icon-btn" data-apps aria-label="Your apps">${svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>')}</button></header>`;
+  // the one number this app is for
+  h += `<section class="hero" aria-label="Tax saved"><small>Tax saved in ${y}</small><div class="big num">${money(sv.saved)}</div>
+    <p>${sv.writeOffs > 0 ? `Your write-offs cut the tax you owe by about this much.` : 'Add costs and sort drives: every write-off lowers your tax.'}${sv.more > 0 ? ` <b>Up to ${money(sv.more).replace(/\.\d\d$/, '')} more below.</b>` : ''}</p>
+    <div class="two"><div><small>Write-offs</small>${money(sv.writeOffs)}</div><div><small>Car used for work</small>${sv.usePctText}</div></div></section>`;
+  h += `<div class="quick${S.me.budgetLinked ? ' two' : ''}"><button data-act="gas">${svg(I.gas)}Add gas</button><button data-act="cost">${svg(I.cost)}Add a cost</button>${S.me.budgetLinked ? '' : `<button data-act="pay">${svg(I.pay)}Add pay</button>`}</div>`;
+  const finds = sv.finds.filter(f => f.key !== 'sort');
+  const sortFind = sv.finds.find(f => f.key === 'sort');
+  if (finds.length) h += `<div class="sec-h">Get more back</div><section class="card" style="padding:4px 18px">${finds.slice(0, 5).map(findRow).join('')}</section>`;
   const ts = toSort();
-  if (ts.length) h += `<h2 style="font:600 20px/26px var(--font-display);margin:24px 2px 0">Drives to sort (${ts.length})</h2><p class="muted small" style="margin:4px 2px 0">Drives with a short stop between them are one trip. Tap a time to join or split.</p>` + sortList(ts.slice(0, 12)) + (ts.length > 12 ? `<div class="btns"><button class="btn block" data-act="drives">See all ${ts.length}</button></div>` : '');
-  else if (live(S.drives).length) h += `<p class="note" style="margin-top:18px">All drives sorted.</p>`;
+  if (ts.length) h += `<div class="sec-h">Drives to sort (${ts.length}) ${sortFind && sortFind.gain ? `<span class="pill ok" style="text-transform:none;letter-spacing:0">up to +${money(sortFind.gain).replace(/\.\d\d$/, '')} if work</span>` : ''}</div><p class="muted small" style="margin:-4px 2px 0">One tap each. Tap a time to join or split trips.</p>` + sortList(ts.slice(0, 8)) + (ts.length > 8 ? `<div class="btns"><button class="btn block" data-act="drives">See all ${ts.length}</button></div>` : '');
+  else if (!finds.length) h += `<p class="note" style="margin-top:18px">Nothing to do. Every drive is sorted and this month’s bills are in.</p>`;
   h += `<div class="sec-h">This week <button data-act="week">See days</button></div><section class="card">
-    <div class="stats"><div class="stat"><small>Earned</small><b>${money(w.earned)}</b></div>${w.batches ? `<div class="stat ${w.perHour == null ? '' : w.perHour >= s.goalPerHour ? 'good' : w.perHour < D.minWageFor(today()).cents ? 'bad' : ''}"><small>Real pay / hour</small><b>${w.perHour != null ? money(w.perHour) : '–'}</b></div>` : `<div class="stat"><small>Left per business km</small><b>${w.businessKm > 0 ? money(Math.round(w.net / w.businessKm)) : '–'}</b></div>`}
-    <div class="stat"><small>Business km</small><b>${km(w.businessKm)}</b></div><div class="stat"><small>Set aside for tax</small><b>${money(w.setAside)}</b></div></div>
-    <p class="note">Real pay is after gas (${c.gas}¢/km${c.from === 'fill-ups' ? ', from your fill-ups' : ', estimated'}) and wear (${c.wear}¢/km). ${w.batches ? `${w.shifts} day${w.shifts === 1 ? '' : 's'} of work, ${w.hours.toFixed(1)} h.` : `${w.drives || 0} business drive${w.drives === 1 ? '' : 's'}. Add batches if you want pay per hour.`}</p></section>`;
+    <div class="stats"><div class="stat"><small>Earned</small><b>${money(w.earned)}</b></div><div class="stat"><small>Set aside for tax</small><b>${money(w.setAside)}</b></div>
+    <div class="stat"><small>Work km</small><b>${km(w.businessKm)}</b></div><div class="stat"><small>Left after gas, wear</small><b>${money(w.net)}</b></div></div>
+    <p class="note">${S.me.budgetLinked ? 'Pay comes in from the bank by itself.' : 'Add pay once a week, or link Budget it.'} Gas ${c.gas}¢/km${c.from === 'fill-ups' ? ' from your fill-ups' : ' (estimate)'}, wear ${c.wear}¢/km.</p></section>`;
   const al = alerts();
-  if (al.length) h += `<div class="sec-h">Needs you</div>` + al.join('');
+  if (al.length) h += `<div class="sec-h">Also</div>` + al.join('');
+  h += `<div class="btns" style="margin-top:22px"><button class="btn sm" data-act="check">Is a batch worth it?</button><button class="btn sm" data-act="batch">Add a batch</button></div>`;
   return h;
 }
 function alerts() {
   const out = [], s = set(), y = new Date().getFullYear(), a = all();
   const sh = openShift(); if (sh && Date.now() - sh.start > 14 * 3600e3) out.push(alertBox('bad', 'Is this shift still on?', `It started ${dayName(D.dayOf(sh.start))} at ${clock(sh.start)}.`, 'end', 'End it'));
-  if (!s.car.businessStart) out.push(alertBox('info', 'When does business driving start?', 'Set the day in Settings. The CRA logbook counts from then.', 'settings', 'Set it'));
-  if (live(S.batches).some(x => D.yearOf(x.at) === y) && D.yearSummary(y, a, s).readings.missingStart) out.push(alertBox('', `Odometer for the start of ${y}`, 'The CRA asks for the reading at the start of the year. Add the closest one you have.', 'odo', 'Add'));
   const odo = D.latestOdo(a);
   for (const m of D.maintenance(s, odo && odo.km)) if (m.state === 'due' || m.state === 'soon') out.push(alertBox(m.state === 'due' ? 'bad' : '', m.name + (m.state === 'due' ? ' is due' : ` in ${m.left.toLocaleString('en-CA')} km`), `Every ${m.every.toLocaleString('en-CA')} km.`, 'care:' + m.key, 'Done'));
   const g = D.gstWatch(D.earningsOf(all()), Date.now(), s.gstRegistered);
@@ -338,6 +356,21 @@ function checkSheet() {
 }
 
 // ---------- costs ----------
+// what kind of cost? big buttons, one thumb
+const COST_PICK = [['gas', 'Gas'], ['insurance', 'Insurance'], ['interest', 'Loan interest'], ['phone', 'Phone bill'], ['parking', 'Parking'], ['carwash', 'Car wash'], ['maintenance', 'Oil change, service'], ['repair', 'Repair'], ['tires', 'Tires'], ['supplies', 'Bags, phone mount'], ['registration', 'Licence, sticker'], ['tolls', 'Tolls'], ['lease', 'Lease payment'], ['other', 'Something else']];
+function costPick() {
+  sheet(`${sheetHead('Add a cost', 'All of these lower your tax. Take a photo of the receipt when you have one.')}
+    <div class="chipgrid" style="margin-top:12px">${COST_PICK.filter(([k]) => (k !== 'lease' || set().car.paid === 'lease') && (k !== 'interest' || set().car.paid === 'loan')).map(([k, n]) => `<button data-pick="${k}">${n}</button>`).join('')}</div>`, el => {
+    el.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => costSheet(null, b.dataset.pick));
+  });
+}
+// a bill that comes every month: one tap adds the same as last time
+async function addBill(kind) {
+  const last = live(S.costs).filter(c => c.kind === kind).sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (!last) return costSheet(null, kind);
+  const id = newId(), data = { kind, amount: last.amount, date: today(), ...(last.place ? { place: last.place } : {}), note: 'Same as last time' };
+  if (await save('costs/' + id, data)) toast(`${(D.KINDS[kind] || D.KINDS.other).name} ${money(last.amount)} added.`, () => saveMany([{ op: 'delete', path: 'costs/' + id }]));
+}
 function costSheet(c, kind) {
   const isNew = !c; c = c || { kind: kind || 'gas', date: today() };
   const last = D.latestOdo(all());
@@ -389,11 +422,11 @@ async function uploadPhoto(file) {
 // ---------- Logbook ----------
 function viewLog() {
   const v = S.logView;
-  let h = `<header class="top"><h1>Logbook<small>Every business km, the way the CRA wants it</small></h1></header>
-    <div class="seg" role="group" aria-label="Show">${[['shifts', 'Work'], ['drives', 'Drives'], ['trips', 'Trips'], ['odo', 'Odometer']].map(([k, n]) => `<button data-log="${k}" aria-pressed="${v === k}">${n}</button>`).join('')}</div>`;
+  let h = `<header class="top"><h1>Drives<small>Your CRA logbook, kept for you</small></h1></header>
+    <div class="seg" role="group" aria-label="Show">${[['drives', 'Drives'], ['shifts', 'Days'], ['trips', 'Other'], ['odo', 'Odometer']].map(([k, n]) => `<button data-log="${k}" aria-pressed="${v === k}">${n}</button>`).join('')}</div>`;
   if (v === 'shifts') {
     const list = WP().periods.slice().sort((a, b) => b.start - a.start);
-    if (!list.length) return h + `<div class="empty" style="margin-top:14px">No work yet. Add a batch on Today and the day shows up here, with the drives around it.</div>`;
+    if (!list.length) return h + `<div class="empty" style="margin-top:14px">No batches yet. Days show here once you add batches; your drives count without them.</div>`;
     const s = set(), c = cpk(); let wk = null;
     for (const sh of list.slice(0, 120)) {
       const ws = D.weekStart(D.dayOf(sh.start));
@@ -496,14 +529,15 @@ async function markDrives(list, kind) {
 const GR = () => D.driveGroups(all(), set(), WP().kinds);
 const groupOf = id => GR().find(g => g.drives.some(d => d.id === id));
 const gMins = g => g.end ? Math.round((g.end - g.start) / 60e3) : null;
-const gWhen = g => g.end && g.drives.length > 1 ? `${clock(g.start)}–${clock(g.end)}` : clock(g.start);
+// "8:52–9:32 p.m.": the first a.m./p.m. is dropped when both ends share it
+const gWhen = g => { if (!(g.end && g.drives.length > 1)) return clock(g.start); const a = clock(g.start), z = clock(g.end), ma = a.match(/^(\S+)\s(.+)$/), mz = z.match(/^(\S+)\s(.+)$/); return ma && mz && ma[2] === mz[2] ? `${ma[1]}–${z}` : `${a}–${z}`; };
 const gLine = g => `${g.km > 0 ? km(g.km) : 'no km yet'}${g.stops ? `, ${g.stops} stop${g.stops === 1 ? '' : 's'}` : gMins(g) != null ? ', ' + gMins(g) + ' min' : ''}`;
 function groupRow(g) {
   const k = KIND_TAG[g.kind] || (g.kind === 'mixed' ? ['', 'part personal'] : KIND_TAG.unsorted);
   return `<button class="row" data-drive="${esc(g.id)}" style="min-height:48px;padding:8px 0"><div class="t"><span style="color:var(--ink)">${gWhen(g)}${g.stops ? ` · ${g.stops} stop${g.stops === 1 ? '' : 's'}` : ''} <span class="pill ${k[0]}">${k[1]}</span></span></div><div class="r"><b style="font-size:16px">${g.km > 0 ? km(g.km) : '–'}</b></div></button>`;
 }
 function driveSortRow(g) {
-  return `<div class="row" style="cursor:default"><button class="t" data-drive="${esc(g.id)}" style="background:none;border:0;text-align:left;padding:0;cursor:pointer;color:inherit;font:inherit"><b>${gWhen(g)}</b><span>${gLine(g)}</span></button>
+  return `<div class="row" style="cursor:default"><button class="t" data-drive="${esc(g.id)}" style="background:none;border:0;text-align:left;padding:0;cursor:pointer;color:inherit;font:inherit"><b style="white-space:normal">${gWhen(g)}</b><span>${gLine(g)}</span></button>
     <button class="btn sm" data-mark="personal" data-id="${esc(g.id)}" style="padding:0 12px">Personal</button><button class="btn sm primary" data-mark="business" data-id="${esc(g.id)}" style="padding:0 12px;box-shadow:none">Business</button></div>`;
 }
 function sortList(list) {
@@ -642,7 +676,7 @@ function viewMoney() {
     <section class="card" style="margin-top:14px"><p class="muted small" style="margin:0">Net income from driving in ${y}</p><div class="big num">${money(r.net)}</div>
     <div class="stats"><div class="stat"><small>Income</small><b>${money(r.income)}</b></div><div class="stat"><small>Expenses</small><b>${money(r.expenses)}</b></div>
     <div class="stat"><small>Business use</small><b>${r.usePctText}</b></div><div class="stat"><small>Set aside</small><b>${money(r.setAside)}</b></div></div>
-    <p class="note">Set aside = CPP about ${money(r.cpp)} (both halves, as self-employed) + ${s.setAsidePct}% income tax ${money(r.tax)}. Change the % in Settings.</p></section>`;
+    <p class="note">Set aside = CPP about ${money(r.cpp)} (both halves, as self-employed) + ${s.setAsidePct}% income tax ${money(r.tax)}. Change the % in Settings.${y === new Date().getFullYear() && SAVER().saved > 0 ? ` <b>Your write-offs saved about ${money(SAVER().saved)} of it.</b>` : ''}</p></section>`;
   if (r.readings.missingStart || r.readings.missingEnd) h += alertBox('', 'The logbook is missing an odometer reading', `${r.readings.missingStart ? 'Start of the year. ' : ''}${r.readings.missingEnd ? 'End of the year. ' : ''}The business-use % needs both.`, 'odo', 'Add');
   h += `<div class="sec-h">Kilometres</div><section class="card"><div class="kv"><span>Business km</span><b>${km(r.km.business)}</b></div><div class="kv"><span>Total km (odometer ${r.readings.first ? km(r.readings.first.km) + ' → ' + km(r.readings.last.km) : 'not read yet'})</span><b>${km(r.km.total)}</b></div>
     <div class="kv"><span class="muted">On batches</span><span>${km(r.km.batch)}</span></div><div class="kv"><span class="muted">Between batches ${s.claimBetween ? '' : '(not counted)'}</span><span>${km(r.km.between)}</span></div>
@@ -650,7 +684,7 @@ function viewMoney() {
   const pays = live(S.pay).filter(o => D.yearOf(o.date) === y).sort((a1, b1) => b1.date.localeCompare(a1.date));
   h += `<div class="sec-h">Pay from your apps <button data-act="pay">Add</button></div><section class="card">${S.me.budgetLinked ? `<div class="row" style="cursor:default"><div class="t"><b>From the bank, through Budget it</b><span>${S.me.paySync ? 'Last checked ' + dayName(D.dayOf(S.me.paySync)) + ' ' + clock(S.me.paySync) : 'Not checked yet'}. It checks every 6 hours.</span></div><button class="btn sm" data-act="paysync">Check now</button></div>` : ''}${pays.length ? pays.slice(0, 60).map(o => `<button class="row" data-pay="${esc(o.id)}"><div class="t"><b>${dayName(o.date)}</b><span>${esc(o.platform || s.platform)}${o.txn ? ' · from the bank' : ''}${o.tips ? ' · tips ' + money(o.tips) : ''}</span></div><div class="r"><b>${money(o.amount)}</b></div></button>`).join('') : `<p class="muted small" style="margin:0">${S.me.budgetLinked ? 'No deposits from your apps yet. They come in by themselves from Budget it.' : 'Add what your apps pay you each week (the deposit), or link Budget it and the deposits come in by themselves. Batches you add count too.'}</p>`}</section>`;
   h += `<div class="sec-h">Expenses</div><section class="card"><table class="lines"><tr><th>What</th><th>Paid</th><th>Counts</th></tr>
-    ${r.lines.map(l => `<tr><td>${esc(l.name)}${l.capped ? ' <span class="pill">CRA limit</span>' : ''}</td><td>${money(l.paid)}</td><td>${money(l.claim)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">No costs yet. Add them on the Car page.</td></tr>'}
+    ${r.lines.map(l => `<tr><td>${esc(l.name)}${l.capped ? ' <span class="pill">CRA limit</span>' : ''}</td><td>${money(l.paid)}</td><td>${money(l.claim)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">No costs yet. Add them under Costs.</td></tr>'}
     <tr><td>Depreciation (CCA${r.cca.cls ? ', Class ' + r.cca.cls : ''})</td><td></td><td>${money(r.cca.claim)}</td></tr>
     <tr class="total"><td>Total</td><td></td><td>${money(r.expenses)}</td></tr></table>
     ${r.cca.cls ? '' : '<p class="note">Add the car’s value when business driving began (Settings) for depreciation.</p>'}</section>`;
@@ -670,21 +704,30 @@ function viewMoney() {
 }
 
 // ---------- Car ----------
+const FORGOT = [['parking', 'Parking while you deliver', 'Counts in full.'], ['tolls', 'Tolls (407)', 'Counts in full on work trips.'], ['carwash', 'Car washes', 'Your work share counts.'], ['supplies', 'Insulated bags, phone mount, charger', 'Counts in full.'],
+  ['phone', 'Your phone plan', 'Half counts when you use it for both.'], ['tires', 'Winter tires and swaps', 'Your work share counts.'], ['registration', 'Licence plate and registration fees', 'Your work share counts.'], ['other', 'Roadside help membership (CAA)', 'Add it as Something else.']];
 function viewCar() {
-  const s = set(), c = cpk(), odo = D.latestOdo(all()), care = D.maintenance(s, odo && odo.km), y = S.year;
-  let h = `<header class="top"><h1>${esc(s.car.name || 'Your car')}<small>${odo ? 'Last odometer ' + km(odo.km) : 'No odometer reading yet'}</small></h1></header>`;
-  if (S.me.homeLinked) h += `<section class="card"><div style="display:flex;align-items:center;gap:10px"><div style="flex:1">${S.carBusy ? '<p class="note" style="margin:0">Asking the car…</p>' : S.car ? carLine().replace('<p class="note">', '<p class="note" style="margin:0">') : '<p class="note" style="margin:0">Read the car’s odometer and fuel through Home it.</p>'}</div><button class="btn sm" data-act="readcar">Read now</button></div></section>`;
-  h += `<div class="sec-h">What a km costs you</div><section class="card"><div class="stats"><div class="stat"><small>Gas</small><b>${c.gas}¢</b></div><div class="stat"><small>Wear</small><b>${c.wear}¢</b></div></div>
-    <p class="note">${c.from === 'fill-ups' ? 'Gas from your own fill-ups.' : `Gas is an estimate (${s.lPer100} L/100 km at ${(c.pricePerL / 100).toFixed(2)} $/L) until you’ve logged 3 fill-ups with litres and the odometer.`} Wear (oil, tires, brakes, the car losing value) is set in Settings.</p></section>`;
-  h += `<div class="sec-h">Car care</div><section class="card">${care.map(m => `<div class="row" style="cursor:default"><div class="t"><b>${esc(m.name)}</b><span>Every ${m.every.toLocaleString('en-CA')} km${m.last != null ? ' · last at ' + Math.round(m.last).toLocaleString('en-CA') : ''}</span></div>
-    <div class="r">${m.state === 'unknown' ? '<span class="pill">not set</span>' : m.state === 'due' ? '<span class="pill bad">due</span>' : m.state === 'soon' ? `<span class="pill warn">${m.left.toLocaleString('en-CA')} km</span>` : `<span class="pill ok">${m.left.toLocaleString('en-CA')} km</span>`}</div>
-    <button class="btn sm" data-act="care:${m.key}">Done</button></div>`).join('')}<p class="note">Delivery driving is city driving, which counts as severe use: Hyundai’s schedule for it is shorter. Change the km in Settings.</p></section>`;
+  const s = set(), c = cpk(), odo = D.latestOdo(all()), care = D.maintenance(s, odo && odo.km), y = S.year, r = D.yearSummary(y, all(), s), sv = y === new Date().getFullYear() ? SAVER() : null;
+  let h = `<header class="top"><h1>Costs<small>Every one lowers your tax</small></h1></header>`;
+  h += `<section class="card"><p class="muted small" style="margin:0">Write-offs in ${y}</p><div class="big num">${money(r.expenses)}</div>
+    <p class="note" style="margin-bottom:0">${r.usePct > 0 ? `${r.usePctText} of your driving is work, so that share of gas, insurance and repairs counts. Parking, tolls and supplies count in full.` : 'Car costs count by the share of your driving that is work. Sort your drives and add the odometer for the start of the year.'}</p></section>`;
+  h += `<div class="sec-h">Add a cost</div><div class="chipgrid">${COST_PICK.filter(([k]) => (k !== 'lease' || s.car.paid === 'lease') && (k !== 'interest' || s.car.paid === 'loan')).slice(0, 9).map(([k, n]) => `<button data-act="kind:${k}">${n}</button>`).join('')}<button data-act="cost">More</button></div>`;
+  if (sv) {
+    const bills = sv.finds.filter(f => f.key.startsWith('bill:') || f.key === 'gas' || f.key === 'receipts');
+    if (bills.length) h += `<div class="sec-h">Missing this month</div><section class="card" style="padding:4px 18px">${bills.map(findRow).join('')}</section>`;
+  }
   const list = live(S.costs).filter(x => D.yearOf(x.date) === y).sort((a, b) => b.date.localeCompare(a.date));
-  h += `<div class="sec-h">Costs in ${y} <button data-act="cost">Add</button></div>`;
-  h += `<div class="btns" style="margin-top:0"><button class="btn primary" data-act="gas">Add gas</button><button class="btn" data-act="cost">Other cost</button></div>`;
-  h += list.length ? `<section class="card" style="margin-top:12px">${list.slice(0, 80).map(x => `<button class="row" data-cost="${esc(x.id)}"><div class="t"><b>${esc((D.KINDS[x.kind] || D.KINDS.other).name)}${x.place ? ' · ' + esc(x.place) : ''}</b><span>${dayName(x.date)}${x.litres ? ' · ' + x.litres + ' L' : ''}${x.odo ? ' · ' + km(x.odo) : ''}${x.photo ? ' · receipt' : ''}</span></div><div class="r"><b>${money(x.amount)}</b></div></button>`).join('')}</section>` : `<div class="empty" style="margin-top:12px">No costs in ${y} yet. Gas, insurance, oil changes, parking: they all lower your tax.</div>`;
+  h += `<div class="sec-h">Costs in ${y}</div>`;
+  h += list.length ? `<section class="card">${list.slice(0, 80).map(x => `<button class="row" data-cost="${esc(x.id)}"><div class="t"><b>${esc((D.KINDS[x.kind] || D.KINDS.other).name)}${x.place ? ' · ' + esc(x.place) : ''}</b><span>${dayName(x.date)}${x.litres ? ' · ' + x.litres + ' L' : ''}${x.photo ? ' · receipt' : cents0(x.amount) >= 3000 && x.kind !== 'interest' ? ' · <span class="pill warn">no receipt</span>' : ''}</span></div><div class="r"><b>${money(x.amount)}</b></div></button>`).join('')}</section>` : `<div class="empty">No costs in ${y} yet. Gas, insurance, oil changes, parking: they all lower your tax.</div>`;
+  h += `<div class="sec-h">Often forgotten</div><section class="card" style="padding:4px 18px">${FORGOT.map(([k, n, why]) => `<button class="find" data-act="kind:${k}"><div class="t"><b>${n}</b><span>${why}</span></div><span class="g plain">Add</span></button>`).join('')}</section>`;
+  h += `<div class="sec-h">${esc(s.car.name || 'Your car')}</div>`;
+  if (S.me.homeLinked) h += `<section class="card"><div style="display:flex;align-items:center;gap:10px"><div style="flex:1">${S.carBusy ? '<p class="note" style="margin:0">Asking the car…</p>' : S.car ? carLine().replace('<p class="note">', '<p class="note" style="margin:0">') : `<p class="note" style="margin:0">${odo ? 'Last odometer ' + km(odo.km) + '. ' : ''}Read the car’s odometer and fuel through Home it.</p>`}</div><button class="btn sm" data-act="readcar">Read now</button></div></section>`;
+  h += `<section class="card" style="margin-top:12px">${care.map(m => `<div class="row" style="cursor:default"><div class="t"><b>${esc(m.name)}</b><span>Every ${m.every.toLocaleString('en-CA')} km${m.last != null ? ' · last at ' + Math.round(m.last).toLocaleString('en-CA') : ''}</span></div>
+    <div class="r">${m.state === 'unknown' ? '<span class="pill">not set</span>' : m.state === 'due' ? '<span class="pill bad">due</span>' : m.state === 'soon' ? `<span class="pill warn">${m.left.toLocaleString('en-CA')} km</span>` : `<span class="pill ok">${m.left.toLocaleString('en-CA')} km</span>`}</div>
+    <button class="btn sm" data-act="care:${m.key}">Done</button></div>`).join('')}<p class="note">A km costs you about ${c.gas}¢ of gas${c.from === 'fill-ups' ? ' (from your fill-ups)' : ' (an estimate until 3 fill-ups have litres and the odometer)'} and ${c.wear}¢ of wear.</p></section>`;
   return h;
 }
+const cents0 = v => Math.round(Number(v) || 0);
 async function careDone(key) {
   const odo = D.latestOdo(all()), name = (D.maintenance(set(), 0).find(m => m.key === key) || {}).name || 'That';
   let at = odo && odo.km;
@@ -812,12 +855,15 @@ document.addEventListener('click', e => {
   if (a === 'day') { const p = WP().periods.filter(x => D.dayOf(x.start) === today()).pop(); return p ? workSheet(p) : null; }
   if (a === 'check') return checkSheet();
   if (a === 'gas') return costSheet(null, 'gas');
-  if (a === 'cost') return costSheet(null, 'maintenance');
+  if (a === 'cost') return costPick();
+  if (a === 'costs') { S.tab = 'car'; render(); return scrollTo(0, 0); }
+  if (a && a.startsWith('kind:')) return costSheet(null, a.slice(5));
+  if (a && a.startsWith('bill:')) return addBill(a.slice(5));
   if (a === 'trip') return tripSheet();
   if (a === 'odo') return odoSheet();
-  if (a === 'drives') { S.tab = 'log'; S.logView = 'drives'; return render(); }
+  if (a === 'drives') { S.tab = 'log'; S.logView = 'drives'; render(); return scrollTo(0, 0); }
   if (a === 'week') { S.tab = 'log'; S.logView = 'shifts'; return render(); }
-  if (a === 'settings') { S.tab = 'more'; return render(); }
+  if (a === 'settings') { S.tab = 'more'; render(); const e = document.getElementById('cv'); if (e) e.scrollIntoView({ block: 'center' }); return; }
   if (a === 'readcar') return readCar(true).then(c => { if (S.tab === 'more') toast(c && c.km ? `The car says ${km(c.km)}.` : (c && c.error) || 'The car didn’t answer.'); });
   if (a === 'push') return pushToggle();
   if (a === 'hook') return hookSheet();
