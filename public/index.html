@@ -253,15 +253,32 @@ function findRow(f) {
   const tag = f.act && f.act.startsWith('bill:') && f.amount ? `<span class="g do">Add ${money(f.amount)}</span>` : f.gain ? `<span class="g">+${money(f.gain).replace(/\.\d\d$/, '')}</span>` : `<span class="g plain">${f.keep ? 'Check' : 'Add'}</span>`;
   return `<button class="find" data-act="${esc(f.act)}"><div class="t"><b>${esc(f.title)}</b><span>${f.act.startsWith('bill:') && f.amount ? `Same as ${dayName(f.last)}.${f.gain ? ` About ${money(f.gain).replace(/\.\d\d$/, '')} less tax.` : ''}` : esc(f.body)}</span></div>${tag}</button>`;
 }
+// charges from the bank that look like car costs, waiting for one tap
+function foundRow(f) {
+  return `<div class="row" style="cursor:default"><div class="t"><b style="white-space:normal">${esc(f.name)}</b><span>${dayName(f.date)} · looks like ${esc((D.KINDS[f.kind] || D.KINDS.other).name.toLowerCase())}</span></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none"><b style="font:600 18px/22px var(--font-display)">${money(f.amount)}</b>
+    <div style="display:flex;gap:6px"><button class="btn sm" data-found="${esc(f.h)}" data-work="0" style="padding:0 10px">Not work</button><button class="btn sm primary" data-found="${esc(f.h)}" data-work="1" style="padding:0 12px;box-shadow:none">Work</button></div></div></div>`;
+}
+const foundBlock = (max) => {
+  const f = S.me.found || []; if (!f.length) return '';
+  return `<div class="sec-h">Found in your bank (${f.length})</div><p class="muted small" style="margin:-4px 2px 8px">These look like car costs. Work adds them to your write-offs. Gas fill-ups are added by themselves.</p><section class="card" style="padding:4px 16px">${f.slice(0, max).map(foundRow).join('')}</section>${f.length > max ? `<div class="btns"><button class="btn block" data-act="costs">See all ${f.length}</button></div>` : ''}`;
+};
+async function markFound(h, work) {
+  const x = (S.me.found || []).find(f => f.h === h); if (!x) return;
+  const r = await fetch('/api/found', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ h, work }) }).then(x1 => x1.json()).catch(() => ({ error: 'The laptop didn’t answer.' }));
+  if (r.error) return toast(r.error);
+  S.me.found = S.me.found.filter(f => f !== x); render(); toast(work ? 'Added to your write-offs.' : 'Left out.');
+}
 function viewToday() {
   const s = set(), c = cpk(), a = all(), w = D.weekSummary(a, s, today(), c), sv = SAVER(), y = sv.year;
   const driving = live(S.drives).filter(d => !d.end).sort((x, y1) => y1.start - x.start)[0];
   let h = `<header class="top"><h1>Drive it<small>${new Date().toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' })}${driving ? ' · driving since ' + clock(driving.start) : ''}</small></h1><button class="icon-btn" data-apps aria-label="Your apps">${svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>')}</button></header>`;
   // the one number this app is for
   h += `<section class="hero" aria-label="Tax saved"><small>Tax saved in ${y}</small><div class="big num">${money(sv.saved)}</div>
-    <p>${sv.writeOffs > 0 ? `Your write-offs cut the tax you owe by about this much.` : 'Add costs and sort drives: every write-off lowers your tax.'}${sv.more > 0 ? ` <b>Up to ${money(sv.more).replace(/\.\d\d$/, '')} more below.</b>` : ''}</p>
+    <p>${sv.covered ? 'Your write-offs cover all your driving pay so far: no tax on it yet. Keep adding them; they count against next pay too.' : sv.writeOffs > 0 ? `Your write-offs cut the tax you owe by about this much.` : 'Add costs and sort drives: every write-off lowers your tax.'}${sv.more > 0 ? ` <b>Up to ${money(sv.more).replace(/\.\d\d$/, '')} more below.</b>` : ''}</p>
     <div class="two"><div><small>Write-offs</small>${money(sv.writeOffs)}</div><div><small>Car used for work</small>${sv.usePctText}</div></div></section>`;
   h += `<div class="quick${S.me.budgetLinked ? ' two' : ''}"><button data-act="gas">${svg(I.gas)}Add gas</button><button data-act="cost">${svg(I.cost)}Add a cost</button>${S.me.budgetLinked ? '' : `<button data-act="pay">${svg(I.pay)}Add pay</button>`}</div>`;
+  h += foundBlock(4);
   const finds = sv.finds.filter(f => f.key !== 'sort');
   const sortFind = sv.finds.find(f => f.key === 'sort');
   if (finds.length) h += `<div class="sec-h">Get more back</div><section class="card" style="padding:4px 18px">${finds.slice(0, 5).map(findRow).join('')}</section>`;
@@ -271,7 +288,7 @@ function viewToday() {
   h += `<div class="sec-h">This week <button data-act="week">See days</button></div><section class="card">
     <div class="stats"><div class="stat"><small>Earned</small><b>${money(w.earned)}</b></div><div class="stat"><small>Set aside for tax</small><b>${money(w.setAside)}</b></div>
     <div class="stat"><small>Work km</small><b>${km(w.businessKm)}</b></div><div class="stat"><small>Left after gas, wear</small><b>${money(w.net)}</b></div></div>
-    <p class="note">${S.me.budgetLinked ? 'Pay comes in from the bank by itself.' : 'Add pay once a week, or link Budget it.'} Gas ${c.gas}¢/km${c.from === 'fill-ups' ? ' from your fill-ups' : ' (estimate)'}, wear ${c.wear}¢/km.</p></section>`;
+    <p class="note">${S.me.budgetLinked ? 'Pay and gas come in from the bank by themselves.' : 'Add pay once a week, or link Budget it.'} Gas ${c.gas}¢/km${c.from === 'fill-ups' ? ' from your fill-ups' : ' (estimate)'}, wear ${c.wear}¢/km.</p></section>`;
   const al = alerts();
   if (al.length) h += `<div class="sec-h">Also</div>` + al.join('');
   h += `<div class="btns" style="margin-top:22px"><button class="btn sm" data-act="check">Is a batch worth it?</button><button class="btn sm" data-act="batch">Add a batch</button></div>`;
@@ -682,7 +699,7 @@ function viewMoney() {
     <div class="kv"><span class="muted">On batches</span><span>${km(r.km.batch)}</span></div><div class="kv"><span class="muted">Between batches ${s.claimBetween ? '' : '(not counted)'}</span><span>${km(r.km.between)}</span></div>
     <div class="kv"><span class="muted">Getting there and home ${s.claimCommute ? '' : '(not counted)'}</span><span>${km(r.km.commute)}</span></div><div class="kv"><span class="muted">Drives you marked business</span><span>${km(r.km.drives)}</span></div><div class="kv"><span class="muted">Other trips</span><span>${km(r.km.trips)}</span></div></section>`;
   const pays = live(S.pay).filter(o => D.yearOf(o.date) === y).sort((a1, b1) => b1.date.localeCompare(a1.date));
-  h += `<div class="sec-h">Pay from your apps <button data-act="pay">Add</button></div><section class="card">${S.me.budgetLinked ? `<div class="row" style="cursor:default"><div class="t"><b>From the bank, through Budget it</b><span>${S.me.paySync ? 'Last checked ' + dayName(D.dayOf(S.me.paySync)) + ' ' + clock(S.me.paySync) : 'Not checked yet'}. It checks every 6 hours.</span></div><button class="btn sm" data-act="paysync">Check now</button></div>` : ''}${pays.length ? pays.slice(0, 60).map(o => `<button class="row" data-pay="${esc(o.id)}"><div class="t"><b>${dayName(o.date)}</b><span>${esc(o.platform || s.platform)}${o.txn ? ' · from the bank' : ''}${o.tips ? ' · tips ' + money(o.tips) : ''}</span></div><div class="r"><b>${money(o.amount)}</b></div></button>`).join('') : `<p class="muted small" style="margin:0">${S.me.budgetLinked ? 'No deposits from your apps yet. They come in by themselves from Budget it.' : 'Add what your apps pay you each week (the deposit), or link Budget it and the deposits come in by themselves. Batches you add count too.'}</p>`}</section>`;
+  h += `<div class="sec-h">Pay from your apps <button data-act="pay">Add</button></div><section class="card">${S.me.budgetLinked ? `<div class="row" style="cursor:default"><div class="t"><b>From the bank, through Budget it</b><span>${S.me.paySync ? 'Last checked ' + dayName(D.dayOf(S.me.paySync)) + ' ' + clock(S.me.paySync) : 'Not checked yet'}. It checks pay and car costs every 6 hours.</span></div><button class="btn sm" data-act="paysync">Check now</button></div>` : ''}${pays.length ? pays.slice(0, 60).map(o => `<button class="row" data-pay="${esc(o.id)}"><div class="t"><b>${dayName(o.date)}</b><span>${esc(o.platform || s.platform)}${o.txn ? ' · from the bank' : ''}${o.tips ? ' · tips ' + money(o.tips) : ''}</span></div><div class="r"><b>${money(o.amount)}</b></div></button>`).join('') : `<p class="muted small" style="margin:0">${S.me.budgetLinked ? 'No deposits from your apps yet. They come in by themselves from Budget it.' : 'Add what your apps pay you each week (the deposit), or link Budget it and the deposits come in by themselves. Batches you add count too.'}</p>`}</section>`;
   h += `<div class="sec-h">Expenses</div><section class="card"><table class="lines"><tr><th>What</th><th>Paid</th><th>Counts</th></tr>
     ${r.lines.map(l => `<tr><td>${esc(l.name)}${l.capped ? ' <span class="pill">CRA limit</span>' : ''}</td><td>${money(l.paid)}</td><td>${money(l.claim)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">No costs yet. Add them under Costs.</td></tr>'}
     <tr><td>Depreciation (CCA${r.cca.cls ? ', Class ' + r.cca.cls : ''})</td><td></td><td>${money(r.cca.claim)}</td></tr>
@@ -712,6 +729,7 @@ function viewCar() {
   h += `<section class="card"><p class="muted small" style="margin:0">Write-offs in ${y}</p><div class="big num">${money(r.expenses)}</div>
     <p class="note" style="margin-bottom:0">${r.usePct > 0 ? `${r.usePctText} of your driving is work, so that share of gas, insurance and repairs counts. Parking, tolls and supplies count in full.` : 'Car costs count by the share of your driving that is work. Sort your drives and add the odometer for the start of the year.'}</p></section>`;
   h += `<div class="sec-h">Add a cost</div><div class="chipgrid">${COST_PICK.filter(([k]) => (k !== 'lease' || s.car.paid === 'lease') && (k !== 'interest' || s.car.paid === 'loan')).slice(0, 9).map(([k, n]) => `<button data-act="kind:${k}">${n}</button>`).join('')}<button data-act="cost">More</button></div>`;
+  h += foundBlock(50);
   if (sv) {
     const bills = sv.finds.filter(f => f.key.startsWith('bill:') || f.key === 'gas' || f.key === 'receipts');
     if (bills.length) h += `<div class="sec-h">Missing this month</div><section class="card" style="padding:4px 18px">${bills.map(findRow).join('')}</section>`;
@@ -832,6 +850,7 @@ const later = () => { if (renderQueued) return; renderQueued = true; requestAnim
 setInterval(() => { const t = $('#timer'), sh = openShift(); if (t && sh) t.textContent = dur((Date.now() - sh.start) / 3600e3); }, 15000);
 
 document.addEventListener('click', e => {
+  const fd = e.target.closest('[data-found]'); if (fd) { fd.disabled = true; return markFound(fd.dataset.found, fd.dataset.work === '1'); }
   const mk = e.target.closest('[data-mark],[data-mark-day],[data-pay]');
   if (mk && !mk.closest('.sheet')) {
     if (mk.dataset.pay) return paySheet(S.pay.find(x => x.id === mk.dataset.pay));
@@ -851,7 +870,8 @@ document.addEventListener('click', e => {
   const a = t.dataset.act;
   if (a === 'batch') return batchSheet(null, null);
   if (a === 'pay') return paySheet();
-  if (a === 'paysync') { t.disabled = true; return fetch('/api/pay/from-budget', { method: 'POST' }).then(r => r.json()).then(async r => { if (r.error) return toast(r.error); S.me.paySync = Date.now(); toast(r.added && r.added.length ? `Added ${r.added.length} deposit${r.added.length === 1 ? '' : 's'}.` : 'No new deposits.'); render(); }).catch(() => toast('Budget it didn’t answer.')); }
+  if (a === 'paysync') { t.disabled = true; return fetch('/api/pay/from-budget', { method: 'POST' }).then(r => r.json()).then(async r => { if (r.error) return toast(r.error); S.me.paySync = Date.now(); const f = await fetch('/api/found').then(x => x.json()).catch(() => null); if (f && f.found) S.me.found = f.found;
+    const n = (r.added || []).length, c = ((r.costs || {}).added || []).length; toast(n || c ? [n ? `${n} deposit${n === 1 ? '' : 's'}` : '', c ? `${c} fill-up${c === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ') + ' added.' : 'Nothing new.'); render(); }).catch(() => toast('Budget it didn’t answer.')); }
   if (a === 'day') { const p = WP().periods.filter(x => D.dayOf(x.start) === today()).pop(); return p ? workSheet(p) : null; }
   if (a === 'check') return checkSheet();
   if (a === 'gas') return costSheet(null, 'gas');
@@ -878,7 +898,7 @@ document.addEventListener('click', e => {
   try {
     const user = await claude.use('user'); S.db = await claude.use('db');
     const id = await user.id(); const me = await fetch('/api/me').then(r => r.json()).catch(() => ({ uid: id, name: '', version: '' }));
-    S.me = { uid: id, name: me.name || '', version: me.version || '', homeLinked: !!me.homeLinked, isOwner: !!me.isOwner, driveHook: !!me.driveHook, budgetLinked: !!me.budgetLinked, paySync: me.paySync || null };
+    S.me = { uid: id, name: me.name || '', version: me.version || '', homeLinked: !!me.homeLinked, isOwner: !!me.isOwner, driveHook: !!me.driveHook, budgetLinked: !!me.budgetLinked, paySync: me.paySync || null, found: Array.isArray(me.found) ? me.found : [] };
   } catch (e) { $('#main').innerHTML = `<div class="loading">Couldn’t open Drive it. ${esc(e.message || '')}<br><a href="/login">Sign in</a></div>`; return; }
   const need = ['shifts', 'batches', 'costs', 'trips', 'odo', 'drives', 'pay'];
   for (const name of need) S.db.collection(name).onSnapshot(snap => { S[name] = snap.docs.map(d => ({ ...d.data(), id: d.id })); S.loaded.add(name); if (S.loaded.size >= need.length) later(); });

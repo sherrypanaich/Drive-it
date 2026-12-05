@@ -10,7 +10,7 @@ Drive it is part of the **Budget it** family, next to [Split it](https://github.
 - **No shift to start.** Your phone logs every drive; your batches say when you worked. Drives to the first store, during and between batches, and home again count as business by themselves.
 - **The odometer from the car.** With Home it linked, the reading comes from the car itself (Hyundai Bluelink) at the start and end of each drive. Or type it.
 - **Every drive, logged by your phone.** An iPhone Shortcut on the car's Bluetooth logs each drive with its times and odometer. Drives with only a short stop between them show as one trip; tap Business or Personal, and join or split trips yourself.
-- **Pay from the bank.** With Budget it linked, the deposits from Instacart, Uber Eats, DoorDash and the other apps you name come in by themselves. Or add pay in one sum each week.
+- **Pay and car costs from the bank.** With Budget it linked, the deposits from Instacart, Uber Eats, DoorDash and the other apps you name come in by themselves, and so do gas fill-ups. Insurance, parking, tolls, repairs and your phone plan wait for one tap: Work or Not work. Or add pay in one sum each week.
 - **Batches.** Store, pay, tip, km and minutes, from the app's pay details.
 - **Is it worth it?** An offer's real pay per hour after gas and wear, before you accept it.
 - **Real pay.** Every day and week after what the km cost you. Gas per km is learned from your own fill-ups.
@@ -78,7 +78,7 @@ Or run Home it's `all-apps/apps link YOURNAME`, which does it for every app. Whe
 
 ## Pay from the bank, through Budget it
 
-Budget it already sees your bank, so Drive it asks it for money in whose name has one of your apps (Settings, Apps you drive for; Instacart deposits say Maplebear). It checks every 6 hours, and each deposit is added once.
+Budget it already sees your bank, so Drive it asks it for money in whose name has one of your apps (Settings, Apps you drive for; Instacart deposits say Maplebear). It checks every 6 hours, and each deposit is added once. It also looks at Budget it's Transport, Home & bills and Shopping charges for car costs (drive.js costMatch): a gas station over $15 is added; the rest wait for a tap.
 
 1. In Budget it's folder, make a key: `node server.js mcp-key YOURNAME`.
 2. In Drive it's folder: `APP_URL=http://localhost:8090 APP_KEY=the-key node server.js link-budget YOURNAME`.

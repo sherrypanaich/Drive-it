@@ -425,7 +425,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         return `Logged ${b.store || 'a batch'}: ${cad(b.pay)} + ${cad(b.tip)} tip${km != null ? ', ' + km + ' km' : ''}${b.minutes ? ', ' + b.minutes + ' min' : ''}.` + (short ? ` That pay is ${cad(short)} under Ontario’s minimum for ${b.minutes} minutes on a batch.` : '');
       } },
     { name: 'add_pay', title: 'Add pay from a delivery app',
-      description: 'Records pay from a delivery app in one sum, like the weekly deposit or a cash-out, when batches aren’t logged one by one. amount in dollars (pay and tips together), tips in dollars if known (tips don’t count toward the GST/HST line), date YYYY-MM-DD (default today), app like Instacart or Uber Eats. With Budget it linked, deposits come in by themselves (pay_from_budget_it).',
+      description: 'Records pay from a delivery app in one sum, like the weekly deposit or a cash-out, when batches aren’t logged one by one. amount in dollars (pay and tips together), tips in dollars if known (tips don’t count toward the GST/HST line), date YYYY-MM-DD (default today), app like Instacart or Uber Eats. With Budget it linked, deposits come in by themselves (get_from_budget_it).',
       inputSchema: { type: 'object', properties: { amount: { type: 'number' }, tips: { type: 'number' }, date: { type: 'string' }, app: { type: 'string' }, note: { type: 'string' } }, required: ['amount'] },
       run(uid, a) {
         const p = { date: isoDay(a.date), amount: toCents(a.amount, 'amount') }; if (!(p.amount > 0)) throw new Error('amount has to be more than $0.');
@@ -433,13 +433,30 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         saved(h.saveFor(uid, [{ op: 'set', path: 'pay/' + h.newId(), data: p }]));
         return `Added pay of ${cad(p.amount)}${p.tips ? ' (tips ' + cad(p.tips) + ')' : ''} on ${p.date}.`;
       } },
-    { name: 'pay_from_budget_it', title: 'Get pay from the bank (Budget it)',
-      description: 'Picks up new deposits from the delivery apps (the names in Settings) from Budget it, which sees the bank. Each deposit is added once. It also runs by itself every 6 hours.',
+    { name: 'get_from_budget_it', title: 'Get pay and car costs from the bank (Budget it)',
+      description: 'Picks up, from Budget it (which sees the bank), new deposits from the delivery apps and charges that look like car costs. Pay and gas-station fill-ups are added by themselves; others (insurance, parking, tolls, repairs, phone) wait in found_in_bank for the person to say work or not. Each is looked at once. It also runs by itself every 6 hours.',
       inputSchema: { type: 'object', properties: {} },
       async run(uid) {
-        if (!h.budgetLink(uid)) throw new Error('Budget it isn’t linked to Drive it yet (node server.js link-budget NAME, or ./apps link). Use add_pay instead.');
-        const r = await h.payFromBudget(uid);
-        return { text: r.added.length ? `Added ${r.added.length} deposit${r.added.length === 1 ? '' : 's'}: ` + r.added.map(x => `${x.date} ${x.platform} ${cad(x.amount)}`).join('; ') + '.' : 'No new deposits from your delivery apps.', data: r };
+        if (!h.budgetLink(uid)) throw new Error('Budget it isn’t linked to Drive it yet (node server.js link-budget NAME, or ./apps link). Use add_pay and add_cost instead.');
+        const r = await h.payFromBudget(uid), c = r.costs || { added: [], waiting: 0 };
+        const lines = [r.added.length ? `Added ${r.added.length} deposit${r.added.length === 1 ? '' : 's'}: ` + r.added.map(x => `${x.date} ${x.platform} ${cad(x.amount)}`).join('; ') + '.' : 'No new deposits from your delivery apps.',
+          c.added.length ? `Added ${c.added.length} car cost${c.added.length === 1 ? '' : 's'}: ` + c.added.map(x => `${x.date} ${x.kind} ${cad(x.amount)}`).join('; ') + '.' : 'No new fill-ups.',
+          c.waiting ? `${c.waiting} charge${c.waiting === 1 ? '' : 's'} waiting to be marked work or not (found_in_bank).` : ''];
+        return { text: lines.filter(Boolean).join('\n'), data: r };
+      } },
+    { name: 'found_in_bank', title: 'Charges that may be car costs',
+      description: 'Charges from the bank that look like car or work costs (insurance, parking, tolls, repairs, phone) and wait for a yes or no. Mark each with mark_found. Ask the person: only work costs (or the car’s, for insurance and repairs) belong here.',
+      annotations: { readOnlyHint: true }, inputSchema: { type: 'object', properties: {} },
+      run(uid) {
+        const list = (h.users().users[uid] || {}).costFinds || [];
+        return { text: list.length ? list.slice(0, 40).map(f => `- ${f.h}: ${f.date} ${f.name} ${cad(f.amount)} (looks like ${(D.KINDS[f.kind] || D.KINDS.other).name})`).join('\n') : 'Nothing waiting.', data: { found: list.slice(0, 40) } };
+      } },
+    { name: 'mark_found', title: 'Mark a bank charge work or not',
+      description: 'For a charge from found_in_bank: work true adds it as a cost (kind changes what it counts as), work false drops it. Check with the person first.',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' }, work: { type: 'boolean' }, kind: { type: 'string', enum: Object.keys(D.KINDS) } }, required: ['id', 'work'] },
+      run(uid, a) {
+        const r = h.takeFound(uid, a.id, a.work === true, a.kind); if (r.status !== 200) throw new Error(r.body.error || 'That didn’t save.');
+        return a.work ? 'Added as a cost.' : 'Left out: not a work cost.';
       } },
     { name: 'check_batch', title: 'Is this batch worth it?', annotations: { readOnlyHint: true },
       description: 'Before accepting an offer: what it pays after gas and wear, per hour and per km, using the person’s own car costs. pay and tip in dollars, km of the trip, minutes it will take.',

@@ -332,6 +332,26 @@
       lines: Object.values(lines).sort((a, b) => b.claim - a.claim), cca, expenses, net, cpp, tax, setAside: Math.max(0, cpp + tax),
       perHour: hours > 0 ? Math.round((income - sum(Object.values(lines).filter(l => l.kind === 'gas'), l => l.paid)) / hours) : null };
   }
+  // ---------- car costs found in the bank (through Budget it) ----------
+  // A charge's name -> which cost it is. sure: it is the car's for certain (a gas station, over $15), so it is added by
+  // itself; everything else waits for one tap, Work or Not work (insurance could be the apartment's, parking could be personal).
+  const COST_RULES = [
+    ['gas', true, /\b(petro[- ]?canada|esso|shell|ultramar|pioneer|husky|costco gas|canadian tire gas|gas ?bar|mobil|circle k|irving|sunoco|chevron|on the run|fas gas|macewen|gas station)\b/i],
+    ['insurance', false, /\b(insurance|assurance|intact|aviva|desjardins|belair|sonnet|allstate|co-?operators|economical|wawanesa|definity|onlia|echelon|square one|td insur)\b/i],
+    ['parking', false, /\b(parking|impark|indigo park|green ?p\b|honk|paybyphone|precise parklink|easypark|parkplus|city of [a-z]+ parking)\b/i],
+    ['tolls', false, /\b(407 ?etr|407etr|highway 407)\b/i],
+    ['carwash', false, /\b(car ?wash|carwash|autowash|auto spa)\b/i],
+    ['maintenance', false, /\b(hyundai|jiffy lube|mr\.? lube|midas|kal tire|fountain tire|active green|speedy auto|great canadian oil|oil change|canadian tire auto|ok tire|monro|meineke|firestone|goodyear|tire ?shop)\b/i],
+    ['registration', false, /\b(service ?ontario|serviceontario|licence plate|vehicle permit)\b/i],
+    ['phone', false, /\b(rogers|bell mobility|telus|fido|koodo|freedom mobile|virgin plus|chatr|public mobile|lucky mobile)\b/i]
+  ];
+  function costMatch(name, cents_) {
+    const n = String(name || ''), a = Math.abs(cents(cents_));
+    if (!(a > 0)) return null;
+    for (const [kind, sure, re] of COST_RULES) if (re.test(n)) return { kind, sure: sure && a >= 1500, name: (KINDS[kind] || KINDS.other).name };
+    return null;
+  }
+
   // ---------- getting the most back ----------
   // What the write-offs are worth, and what would add to them. The tax saved is the difference between what you'd set
   // aside with no expenses at all and what you set aside now (CPP and your income-tax %). Each find says what it could
@@ -339,10 +359,12 @@
   const MONTHLY = [['insurance', 'Insurance'], ['interest', 'Car loan interest'], ['lease', 'Lease payment'], ['phone', 'Phone bill']];
   function taxSaver(year, all, settings, now = Date.now()) {
     year = +year; const s = settingsOf(settings), r = yearSummary(year, all, s, now);
-    const owed = net => Math.max(0, cppOn(net, year, s.jobIncome) + Math.max(0, Math.round(net * num(s.setAsidePct, 25) / 100)));
+    // a loss from driving comes off your other income (a job), so with job pay it still lowers tax, at your income-tax %
+    const job = cents(s.jobIncome) > 0, pctTax = num(s.setAsidePct, 25) / 100;
+    const owed = net => cppOn(net, year, s.jobIncome) + (net > 0 || job ? Math.round(Math.max(net, -cents(s.jobIncome)) * pctTax) : 0);
     const saved = Math.max(0, owed(r.income) - owed(r.net));
     // a write-off's worth in tax, at the rate the last dollars are taxed (so it is right even before pay has come in)
-    const rate = num(s.setAsidePct, 25) / 100 + (r.net > 0 ? Math.min(1, (owed(r.net) - owed(Math.max(0, r.net - 10000))) / 10000) - num(s.setAsidePct, 25) / 100 : cppFor(year).rate);
+    const rate = r.net > 0 ? (owed(r.net) - owed(Math.max(0, r.net - 10000))) / Math.min(10000, r.net) : job ? pctTax : pctTax + cppFor(year).rate;
     const worth = c => Math.max(0, Math.round(c * Math.max(0, Math.min(0.6, rate))));
     const again = (a2, s2) => worth(yearSummary(year, a2, s2 || s, now).expenses - r.expenses);
     const finds = [], today = dayOf(now), thisYear = yearOf(today) === year;
@@ -380,7 +402,7 @@
     const bare = live(all.costs).filter(c => yearOf(c.date) === year && !c.photo && cents(c.amount) >= 3000 && c.kind !== 'interest').length;
     if (bare) add('receipts', `${bare} cost${bare === 1 ? ' has' : 's have'} no receipt photo`, 'Keep receipts for six years. A photo here is enough.', 'costs', null, { keep: true });
     finds.sort((a, b) => (b.must ? 1 : 0) - (a.must ? 1 : 0) || (a.keep ? 1 : 0) - (b.keep ? 1 : 0) || (b.gain || 0) - (a.gain || 0));
-    return { year, saved, writeOffs: r.expenses, income: r.income, net: r.net, setAside: r.setAside, usePct: r.usePct, usePctText: r.usePctText, rate: Math.round(rate * 100), more: sum(finds, f => f.gain || 0), finds };
+    return { year, saved, covered: r.net <= 0 && !job && r.income > 0, writeOffs: r.expenses, income: r.income, net: r.net, setAside: r.setAside, usePct: r.usePct, usePctText: r.usePctText, rate: Math.round(rate * 100), more: sum(finds, f => f.gain || 0), finds };
   }
   const monthName = day => new Date(day + 'T12:00:00').toLocaleDateString('en-CA', { month: 'long' });
   const addDays = (day, n) => { const d = new Date(day + 'T12:00:00'); d.setDate(d.getDate() + n); return dayOf(d.getTime()); };
@@ -505,7 +527,7 @@
     return t;
   }
 
-  return { LIMITS, CPP, MIN_WAGE, GST_LINE, KINDS, DEFAULTS, limitsFor, cppFor, settingsOf, costPerKm, shiftKm, shiftSummary, workPeriods, driveGroups, reasonOf, taxSaver, driveKmOf, businessDrives, earningsOf, batchCheck, minWageFor, shortOf,
+  return { LIMITS, CPP, MIN_WAGE, GST_LINE, KINDS, DEFAULTS, limitsFor, cppFor, settingsOf, costPerKm, shiftKm, shiftSummary, workPeriods, driveGroups, reasonOf, taxSaver, costMatch, COST_RULES, driveKmOf, businessDrives, earningsOf, batchCheck, minWageFor, shortOf,
     yearSummary, ccaFor, cppOn, gstWatch, maintenance, latestOdo, bestTimes, byStore, logRows, toCsv, weekSummary, weekStart, readingsIn, groupBatches,
     dayOf, yearOf, addDays, money, pct, live };
 });

@@ -517,6 +517,7 @@ function recordProblem(uid, p, after) {   // -> what's wrong in plain words, or 
       if (!optional(after.pct, v => within(v, 0, 100))) return 'The business share is between 0 and 100%.';
       if (!optional(after.photo, v => typeof v === 'string' && /^[a-f0-9]{24}$/.test(v))) return 'That photo isn’t one of yours.';
       if (!shortText(after.place, 80)) return 'Keep the place under 80 characters.';
+      if (!shortText(after.txn, 80)) return 'That bank charge id is too long.';
       return null;
     case 'trips':
       if (!isDay(after.date)) return 'A trip needs a date.';
@@ -1097,10 +1098,45 @@ async function payFromBudget(uid) {   // -> { added: [{ date, amount, platform }
   }
   if (ops.length) { const r = saveFor(uid, ops); if (r.status !== 200) throw new Error(r.body.error || 'The pay couldn’t be saved.'); }
   u.payTxns = [...seen].slice(-3000); u.paySync = Date.now(); saveUsers();
-  return { added, checked: found.size };
+  const costs = await costsFromBudget(uid);
+  return { added, checked: found.size, costs };
+}
+// Car costs in the bank: Budget it's Transport, Home & bills and Shopping charges, matched by name (drive.js costMatch).
+// A sure one (a fill-up at a gas station) is added as a cost by itself; the rest wait in "Found in your bank" for one
+// tap, Work or Not work. Each charge is looked at once. Charges from before business driving started are left alone.
+async function costsFromBudget(uid) {   // -> { added: [{ date, amount, kind }], waiting }
+  const s = settingsFor(uid), from = s.car && s.car.businessStart || '', found = new Map();
+  for (const category of ['transport', 'home', 'shopping']) {
+    let text = ''; try { text = await askBudget(uid, 'list_transactions', { category, limit: 200 }); } catch (e) { if (e.code !== 'budget') throw e; continue; }
+    for (const x of budgetTxns(text)) {
+      if (!(x.amount < 0) || x.pending || x.hidden || (from && x.date < from) || found.has(x.id)) continue;
+      const m = D.costMatch(x.name, x.amount); if (m) found.set(x.id, { ...x, kind: m.kind, sure: m.sure, amount: -x.amount });
+    }
+  }
+  const u = users.users[uid], seen = new Set(u.costTxns || []), waiting = Array.isArray(u.costFinds) ? u.costFinds : [], ops = [], added = [];
+  for (const x of found.values()) {
+    const h = txnSha(x.id); if (seen.has(h)) continue; seen.add(h);
+    if (x.sure) { added.push({ date: x.date, amount: x.amount, kind: x.kind }); ops.push({ op: 'set', path: 'costs/bc' + h.slice(0, 20), data: { kind: x.kind, amount: x.amount, date: x.date, place: x.name.slice(0, 80), note: 'From the bank (Budget it)', txn: x.id.slice(0, 80) } }); }
+    else waiting.push({ h: h.slice(0, 20), date: x.date, amount: x.amount, kind: x.kind, name: x.name.slice(0, 80), txn: x.id.slice(0, 80) });
+  }
+  if (ops.length) { const r = saveFor(uid, ops); if (r.status !== 200) throw new Error(r.body.error || 'The costs couldn’t be saved.'); }
+  u.costTxns = [...seen].slice(-5000); u.costFinds = waiting.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 200); saveUsers();
+  return { added, waiting: u.costFinds.length };
+}
+// one tap on a charge found in the bank: work (it becomes a cost, kind can be changed) or not work (it goes away)
+function takeFound(uid, h, work, kind) {
+  const u = users.users[uid], list = Array.isArray(u.costFinds) ? u.costFinds : [], x = list.find(f => f.h === String(h || ''));
+  if (!x) return { status: 404, body: { error: 'That charge isn’t waiting any more.' } };
+  if (work) {
+    const k = Object.hasOwn(D.KINDS, kind) ? kind : x.kind;
+    const r = saveFor(uid, [{ op: 'set', path: 'costs/bc' + x.h, data: { kind: k, amount: x.amount, date: x.date, place: x.name, note: 'From the bank (Budget it)', txn: x.txn } }]);
+    if (r.status !== 200) return r;
+  }
+  u.costFinds = list.filter(f => f !== x); saveUsers();
+  return { status: 200, body: { ok: true, waiting: u.costFinds.length } };
 }
 async function payFromBudgetAll() {
-  for (const uid of Object.keys(users.users)) if (budgetLink(uid)) await payFromBudget(uid).catch(e => console.error('Pay from Budget it:', e.message));
+  for (const uid of Object.keys(users.users)) if (budgetLink(uid)) await payFromBudget(uid).catch(e => console.error('From Budget it:', e.message));
 }
 // -> { km, fuel, range, lowFuel, at } from the car's last report, or throws with a message to show
 async function carReading(uid, maxAge = 2 * 60e3) {
@@ -1468,6 +1504,8 @@ async function handle(req, res) {
     try { return send(res, 200, { linked: true, ...(await payFromBudget(uid)) }); }
     catch (e) { return send(res, 200, { linked: true, error: e.message, code: e.code || null }); }
   }
+  if (p === '/api/found' && req.method === 'GET') return send(res, 200, { found: Array.isArray(me.costFinds) ? me.costFinds : [] });
+  if (p === '/api/found' && req.method === 'POST') { const b = await readBody(req); const r = takeFound(uid, b.h, b.work === true, String(b.kind || '')); return send(res, r.status, r.body); }
   if (p === '/api/summary' && req.method === 'GET') {
     const y = +url.searchParams.get('year') || new Date().getFullYear();
     const all = recordsOf(uid), s = settingsFor(uid);
@@ -1586,7 +1624,7 @@ async function handle(req, res) {
     setCookie(req, res, '', 0);
     return send(res, 200, { ok: true, ...r });
   }
-  if (p === '/api/me') return send(res, 200, { uid, name: me.name, isOwner: !!me.owner, version: VERSION, homeLinked: !!homeLink(uid), budgetLinked: !!budgetLink(uid), paySync: me.paySync || null, driveHook: !!(me.hook) });
+  if (p === '/api/me') return send(res, 200, { uid, name: me.name, isOwner: !!me.owner, version: VERSION, homeLinked: !!homeLink(uid), budgetLinked: !!budgetLink(uid), paySync: me.paySync || null, found: Array.isArray(me.costFinds) ? me.costFinds : [], driveHook: !!(me.hook) });
   if (p === '/api/doc') {
     const dp = url.searchParams.get('path');
     if (!validPath(dp) || segs(dp).length % 2) return send(res, 400, { error: 'bad path' });
@@ -1629,7 +1667,7 @@ const accounts = require('./accounts')({ appName: 'Drive it', envFile: 'drive-it
 const DRIVE_JS = fs.readFileSync(path.join(__dirname, 'drive.js'));
 
 // AI assistant connector (Muse, Claude...): see mcp.js
-const mcp = require('./mcp')({ DATA_DIR, db: () => db, users: () => users, saveDb, broadcast, writeOps, saveFor, recordsOf, settingsFor, openShift, newId, carReading, homeLink, budgetLink, payFromBudget,
+const mcp = require('./mcp')({ DATA_DIR, db: () => db, users: () => users, saveDb, broadcast, writeOps, saveFor, recordsOf, settingsFor, openShift, newId, carReading, homeLink, budgetLink, payFromBudget, takeFound,
   nameFor, cad, segs, secure, findUser, tooManyTries, checkLogin, noteMiss, slowDown, clientIp, version: VERSION, localDay,
   needsCode: uid => accounts.needsCode(uid), checkCode: (uid, code) => accounts.checkCode(uid, code),
   // who is signed in to the app in this browser, for one-tap "Allow" on the connect page

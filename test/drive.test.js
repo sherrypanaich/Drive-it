@@ -298,3 +298,20 @@ test('the tax saver: what write-offs saved, and what each missing thing would ad
   assert.ok(!t2.finds.some(f => f.key === 'bill:insurance' || f.key === 'bill:interest')); assert.strictEqual(t2.finds[0].key, 'value');
   assert.strictEqual(D.taxSaver(2027, { ...all, odo: [] }, s, now).finds[0].key, 'odo', 'no odometer at the start: nothing car-related counts');
 });
+
+test('bank charges that are car costs: gas stations for sure, the rest asks', () => {
+  assert.deepStrictEqual(D.costMatch('PETRO-CANADA 1234', -5400), { kind: 'gas', sure: true, name: 'Gas' });
+  assert.strictEqual(D.costMatch('SHELL C0451', -450).sure, false, 'a $4.50 snack at the station is not sure');
+  assert.strictEqual(D.costMatch('INTACT INSURANCE', -18900).kind, 'insurance'); assert.strictEqual(D.costMatch('INTACT INSURANCE', -18900).sure, false);
+  assert.strictEqual(D.costMatch('407 ETR', -1462).kind, 'tolls'); assert.strictEqual(D.costMatch('MR. LUBE #12', -8999).kind, 'maintenance');
+  assert.strictEqual(D.costMatch('COSTCO WHOLESALE', -20000), null); assert.strictEqual(D.costMatch('UBER TRIP', -2000), null);
+});
+test('a driving loss: with job pay it still lowers tax; without, the pay is just covered', () => {
+  const all = { shifts: [], batches: [], trips: [], drives: [], odo: [{ at: M('2027-01-01T12:00:00Z'), km: 1000 }, { at: M('2027-06-30T12:00:00Z'), km: 2000 }],
+    pay: [{ id: 'p', date: '2027-04-07', amount: 50000 }], costs: [{ id: 'x', kind: 'supplies', amount: 80000, date: '2027-05-02' }] };
+  const now = M('2027-06-30T12:00:00Z');
+  const alone = D.taxSaver(2027, all, D.settingsOf({ car: { businessStart: '2027-01-01' } }), now);
+  assert.strictEqual(alone.covered, true); assert.strictEqual(alone.saved, Math.round(50000 * 0.25), 'no more than the tax on the pay');
+  const job = D.taxSaver(2027, all, D.settingsOf({ jobIncome: 4000000, car: { businessStart: '2027-01-01' } }), now);
+  assert.strictEqual(job.covered, false); assert.ok(job.saved > alone.saved, 'the $300 loss comes off the job pay too');
+});

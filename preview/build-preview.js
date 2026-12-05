@@ -9,7 +9,7 @@ const drive = fs.readFileSync(path.join(root, 'drive.js'), 'utf8');
 const fake = `<script>
 (function () {
   'use strict';
-  var KEY = 'drive-it-preview-v5', H = 3600e3, now = Date.now(), uid = 'u_sherry';
+  var KEY = 'drive-it-preview-v7', H = 3600e3, now = Date.now(), uid = 'u_sherry';
   var day = function (n) { var d = new Date(now - n * 24 * H); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
   function sample() {
     var docs = {}, odo = 41150, stores = ['Costco', 'Loblaws', 'Shoppers Drug Mart', 'Real Canadian Superstore', 'Sobeys', 'No Frills'];
@@ -24,7 +24,7 @@ const fake = `<script>
       if (d % 4 === 1) drive(t + 2 * H, t + 2.3 * H, 6.2, d > 1 ? { kind: 'personal' } : null);   // to the mall later
     }
     // the weekly deposits from Instacart
-    for (var w = 3; w >= 1; w--) docs['pay/w' + w] = { by: uid, date: day(w * 7 - 3), amount: 38000 + w * 4150, platform: 'Instacart', txn: 'tx' + w, note: 'From Budget it: MAPLEBEAR INC' };
+    for (var w = 6; w >= 1; w--) docs['pay/w' + w] = { by: uid, date: day(w * 7 - 3), amount: 81000 + w * 6150, platform: 'Instacart', txn: 'tx' + w, note: 'From Budget it: MAPLEBEAR INC' };
     docs['pay/dd1'] = { by: uid, date: day(12), amount: 8640, platform: 'DoorDash', txn: 'tx9', note: 'From Budget it: DOORDASH CANADA' };
     [[18, 5820, 38.2, 'Petro-Canada'], [13, 6110, 40.1, 'Costco Gas'], [8, 5540, 36.4, 'Esso'], [3, 5980, 39.0, 'Costco Gas']].forEach(function (g, i) {
       docs['costs/g' + i] = { by: uid, kind: 'gas', amount: g[1], date: day(g[0]), litres: g[2], odo: Math.round(41150 + 300 + i * 530), place: g[3] }; });
@@ -35,7 +35,10 @@ const fake = `<script>
     docs['costs/c4'] = { by: uid, kind: 'supplies', amount: 3497, date: day(9), place: 'Canadian Tire', note: 'Insulated bags' };
     docs['trips/t1'] = { by: uid, date: day(9), to: 'Canadian Tire, Brampton', reason: 'Bought insulated bags', km: 14 };
     docs['settings/' + uid] = { apps: ['Instacart', 'Uber Eats', 'DoorDash'], platform: 'Instacart', car: { name: '2022 Hyundai Elantra', paid: 'loan', value: 1950000, businessStart: day(21) }, maint: { oilLast: odo - 6900, rotateLast: odo - 4000 } };
-    return { docs: docs, odo: odo };
+    var found = [['f1', 1, 'INTACT INSURANCE', 'insurance', 18900], ['f2', 2, 'IMPARK 00412 TORONTO', 'parking', 900], ['f3', 4, '407 ETR', 'tolls', 1462], ['f4', 6, 'ROGERS WIRELESS', 'phone', 6500], ['f5', 9, 'PETRO-CANADA CAR WASH', 'carwash', 1400]]
+      .map(function (f) { return { h: f[0], date: day(f[1]), name: f[2], kind: f[3], amount: f[4], txn: 'tx' + f[0] }; });
+    docs['costs/bg1'] = { by: uid, kind: 'gas', amount: 5410, date: day(1), place: 'PETRO-CANADA 1234', note: 'From the bank (Budget it)', txn: 'txg1' };
+    return { docs: docs, odo: odo, found: found };
   }
   var state; try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
   if (!state || !state.docs) state = sample();
@@ -77,7 +80,13 @@ const fake = `<script>
   var reply = function (body) { return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })); };
   window.fetch = function (url, opt) {
     url = String(url); var m = (opt && opt.method) || 'GET';
-    if (url === '/api/me') return reply({ uid: uid, name: 'Sherry', version: '1.0.0', homeLinked: true, budgetLinked: true, paySync: now - 2 * H, isOwner: true, driveHook: true });
+    if (url === '/api/me') return reply({ uid: uid, name: 'Sherry', version: '1.0.0', homeLinked: true, budgetLinked: true, paySync: now - 2 * H, found: state.found || [], isOwner: true, driveHook: true });
+    if (url === '/api/found' && m === 'GET') return reply({ found: state.found || [] });
+    if (url === '/api/found') { var b = JSON.parse(opt.body || '{}'), x = (state.found || []).filter(function (f) { return f.h === b.h; })[0];
+      if (!x) return reply({ error: 'That charge isn’t waiting any more.' });
+      state.found = state.found.filter(function (f) { return f !== x; });
+      if (b.work) state.docs['costs/bc' + x.h] = { by: uid, kind: x.kind, amount: x.amount, date: x.date, place: x.name, note: 'From the bank (Budget it)', txn: x.txn };
+      fire(); return reply({ ok: true, waiting: state.found.length }); }
     if (url === '/api/pay/from-budget') { var added = []; if (!state.docs['pay/ue1']) { state.docs['pay/ue1'] = { by: uid, date: day(1), amount: 6275, platform: 'Uber Eats', txn: 'tx10', note: 'From Budget it: UBER CANADA EATS' }; fire(); added.push({ date: day(1), amount: 6275, platform: 'Uber Eats' }); } return reply({ linked: true, added: added, checked: 5 }); }
     if (url.indexOf('/api/car') === 0) { var km = 0; for (var k in state.docs) { var d = state.docs[k]; if (d.deletedAt) continue; [d.odoEnd, d.odoStart, d.km && k.indexOf('odo/') === 0 ? d.km : null].forEach(function (v) { if (v > km) km = v; }); }
       return new Promise(function (r) { setTimeout(function () { r(new Response(JSON.stringify({ linked: true, km: Math.round(km + 3), fuel: 42, range: 286, lowFuel: false, at: Date.now() }), { headers: { 'Content-Type': 'application/json' } })); }, 900); }); }
