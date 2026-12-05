@@ -112,6 +112,8 @@ swap('<main class="wrap" id="main"', bar + '\n<main class="wrap" id="main"');
 // links that need the laptop: say so instead of opening a broken page
 html = html.replace(/href="\/api\/(export|me\/export|admin\/backup|logout)[^"]*"/g, 'href="#" data-preview-off');
 swap('</body>', `<script>document.addEventListener('click', function (e) { var a = e.target.closest('[data-preview-off],[data-apps]'); if (!a) return; e.preventDefault(); e.stopPropagation(); toast(a.hasAttribute('data-apps') ? 'Your apps opens Split it, Budget it and Home it on the laptop.' : 'Files and sign-out work on the laptop, not in the preview.'); }, true);</script>\n</body>`);
+// the laptop rail's app mark, inlined (the preview has no server to fetch it from)
+html = html.split('src="/icon.svg?v=1"').join('src="data:image/svg+xml;base64,' + fs.readFileSync(path.join(root, 'public', 'icon.svg')).toString('base64') + '"');
 html = html.split('await claude.use(').join('await drivePreview.use(');
 if (/claude\.use\(/.test(html)) throw new Error('claude.use left in the preview');
 fs.writeFileSync(path.join(__dirname, 'index.html'), html);
