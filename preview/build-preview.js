@@ -103,7 +103,7 @@ const fake = `<script>
 
 const bar = `<div class="wrap noprint" style="display:flex;gap:8px;align-items:center;padding-top:10px"><span class="pill warn">Sample data</span><button class="chip" style="min-height:32px;margin-left:auto" id="pvDrive" onclick="DRIVE_PREVIEW_DRIVE()">Car on</button><button class="chip" style="min-height:32px" onclick="DRIVE_PREVIEW_RESET()">Start over</button></div>`;
 
-const swap = (a, b) => { if (!html.includes(a)) throw new Error('missing: ' + a); html = html.replace(a, b); };
+const swap = (a, b) => { if (!html.includes(a)) throw new Error('missing: ' + a); html = html.replace(a, () => b); };   // a function, so a "$" in the code is not read as a pattern
 html = html.replace(/<link rel="(manifest|icon|apple-touch-icon)"[^>]*>\n/g, '').replace(/<meta name="apple-mobile[^>]*>\n/g, '');
 swap('<script src="/drive.js"></script>', '<script>\n' + drive + '\n</script>');
 swap('<script src="/shim.js"></script><script src="/apps.js" defer></script>', fake);

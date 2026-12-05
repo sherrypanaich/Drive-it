@@ -26,6 +26,7 @@
 - **Assistants.** Connect Claude, Muse or another assistant (MCP) to log batches from a screenshot of your pay, sort drives, add costs, and ask about your week or your year. Nothing inside Drive it uses AI.
 - **Part of your apps.** The "Your apps" button opens Split it, Budget it and Home it, already signed in.
 - Works offline and installs on your phone's home screen, with shortcuts for Is it worth it?, Add batch and Add gas. Light and dark.
+- **Plain names, nothing cut off.** A fill-up the bank calls “PETRO-CANADA 1234” reads Petro-Canada, and “MAPLEBEAR INC” reads Instacart. Long names wrap instead of being cut off, a drive’s start and end time always show in full, and the dots between details never hang at the end of a line.
 
 ### Security
 - Each person's drives, batches, costs and settings are theirs alone: nobody else on the same laptop can read or change them, and receipt photos open only for the person who took them.

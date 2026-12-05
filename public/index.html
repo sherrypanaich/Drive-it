@@ -267,6 +267,24 @@ nav.tabs .addlbl,nav.tabs .railonly{display:none}
   nav.tabs .addlbl{display:inline}
   nav.tabs button.tab{min-height:52px;padding:0 16px;letter-spacing:0;gap:14px}
 }
+/* v1.0.0 leak pass: nothing cut off, nothing left hanging */
+.row .t b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.row .t b.wrap{max-width:none;margin:0;padding:0}
+.row.srt .when{white-space:normal}
+.row .r b,.kv>:last-child,table.lines td:not(:first-child){white-space:nowrap;flex:none}
+.kv>:first-child{min-width:0;flex:1}
+.stat{display:flex;flex-direction:column;justify-content:space-between}
+.sec-h a,.sec-h button{padding:12px 10px;margin:-12px -10px}
+.toast button{padding:10px 12px;margin:-10px -8px -10px 0;min-height:44px}
+.note,.hero p,.t span,.find .t span,table.lines td,.switch span,.empty{text-wrap:pretty}
+.dots.dots.dots{display:flex;flex-wrap:wrap;align-items:center;margin-left:-.9em;clip-path:inset(0 0 0 .9em)}
+.dots.dots>span{position:relative;padding-left:.9em;min-width:0;display:block}
+.dots>span::before{content:'·';position:absolute;left:.3em}
+@media (min-width:1100px){
+  /* two columns are too narrow for the two answers beside a found charge: they go under it, as on a phone */
+  .found{display:block}
+  .found__keys{margin-top:10px;grid-template-columns:1fr 1fr}
+}
 </style>
 <script>try{var l=localStorage.getItem("di-look");if(l==="light"||l==="dark")document.documentElement.dataset.look=l}catch(e){}</script>
 <script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
@@ -335,6 +353,19 @@ function toast(text, undo) {
   document.body.appendChild(t); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), undo ? 6000 : 3500);
 }
 let sheetOpen = null;
+// The " · " between details never ends a line or starts the next one: each detail becomes its own piece that wraps whole.
+function dotify(root) {
+  for (const el of root.querySelectorAll('.t span, p.note, p.muted, .hero p')) {
+    if (el.classList.contains('dots') || el.closest('.dots') || !el.textContent.includes(' · ')) continue;
+    const cs = getComputedStyle(el); if (cs.display !== 'block' || cs.whiteSpace === 'nowrap' || !/^(left|start)$/.test(cs.textAlign)) continue;
+    const parts = [document.createElement('span')];
+    for (const n of [...el.childNodes]) {
+      if (n.nodeType === 3) n.textContent.split(' · ').forEach((b, i) => { if (i) parts.push(document.createElement('span')); if (b.trim()) parts[parts.length - 1].append(b); });
+      else parts[parts.length - 1].append(n);
+    }
+    el.textContent = ''; el.classList.add('dots'); for (const x of parts) if (x.childNodes.length) el.append(x);
+  }
+}
 function sheet(html, onMount) {
   closeSheet();
   const layer = $('#layer');
@@ -343,6 +374,7 @@ function sheet(html, onMount) {
   layer.querySelector('.scrim').onclick = closeSheet;
   el.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheet);
   if (onMount) onMount(el);
+  dotify(el);
   const first = el.querySelector('input:not([type=hidden]),select,textarea,button.primary'); if (first && matchMedia('(pointer:fine)').matches) first.focus();
   return el;
 }
@@ -379,7 +411,8 @@ function findRow(f) {
 }
 // charges from the bank that look like car costs, waiting for one tap
 // a bank's name comes in capitals ("INTACT INSURANCE"); show it the way a person would write it
-const tidyName = n => { n = String(n || ''); return n === n.toUpperCase() && /[A-Z]{3}/.test(n) ? n.toLowerCase().replace(/(^|[\s\-/.])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\bEtr\b/, 'ETR') : n; };
+const tidyName = n => D.nice(n);   // the bank's "IMPARK 00412 TORONTO" reads "Impark"
+const payNote = n => n ? String(n).replace(/^(From Budget it: )(.+)$/, (m, a, b) => a + D.nice(b.replace(/\.$/, ''))) : 'From Budget it';
 function foundRow(f) {
   return `<div class="found"><div class="found__top"><div class="t"><b>${esc(tidyName(f.name))}</b><span>${dayName(f.date)} · looks like ${esc((D.KINDS[f.kind] || D.KINDS.other).name.toLowerCase())}</span></div><b class="found__amt">${money(f.amount)}</b></div>
     <div class="found__keys"><button class="btn sm" data-found="${esc(f.h)}" data-work="0">Not work</button><button class="btn sm primary" data-found="${esc(f.h)}" data-work="1">Work</button></div></div>`;
@@ -680,7 +713,7 @@ const GR = () => D.driveGroups(all(), set(), WP().kinds);
 const groupOf = id => GR().find(g => g.drives.some(d => d.id === id));
 const gMins = g => g.end ? Math.round((g.end - g.start) / 60e3) : null;
 // "8:52–9:32 p.m.": the first a.m./p.m. is dropped when both ends share it
-const gWhen = g => { if (!(g.end && g.drives.length > 1)) return clock(g.start); const a = clock(g.start), z = clock(g.end), ma = a.match(/^(\S+)\s(.+)$/), mz = z.match(/^(\S+)\s(.+)$/); return ma && mz && ma[2] === mz[2] ? `${ma[1]}–${z}` : `${a}–${z}`; };
+const gWhen = g => { if (!(g.end && g.drives.length > 1)) return clock(g.start); const a = clock(g.start), z = clock(g.end), ma = a.match(/^(\S+)\s(.+)$/), mz = z.match(/^(\S+)\s(.+)$/); const nb = t => t.replace(/\s/g, '\u00a0'); return ma && mz && ma[2] === mz[2] ? nb(`${ma[1]}–${z}`) : `${nb(a)}–<wbr>${nb(z)}`; };
 const gLine = g => `${g.km > 0 ? km(g.km) : 'no km yet'}${g.stops ? `, ${g.stops} stop${g.stops === 1 ? '' : 's'}` : gMins(g) != null ? ', ' + gMins(g) + ' min' : ''}`;
 function groupRow(g) {
   const k = KIND_TAG[g.kind] || (g.kind === 'mixed' ? ['', 'part personal'] : KIND_TAG.unsorted);
@@ -740,7 +773,7 @@ function driveSheet(d) {
 function paySheet(o) {
   const isNew = !o; o = o || { date: today() };
   const apps = (set().apps && set().apps.length ? set().apps : [set().platform]);
-  sheet(`${sheetHead(isNew ? 'Add pay' : 'Pay', o.txn ? esc(o.note || 'From Budget it') + '.' : 'What an app paid you in one sum, like the weekly deposit. Add batches one by one instead only if you want the detail.')}
+  sheet(`${sheetHead(isNew ? 'Add pay' : 'Pay', o.txn ? esc(payNote(o.note)) + '.' : 'What an app paid you in one sum, like the weekly deposit. Add batches one by one instead only if you want the detail.')}
     ${apps.length > 1 || (o.platform && !apps.includes(o.platform)) ? `<label class="f" for="ap">From</label><select class="in" id="ap">${[...new Set([...apps, ...(o.platform ? [o.platform] : [])])].map(a => `<option ${a === (o.platform || apps[0]) ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>` : ''}
     <div class="grid2"><div><label class="f" for="amt">Amount ($) <small>pay and tips</small></label><input class="in" id="amt" inputmode="decimal" value="${esc(dollars(o.amount))}"></div>
     <div><label class="f" for="tp">Of it, tips ($) <small>if you know</small></label><input class="in" id="tp" inputmode="decimal" value="${esc(dollars(o.tips))}"></div></div>
@@ -832,7 +865,7 @@ function viewMoney() {
     <div class="kv"><span class="muted">On batches</span><span>${km(r.km.batch)}</span></div><div class="kv"><span class="muted">Between batches ${s.claimBetween ? '' : '(not counted)'}</span><span>${km(r.km.between)}</span></div>
     <div class="kv"><span class="muted">Getting there and home ${s.claimCommute ? '' : '(not counted)'}</span><span>${km(r.km.commute)}</span></div><div class="kv"><span class="muted">Drives you marked business</span><span>${km(r.km.drives)}</span></div><div class="kv"><span class="muted">Other trips</span><span>${km(r.km.trips)}</span></div></section>`;
   const pays = live(S.pay).filter(o => D.yearOf(o.date) === y).sort((a1, b1) => b1.date.localeCompare(a1.date));
-  h += `<div class="sec-h">Pay from your apps <button data-act="pay">Add</button></div><section class="card">${S.me.budgetLinked ? `<div class="row" style="cursor:default"><div class="t"><b class="wrap">From the bank, through Budget it</b><span>${S.me.paySync ? 'Last checked ' + dayName(D.dayOf(S.me.paySync)) + ' ' + clock(S.me.paySync) : 'Not checked yet'}. It checks pay and car costs every 6 hours.</span></div><button class="btn sm" data-act="paysync">Check now</button></div>` : ''}${pays.length ? pays.slice(0, 60).map(o => `<button class="row" data-pay="${esc(o.id)}"><div class="t"><b>${dayName(o.date)}</b><span>${esc(o.platform || s.platform)}${o.txn ? ' · from the bank' : ''}${o.tips ? ' · tips ' + money(o.tips) : ''}</span></div><div class="r"><b>${money(o.amount)}</b></div></button>`).join('') : `<p class="muted small" style="margin:0">${S.me.budgetLinked ? 'No deposits from your apps yet. They come in by themselves from Budget it.' : 'Add what your apps pay you each week (the deposit), or link Budget it and the deposits come in by themselves. Batches you add count too.'}</p>`}</section>`;
+  h += `<div class="sec-h">Pay from your apps <button data-act="pay">Add</button></div><section class="card">${S.me.budgetLinked ? `<div class="row" style="cursor:default"><div class="t"><b class="wrap">From the bank, through Budget it</b><span>${(S.me.paySync ? 'Last checked ' + dayName(D.dayOf(S.me.paySync)) + ' at ' + clock(S.me.paySync) : 'Not checked yet').replace(/\.$/, '')}. It checks pay and car costs every 6 hours.</span></div><button class="btn sm" data-act="paysync">Check now</button></div>` : ''}${pays.length ? pays.slice(0, 60).map(o => `<button class="row" data-pay="${esc(o.id)}"><div class="t"><b>${dayName(o.date)}</b><span>${esc(o.platform || s.platform)}${o.txn ? ' · from the bank' : ''}${o.tips ? ' · tips ' + money(o.tips) : ''}</span></div><div class="r"><b>${money(o.amount)}</b></div></button>`).join('') : `<p class="muted small" style="margin:0">${S.me.budgetLinked ? 'No deposits from your apps yet. They come in by themselves from Budget it.' : 'Add what your apps pay you each week (the deposit), or link Budget it and the deposits come in by themselves. Batches you add count too.'}</p>`}</section>`;
   h += `<div class="sec-h">Expenses</div><section class="card"><table class="lines"><tr><th>What</th><th>Paid</th><th>Counts</th></tr>
     ${r.lines.map(l => `<tr><td>${esc(l.name)}${l.capped ? ' <span class="pill">CRA limit</span>' : ''}</td><td>${money(l.paid)}</td><td>${money(l.claim)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">No costs yet. Add them under Costs.</td></tr>'}
     <tr><td>Depreciation (CCA${r.cca.cls ? ', Class ' + r.cca.cls : ''})</td><td></td><td>${money(r.cca.claim)}</td></tr>
@@ -869,7 +902,7 @@ function viewCar() {
   }
   const list = live(S.costs).filter(x => D.yearOf(x.date) === y).sort((a, b) => b.date.localeCompare(a.date));
   h += `<div class="sec-h">Costs in ${y}</div>`;
-  h += list.length ? `<section class="card">${list.slice(0, 80).map(x => `<button class="row" data-cost="${esc(x.id)}"><div class="t"><b>${esc((D.KINDS[x.kind] || D.KINDS.other).name)}${x.place ? ' · ' + esc(x.place) : ''}</b><span>${dayName(x.date)}${x.litres ? ' · ' + x.litres + ' L' : ''}${x.photo ? ' · receipt' : cents0(x.amount) >= 3000 && x.kind !== 'interest' ? ' · <span class="pill warn">no receipt</span>' : ''}</span></div><div class="r"><b>${money(x.amount)}</b></div></button>`).join('')}</section>` : `<div class="empty">No costs in ${y} yet. Gas, insurance, oil changes, parking: they all lower your tax.</div>`;
+  h += list.length ? `<section class="card">${list.slice(0, 80).map(x => `<button class="row" data-cost="${esc(x.id)}"><div class="t"><b>${esc((D.KINDS[x.kind] || D.KINDS.other).name)}${x.place ? ' · ' + esc(D.nice(x.place)) : ''}</b><span>${dayName(x.date)}${x.litres ? ' · ' + x.litres + ' L' : ''}${x.photo ? ' · receipt' : cents0(x.amount) >= 3000 && x.kind !== 'interest' ? ' · <span class="pill warn">no receipt</span>' : ''}</span></div><div class="r"><b>${money(x.amount)}</b></div></button>`).join('')}</section>` : `<div class="empty">No costs in ${y} yet. Gas, insurance, oil changes, parking: they all lower your tax.</div>`;
   h += `<div class="sec-h">Often forgotten</div><section class="card" style="padding:4px 18px">${FORGOT.map(([k, n, why]) => `<button class="find" data-act="kind:${k}"><div class="t"><b>${n}</b><span>${why}</span></div><span class="g plain">Add</span></button>`).join('')}</section>`;
   h += `<div class="sec-h">${esc(s.car.name || 'Your car')}</div>`;
   if (S.me.homeLinked) h += `<section class="card"><div style="display:flex;align-items:center;gap:10px"><div style="flex:1">${S.carBusy ? '<p class="note" style="margin:0">Asking the car…</p>' : S.car ? carLine().replace('<p class="note">', '<p class="note" style="margin:0">') : `<p class="note" style="margin:0">${odo ? 'Last odometer ' + km(odo.km) + '. ' : ''}Read the car’s odometer and fuel through Home it.</p>`}</div><button class="btn sm" data-act="readcar">Read now</button></div></section>`;
@@ -979,6 +1012,7 @@ function render() {
   if (hd) hd.insertAdjacentHTML('beforeend', S.tab === 'more' ? `<button class="icon-btn" data-act="back" aria-label="Close settings">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button>` : `<button class="icon-btn me noprint" data-act="more" aria-label="Settings"><span class="av">${esc((S.me.name || '?')[0].toUpperCase())}</span></button>`);
   if (S.tab === 'more') { paintPush(); m.querySelectorAll('[data-s]').forEach(i => i.addEventListener('change', () => saveSetting(i))); }
   if (focus && document.getElementById(focus)) document.getElementById(focus).focus();
+  dotify(m);
   if (window.AppLinks && AppLinks.refresh) AppLinks.refresh();
 }
 let renderQueued = false;
@@ -986,7 +1020,7 @@ const later = () => { if (renderQueued) return; renderQueued = true; requestAnim
 setInterval(() => { const t = $('#timer'), sh = openShift(); if (t && sh) t.textContent = dur((Date.now() - sh.start) / 3600e3); }, 15000);
 
 document.addEventListener('click', e => {
-  const lk = e.target.closest('[data-look]'); if (lk) return setLook(lk.dataset.look);
+  const lk = e.target.closest('button[data-look]'); if (lk) return setLook(lk.dataset.look);
   const fd = e.target.closest('[data-found]'); if (fd) { fd.disabled = true; return markFound(fd.dataset.found, fd.dataset.work === '1'); }
   const mk = e.target.closest('[data-mark],[data-mark-day],[data-pay]');
   if (mk && !mk.closest('.sheet')) {

@@ -527,7 +527,79 @@
     return t;
   }
 
+  // ---- Names as people say them --------------------------------------------------------------------------------
+  // A bank writes "NETFLIX.COM 866-579-7172 ON" or "JANE DOE -81005"; people say "Netflix" and "Jane Doe".
+  // nice() is for showing only: what is stored, matched and searched stays the bank's own text.
+  // (The same block is in Budget it's budget.js and Drive it's drive.js. Change one, copy it to the other.)
+  const NICE_UP = new Set(['TD', 'RBC', 'BMO', 'CIBC', 'LCBO', 'IKEA', 'ATM', 'KFC', 'UPS', 'CAA', 'TTC', 'ETR', 'CRA', 'HST', 'GST', 'NSF', 'IGA', 'BBQ', 'TV', 'USA', 'US', 'UK', 'DQ', 'BC', 'GO', 'PC', 'CN', 'CP', 'BP', 'DHL', 'EQ', 'CPP', 'EI', 'GM', 'BMW', 'VW', 'YMCA', 'TFSA', 'RRSP', 'FHSA', 'RESP', 'GIC', 'USD', 'CAD', 'II', 'III', 'A&W', 'H&M', 'M&M', 'HSBC', 'ING', 'MTO', 'OLG', 'UHAUL', 'AMC', 'CAA', 'EV', 'ID']);
+  const NICE_SMALL = new Set(['of', 'and', 'the', 'de', 'du', 'la', 'le', 'at', 'for', 'in', 'on', 'to', 'a', 'by']);
+  const NICE_PROV = 'ON|QC|BC|AB|MB|SK|NS|NB|NL|PE|PEI|YT|NT|NU';
+  const NICE_CITY = 'toronto|brampton|mississauga|etobicoke|scarborough|north york|vaughan|markham|oakville|burlington|hamilton|ottawa|belleville|kingston|london|windsor|kitchener|waterloo|guelph|oshawa|whitby|ajax|pickering|barrie|trenton|quinte west|caledon|milton|georgetown|richmond hill|newmarket|montreal|vancouver|calgary|edmonton|winnipeg|halifax|cambridge|peterborough|cobourg|napanee|woodbridge|concord|thornhill|bolton|orangeville|niagara falls|st catharines|picton|brighton|stirling|tweed|madoc|deseronto';
+  const NICE_BRANDS = [[/\bUBER\s*\*?\s*EATS\b/i, 'Uber Eats'], [/\bUBER\b/i, 'Uber'], [/\bLYFT\b/i, 'Lyft'], [/\bPRIME VIDEO\b/i, 'Prime Video'], [/\bAMZN\b|\bAMAZON\b/i, 'Amazon'],
+    [/\bREAL (CDN|CANADIAN) SUPERSTORE\b|\bRCSS\b/i, 'Real Canadian Superstore'], [/\bNO ?FRILLS\b/i, 'No Frills'], [/\bCOSTCO GAS\b/i, 'Costco Gas'], [/\bCOSTCO\b/i, 'Costco'], [/\bWAL-?MART\b/i, 'Walmart'],
+    [/\bCDN TIRE\b|\bCANADIAN TIRE\b/i, 'Canadian Tire'], [/\bMAPLEBEAR\b|\bINSTACART\b/i, 'Instacart'], [/\bAIR CAN(ADA)?\b/i, 'Air Canada'], [/\bMCDONALD'?S?\b/i, 'McDonald’s'], [/\bDOORDASH\b/i, 'DoorDash'],
+    [/\bSKIP ?THE ?DISHES\b/i, 'SkipTheDishes'], [/\bDISNEY ?(PLUS|\+)/i, 'Disney+'], [/\bAPPLE\.COM\/BILL\b/i, 'Apple'], [/\bLCBO\b/i, 'LCBO'], [/\b407 ?ETR\b/i, '407 ETR'], [/\bYOUTUBE\b/i, 'YouTube'], [/\bPLAYSTATION\b/i, 'PlayStation'],
+    [/\bPETRO-?CANADA\b/i, 'Petro-Canada'], [/\bGOODLIFE\b/i, 'GoodLife Fitness'], [/\bSHOPPERS ?DRUG ?MART\b/i, 'Shoppers Drug Mart'], [/\bTIM HORTONS?\b/i, 'Tim Hortons']];
+  const niceShouts = s => { const l = s.replace(/[^A-Za-z]/g, ''); return l.length >= 4 && l.replace(/[^A-Z]/g, '').length / l.length > 0.7; };
+  const niceWord = (w, first) => {
+    const bare = w.replace(/[^A-Za-z&]/g, ''), up = bare.toUpperCase();
+    if (NICE_UP.has(up) || /^([A-Z]\.){2,}$/.test(w)) return w.toUpperCase();
+    if (!first && NICE_SMALL.has(w.toLowerCase())) return w.toLowerCase();
+    if (bare.length >= 2 && bare.length <= 4 && !/[AEIOUY]/i.test(bare)) return w.toUpperCase();   // CDN, QPS: letters, not a word
+    return w.toLowerCase().replace(/(^|[-/.&])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/^Mc([a-z])/, (m, a) => 'Mc' + a.toUpperCase()).replace(/'S$/, '’s');
+  };
+  const niceCase = s => s.split(' ').filter(Boolean).map((w, i) => niceWord(w, i === 0)).join(' ');
+  const niceMemo = new Map();
+  function nice(raw) {
+    const src = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+    if (!src) return '';
+    let hit = niceMemo.get(src); if (hit !== undefined) return hit;
+    const shouts = niceShouts(src);
+    // only the bank's own text is touched: a name someone typed ("Mika's birthday", "Payroll · Northwind Co.") is left alone
+    const rawish = shouts || /[#*]\s*\w|\d{3}[- .]\d{3,4}|_[A-Z]\b|\s-\s?\d{3,}$|\b\d{5,}\b|\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{6,}\b/i.test(src) || (src.match(/\b[A-Z]{4,}\b/g) || []).length >= 2;
+    const done = v => { if (niceMemo.size >= 20000) niceMemo.clear(); niceMemo.set(src, v); return v; };
+    if (!rawish) return done(src);
+    let s = src;
+    // the bank's own words for a movement of money
+    if (/\bE-?(TFR|TRANSFER)\b/i.test(s)) {
+      const out = /\b(SEND|SENT|TO)\b/i.test(s), back = /\b(RECEIVED?|RECVD|FROM|DEPOSIT|AUTODEPOSIT)\b/i.test(s);
+      const who = s.replace(/\b(INTERAC|E-?TFR|E-?TRANSFER|SEND|SENT|TO|RECEIVED?|RECVD|FROM|DEPOSIT|AUTODEPOSIT|FEE|TFR|CA)\b/gi, ' ').replace(/[*]+\w*/g, ' ').replace(/\b\w*\d\w*\b/g, ' ').replace(/[^A-Za-z' .&-]/g, ' ').replace(/(^|\s)[-.]+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
+      return done('e-Transfer' + (who.length > 2 ? (out ? ' to ' : back ? ' from ' : ' · ') + niceCase(who) : out ? ' sent' : back ? ' received' : ''));
+    }
+    if (/^(TD |RBC |BMO |CIBC |SCOTIA )?(ATM|ABM) (W\/?D|WITHDRAWAL)\b/i.test(s)) return done('ATM withdrawal');
+    if (/^(TD |RBC |BMO |CIBC |SCOTIA )?(ATM|ABM) (DEP|DEPOSIT)\b/i.test(s)) return done('ATM deposit');
+    if (/PAYMENT\s*-?\s*THANK YOU|PAIEMENT\s*-?\s*MERCI/i.test(s)) return done('Card payment');
+    if (/^MONTHLY (ACCOUNT |PLAN )?FEE\b/i.test(s)) return done('Monthly account fee');
+    // "PRE-AUTHORIZED DEBIT ...", "... PREAUTHORIZED", "POS PURCHASE ...": how it was paid, not who was paid
+    const HOW = '(?:PRE-?AUTHORI[SZ]ED(?: DEBIT| PAYMENT| PMT)?|PAD|POS (?:PURCHASE|W\\/D)|POINT OF SALE PURCHASE|(?:CONTACTLESS )?INTERAC (?:RETAIL )?PURCHASE|IDP PURCHASE|VISA DEBIT (?:RETAIL )?PURCHASE|RECURRING (?:PAYMENT|PYMT)|BILL (?:PAYMENT|PYMT|PMT)|MISC(?:ELLANEOUS)? PAYMENT|ONLINE PURCHASE|DIRECT (?:DEPOSIT|DEBIT)|PAYROLL (?:DEPOSIT|DEP)|EFT (?:CREDIT|DEBIT)|PENDING)';
+    const cut = t => t.replace(new RegExp('^' + HOW + '\\s*[-:–]?\\s+', 'i'), '').replace(new RegExp('\\s+[-:–]?\\s*' + HOW + '$', 'i'), '');
+    for (let k = 0; k < 2; k++) { const t = cut(s); if (t && t !== s && /[A-Za-z]{2}/.test(t)) s = t; }
+    for (const [re, name] of NICE_BRANDS) if (re.test(s)) return done(name);
+    // "SQ *CORNER CAFE", "TST* KINKA": the card machine's maker comes first; "CRAVE*CRAVE.CA": the store comes first
+    s = s.replace(/^(SQ|SQU|TST|PAYPAL|PP|SP|IC|DD|CKO|FS|ZSK|BT|WPY|TWP|GOOGLE|APL|PAY|PY)\s*\*\s*/i, '');
+    if (/\w\s*\*\s*\S/.test(s)) s = s.split(/\s*\*\s*/)[0] || s;
+    s = s.replace(/[*x]{2,}\s*\d+/gi, ' ').replace(/\*+\w*/g, ' ')                               // ****0093
+      .replace(/\b(?:1[- ]?)?\d{3}[- .]\d{3}[- .]?\d{4}\b/g, ' ').replace(/\b8(?:00|33|44|55|66|77|88)\d{7}\b/g, ' ')   // phone numbers
+      .replace(/#\s*[A-Za-z]?\d+\b/g, ' ').replace(/\s-\s?\d{3,}\b/g, ' ').replace(/\s_[A-Z]\b/g, ' ')          // #1520, -81005, _F
+      .replace(/\bWWW\./i, '').replace(/\.(COM|CA|NET|ORG|IO|CO)(\/\S*)?(?=(?:ON|QC|BC|AB)?\b)/i, ' ')
+      .replace(/\s+/g, ' ').trim();
+    const prov = new RegExp('\\s(?:' + NICE_PROV + ')$'), hadProv = prov.test(s);
+    s = s.replace(prov, '');
+    s = s.split(' ').filter((w, i) => i === 0 || !(/^\d{3,}$/.test(w) || (/\d/.test(w) && /[A-Za-z]/.test(w) && w.replace(/[^A-Za-z0-9]/g, '').length >= 5 && !/[a-z]/.test(w)))).join(' ');
+    if (hadProv || shouts) { const t = s.replace(new RegExp('\\s(?:' + NICE_CITY + ')$', 'i'), ''); if (t.split(' ').length >= 1 && t.length >= 3) s = t; }
+    s = s.replace(/^[\s\-–,.*/]+|[\s\-–,.*/]+$/g, '').replace(/\s+/g, ' ');
+    if (s.replace(/[^A-Za-z]/g, '').length < 2) s = src;
+    return done(niceShouts(s) ? niceCase(s) : s);
+  }
+  // A bank's account name: "TD UNLIMITED CHEQUING ACCOUNT" reads "TD Unlimited Chequing". A name you typed is kept.
+  function niceAcct(raw) {
+    const src = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+    if (!src || !niceShouts(src)) return src.replace(/[*®™]+/g, '').replace(/\s+/g, ' ').trim() || src;
+    const s = src.replace(/[*®™]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s+(ACCOUNT|ACCT|CARD)$/i, '');
+    return niceCase(s) || src;
+  }
+
   return { LIMITS, CPP, MIN_WAGE, GST_LINE, KINDS, DEFAULTS, limitsFor, cppFor, settingsOf, costPerKm, shiftKm, shiftSummary, workPeriods, driveGroups, reasonOf, taxSaver, costMatch, COST_RULES, driveKmOf, businessDrives, earningsOf, batchCheck, minWageFor, shortOf,
     yearSummary, ccaFor, cppOn, gstWatch, maintenance, latestOdo, bestTimes, byStore, logRows, toCsv, weekSummary, weekStart, readingsIn, groupBatches,
-    dayOf, yearOf, addDays, money, pct, live };
+    dayOf, yearOf, addDays, money, pct, live, nice, niceAcct };
 });
