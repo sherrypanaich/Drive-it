@@ -1,5 +1,14 @@
 # What's new in Drive it
 
+## v1.1.0 · December 6, 2026
+
+**Settings that match your other apps, and a shorter Taxes page.**
+
+### Improved
+- **Look is one switch.** In Settings, Auto, Day and Night are one switch with three parts, the same as in Split it, Budget it and Home it.
+- **The same names for the same things.** The Settings groups are called Reminders and Your other apps and assistants, as they are in your other apps.
+- **Kilometres without the zeros.** On Taxes, the lines that make up your business kilometres only show when they have something in them, so "On batches 0 km" no longer takes a row.
+
 ## v1.0.0 · December 4, 2026
 
 **The first Drive it: a logbook that keeps itself, what a day of driving really paid, and the year's numbers for tax time.** Made for delivery driving in Ontario with your own car.

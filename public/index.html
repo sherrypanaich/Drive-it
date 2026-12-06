@@ -245,9 +245,9 @@ nav.tabs .addlbl,nav.tabs .railonly{display:none}
 @media (max-width:360px){nav.tabs{padding-left:8px;padding-right:8px}nav.tabs button.add{margin:0 2px}nav.tabs button.tab{letter-spacing:0}}
 .icon-btn .av{width:28px;height:28px;border-radius:999px;background:var(--alert);color:var(--on-alert);display:grid;place-items:center;font:700 12px/1 var(--font-sans)}
 .icon-btn.me{background:var(--surface-100);border:1.5px solid var(--line-strong)}
-.looks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.looks button{min-height:48px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface-100);font:600 15px/20px var(--font-sans);cursor:pointer}
-.looks button[aria-pressed="true"]{background:var(--glow-soft);border-color:var(--glow);color:var(--ink)}
+.looks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:16px;background:var(--surface-200);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.looks button{min-height:44px;border:0;border-radius:12px;background:none;color:var(--ink-muted);font:600 15px/20px var(--font-sans);cursor:pointer}
+.looks button[aria-pressed="true"]{background:var(--glow-soft);color:var(--glow-ink)}
 .addgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
 .addgrid button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:76px;justify-content:center;padding:12px 16px;background:var(--surface-100);border:1.5px solid var(--line);border-radius:20px;font:600 17px/24px var(--font-sans);cursor:pointer;text-align:left}
 .addgrid button small{font:400 14px/20px var(--font-sans);color:var(--ink-muted)}
@@ -457,7 +457,7 @@ function alerts() {
   const sh = openShift(); if (sh && Date.now() - sh.start > 14 * 3600e3) out.push(alertBox('bad', 'Is this shift still on?', `It started ${dayName(D.dayOf(sh.start))} at ${clock(sh.start)}.`, 'end', 'End it'));
   const odo = D.latestOdo(a);
   for (const m of D.maintenance(s, odo && odo.km)) if (m.state === 'due' || m.state === 'soon') out.push(alertBox(m.state === 'due' ? 'bad' : '', m.name + (m.state === 'due' ? ' is due' : ` in ${m.left.toLocaleString('en-CA')} km`), `Every ${m.every.toLocaleString('en-CA')} km.`, 'care:' + m.key, 'Done'));
-  const g = D.gstWatch(D.earningsOf(all()), Date.now(), s.gstRegistered);
+  const g = D.gstWatch(D.earningsOf(all(), s), Date.now(), s.gstRegistered);
   if (g.state === 'over') out.push(alertBox('bad', 'Over $30,000: register for GST/HST', 'You passed the small-supplier line over four quarters. Register within 29 days, then add your number in the Instacart app (Account, Tax identification).', 'tab:money', 'Details'));
   else if (g.state === 'near') out.push(alertBox('', 'Close to the $30,000 GST/HST line', `${money(g.total)} over the last four quarters.`, 'tab:money', 'Details'));
   const w = D.weekSummary(a, s, today()); if (w.short) out.push(alertBox('', `Paid ${money(w.short)} under the minimum this week`, `Ontario’s minimum for time on a batch is ${money(D.minWageFor(today()).cents)}/h, tips not counted. Instacart must top it up.`, null));
@@ -852,7 +852,7 @@ function odoSheet(r) {
 
 // ---------- Taxes ----------
 function viewMoney() {
-  const s = set(), y = S.year, a = all(), r = D.yearSummary(y, a, s), g = D.gstWatch(D.earningsOf(all()), Date.now(), s.gstRegistered);
+  const s = set(), y = S.year, a = all(), r = D.yearSummary(y, a, s), g = D.gstWatch(D.earningsOf(all(), s), Date.now(), s.gstRegistered);
   const years = [...new Set([new Date().getFullYear(), ...live(S.shifts).map(x => D.yearOf(x.start)), ...live(S.costs).map(c => D.yearOf(c.date))])].sort((a, b) => b - a);
   let h = `<header class="top"><h1>Taxes<small>Estimates for the T2125 form, not tax advice</small></h1><button class="icon-btn noprint" data-act="print" aria-label="Print">${svg('<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/>')}</button></header>
     <div class="chips noprint" role="group" aria-label="Year">${years.map(yy => `<button class="chip" data-year="${yy}" aria-pressed="${yy === y}">${yy}</button>`).join('')}</div>
@@ -862,8 +862,8 @@ function viewMoney() {
     <p class="note">Set aside = CPP about ${money(r.cpp)} (both halves, as self-employed) + ${s.setAsidePct}% income tax ${money(r.tax)}. Change the % in Settings.${y === new Date().getFullYear() && SAVER().saved > 0 ? ` <b>Your write-offs saved about ${money(SAVER().saved)} of it.</b>` : ''}</p></section>`;
   if (r.readings.missingStart || r.readings.missingEnd) h += alertBox('', 'The logbook is missing an odometer reading', `${r.readings.missingStart ? 'Start of the year. ' : ''}${r.readings.missingEnd ? 'End of the year. ' : ''}The business-use % needs both.`, 'odo', 'Add');
   h += `<div class="sec-h">Kilometres</div><section class="card"><div class="kv"><span>Business km</span><b>${km(r.km.business)}</b></div><div class="kv"><span>Total km (odometer ${r.readings.first ? km(r.readings.first.km) + ' → ' + km(r.readings.last.km) : 'not read yet'})</span><b>${km(r.km.total)}</b></div>
-    <div class="kv"><span class="muted">On batches</span><span>${km(r.km.batch)}</span></div><div class="kv"><span class="muted">Between batches ${s.claimBetween ? '' : '(not counted)'}</span><span>${km(r.km.between)}</span></div>
-    <div class="kv"><span class="muted">Getting there and home ${s.claimCommute ? '' : '(not counted)'}</span><span>${km(r.km.commute)}</span></div><div class="kv"><span class="muted">Drives you marked business</span><span>${km(r.km.drives)}</span></div><div class="kv"><span class="muted">Other trips</span><span>${km(r.km.trips)}</span></div></section>`;
+    ${[['On batches', r.km.batch], ['Between batches' + (s.claimBetween ? '' : ' (not counted)'), r.km.between], ['Getting there and home' + (s.claimCommute ? '' : ' (not counted)'), r.km.commute], ['Drives you marked business', r.km.drives], ['Other trips', r.km.trips]]
+      .filter(([, v]) => v > 0).map(([n, v]) => `<div class="kv"><span class="muted">${n}</span><span>${km(v)}</span></div>`).join('')}</section>`;
   const pays = live(S.pay).filter(o => D.yearOf(o.date) === y).sort((a1, b1) => b1.date.localeCompare(a1.date));
   h += `<div class="sec-h">Pay from your apps <button data-act="pay">Add</button></div><section class="card">${S.me.budgetLinked ? `<div class="row" style="cursor:default"><div class="t"><b class="wrap">From the bank, through Budget it</b><span>${(S.me.paySync ? 'Last checked ' + dayName(D.dayOf(S.me.paySync)) + ' at ' + clock(S.me.paySync) : 'Not checked yet').replace(/\.$/, '')}. It checks pay and car costs every 6 hours.</span></div><button class="btn sm" data-act="paysync">Check now</button></div>` : ''}${pays.length ? pays.slice(0, 60).map(o => `<button class="row" data-pay="${esc(o.id)}"><div class="t"><b>${dayName(o.date)}</b><span>${esc(o.platform || s.platform)}${o.txn ? ' · from the bank' : ''}${o.tips ? ' · tips ' + money(o.tips) : ''}</span></div><div class="r"><b>${money(o.amount)}</b></div></button>`).join('') : `<p class="muted small" style="margin:0">${S.me.budgetLinked ? 'No deposits from your apps yet. They come in by themselves from Budget it.' : 'Add what your apps pay you each week (the deposit), or link Budget it and the deposits come in by themselves. Batches you add count too.'}</p>`}</section>`;
   h += `<div class="sec-h">Expenses</div><section class="card"><table class="lines"><tr><th>What</th><th>Paid</th><th>Counts</th></tr>
@@ -930,7 +930,7 @@ function viewMore() {
   const s = set(), y = new Date().getFullYear();
   let h = `<header class="top"><h1>Settings<small>Signed in as ${esc(S.me.name)} · Drive it ${esc(S.me.version)}</small></h1></header>
   <div class="sec-h">Look</div><div class="looks" role="group" aria-label="Look">${[['auto', 'Auto'], ['light', 'Day'], ['dark', 'Night']].map(([x, l]) => `<button type="button" data-look="${x}" aria-pressed="${lookNow() === x}">${l}</button>`).join('')}</div>
-  <div class="sec-h">Notifications</div><section class="card"><p style="margin:0" id="pushText">Your week on Monday, the odometer at New Year, car care and the GST/HST line.</p><div class="btns"><button class="btn" id="pushBtn" data-act="push">Turn on</button></div></section>
+  <div class="sec-h">Reminders</div><section class="card"><p style="margin:0" id="pushText">Your week on Monday, the odometer at New Year, car care and the GST/HST line.</p><div class="btns"><button class="btn" id="pushBtn" data-act="push">Turn on</button></div></section>
   <div class="sec-h">Your car</div><section class="card">
     <label class="f" for="cn">Name</label><input class="in" id="cn" data-s="car.name" value="${esc(s.car.name)}" maxlength="60">
     <label class="f" for="bs">Business driving starts <small>your first shift, or the day you register</small></label><input class="in" id="bs" type="date" data-s="car.businessStart" value="${esc(s.car.businessStart)}">
@@ -960,7 +960,7 @@ function viewMore() {
     `<p style="margin:0">Home it already holds your car’s Bluelink sign-in. Link the two once and Drive it reads the odometer from the car at the start and end of each shift.</p>
     <p class="note">On the laptop: <code>./apps link YOURNAME</code> in Home it’s all-apps folder (it makes the key and links Drive it too).</p>`}</section>
   <div class="sec-h">Drives from your iPhone</div><section class="card"><p style="margin:0">${S.me.driveHook ? 'On: your phone logs each drive when it joins and leaves the car’s Bluetooth.' : 'Your phone can log every drive by itself, from joining the car’s Bluetooth to leaving it. Drives outside a shift wait in the Logbook to be marked business or personal.'}</p><div class="btns"><button class="btn" data-act="hook">${S.me.driveHook ? 'Show how' : 'Set it up'}</button></div></section>
-  <div class="sec-h">AI assistants (MCP)</div><section class="card" id="asst"><p style="margin:0">Connect Claude, Muse or another assistant to log batches and ask about your week. Nothing in Drive it uses AI by itself.</p><div class="btns"><button class="btn" data-act="assistants">Show the address</button></div></section>
+  <div class="sec-h">Your other apps and assistants</div><section class="card" id="asst"><p style="margin:0">Connect Claude, Muse or another assistant to log batches and ask about your week. Nothing in Drive it uses AI by itself.</p><div class="btns"><button class="btn" data-act="assistants">Show the address</button></div></section>
   ${S.me.isOwner ? `<div class="sec-h">Backup</div><section class="card"><p style="margin:0">One file with every record and receipt photo. Keep a copy off the laptop.</p><div class="btns"><a class="btn" href="/api/admin/backup">Download a backup</a></div></section>` : ''}
   <div class="sec-h">Your data</div><section class="card"><div class="btns" style="margin-top:0"><a class="btn" href="/api/me/export">Download everything</a><a class="btn" href="/api/logout">Sign out</a></div></section>`;
   return h;
