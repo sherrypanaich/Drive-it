@@ -509,7 +509,8 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         const y = Math.round(Number(a.year) || new Date().getFullYear()), r = D.yearSummary(y, all(uid), h.settingsFor(uid));
         const from = [r.batches ? `${r.batches} batch${r.batches === 1 ? '' : 'es'} (${cad(r.pay + r.tip)})` : '', r.deposits ? `pay added in one sum (${cad(r.deposits)})` : ''].filter(Boolean).join(' and ');
         const lines = [`${y}: income ${cad(r.income)}, of it tips ${cad(r.incomeTips)}${from ? ', from ' + from : ''}.${r.countedOnce ? ' A batch whose deposit has come in is counted by the deposit, not twice.' : ''}`,
-          `Km: ${r.km.business} business of ${r.km.total} total (odometer) = ${r.usePctText} business use.${r.readings.missingStart ? ' The odometer reading for the start of the year is missing.' : ''}${r.readings.missingEnd ? ' The year-end odometer reading is missing.' : ''}`,
+          // with no total from the odometer yet, "84 business of 0 total = 0% business use" read as if none of the driving was work
+          (r.km.total > 0 ? `Km: ${r.km.business} business of ${r.km.total} total (odometer) = ${r.usePctText} business use.` : `Km: ${r.km.business} business. The total for the year isn’t known yet (it comes from the odometer), so gas and the other car costs count $0.00 until it is.`) + `${r.readings.missingStart ? ' The odometer reading for the start of the year is missing.' : ''}${r.readings.missingEnd ? ' The year-end odometer reading is missing.' : ''}`,
           ...r.lines.map(l => `- ${l.name}: paid ${cad(l.paid)}, counts ${cad(l.claim)}${l.capped ? ' (capped by the CRA limit)' : ''}`),
           r.cca.claim ? `- CCA (Class ${r.cca.cls}): ${cad(r.cca.claim)}` : '- CCA: none (no car value in Settings, or the car is leased)',
           `Expenses ${cad(r.expenses)}, net income ${cad(r.net)}. CPP about ${cad(r.cpp)}, income tax set-aside ${cad(r.tax)}.`];

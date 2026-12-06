@@ -15,6 +15,7 @@
 - **The year for taxes, asked in January.** An assistant asking for your tax year with no year named got the new, still empty year. The answer now adds that last year is the one to ask for.
 - **A year that is a slip of the finger.** A cost, a trip or pay dated in 2062 or 0206 was saved and counted in a tax year nobody opens. A date before 2020 or more than a year ahead is now refused, with "The year 2062 doesn’t look right. Check the date."
 - **"False" means no.** A yes or no sent by an assistant as a word was misread: a bank charge marked work "true" was answered "Added as a cost" and left out. The words "true" and "false" are now read as meant and anything else is refused.
+- **"0% business use" with no odometer.** Before the year's odometer readings are in, the year for taxes told an assistant "84 business of 0 total = 0% business use", as if none of the driving was for work. It now says the total isn't known yet and that gas and the other car costs count $0 until it is.
 
 ## v1.1.0 · December 6, 2026
 

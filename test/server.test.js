@@ -420,6 +420,8 @@ test('the year for taxes, asked in a new year with nothing in it yet, points at 
   r = await tool(key, 'year_summary', { year: y - 1 }); assert.match(r.text, /310\.25/); assert.doesNotMatch(r.text, /For last year/);
   r = await tool(key, 'add_pay', { amount: 50, date: y + '-01-02' }); assert.strictEqual(r.isError, false, r.text);
   r = await tool(key, 'year_summary'); assert.doesNotMatch(r.text, /For last year/, 'this year has something now');
+  // with no odometer total yet it doesn't say "0% business use", as if none of the driving was for work
+  assert.match(r.text, /The total for the year isn’t known yet \(it comes from the odometer\)/); assert.doesNotMatch(r.text, /0% business use/);
 });
 test('a backup file can be made on the laptop and holds the data', async () => {
   const file = path.join(DIR, 'copy.zip');
