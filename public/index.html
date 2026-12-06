@@ -670,7 +670,9 @@ function viewLog() {
   h += `<p class="note">The CRA asks for the odometer at the start and the end of each year. Readings from the car at each drive count too.</p><div class="btns"><button class="btn primary block" data-act="odo">Add a reading</button></div>`;
   const typed = live(S.odo).sort((a, b) => b.at - a.at);
   h += typed.length ? `<div class="sec-h">Readings you added</div><div class="card">${typed.map(r => `<button class="row" data-odo="${esc(r.id)}"><div class="t"><b>${km(r.km)}</b><span>${dayName(D.dayOf(r.at))} · ${esc(r.why || 'reading')}</span></div></button>`).join('')}</div>` : '';
-  h += rd.length ? `<div class="sec-h">All readings in ${S.year}</div><div class="card">${rd.slice(0, 60).map(r => `<div class="kv"><span>${dayName(D.dayOf(r.at))} <span class="muted small">${esc(r.why)}</span></span><b>${km(r.km)}</b></div>`).join('')}</div>` : '';
+  // One line a day: where the odometer started and ended that day. Every single reading (two a drive) made a list nobody could scan.
+  const days = []; for (const r of rd) { const d = D.dayOf(r.at), g = days[days.length - 1]; if (g && g.day === d) { g.lo = Math.min(g.lo, r.km); g.hi = Math.max(g.hi, r.km); g.n++; } else days.push({ day: d, lo: r.km, hi: r.km, n: 1, why: r.why }); }
+  h += days.length ? `<div class="sec-h">Each day in ${S.year}</div><div class="card">${days.slice(0, 60).map(g => `<div class="kv"><span>${dayName(g.day)} <span class="muted small" style="display:block">${g.hi > g.lo ? km(g.hi - g.lo) + ' that day' : esc(g.why)}</span></span><b>${g.hi > g.lo ? km(g.lo).replace(' km', '') + ' to ' + km(g.hi) : km(g.hi)}</b></div>`).join('')}</div>${days.length > 60 ? '<p class="note">The newest 60 days are shown.</p>' : ''}` : '';
   return h;
 }
 function workSheet(p) {

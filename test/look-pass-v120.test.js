@@ -48,3 +48,10 @@ test('a short window keeps every tab in reach: the side bar tightens, drops the 
 test('a line of dotted details starts level with the text around it, even where the line sets its own spacing', () => {
   assert.match(css, /\.dots\.dots\.dots\{display:flex;flex-wrap:wrap;align-items:center;margin-left:-\.9em!important;clip-path:inset\(0 0 0 \.9em\)\}/);
 });
+
+test('the odometer list is one line a day: first and last reading and the km between them', () => {
+  assert.match(PAGE, /const days = \[\]; for \(const r of rd\) \{ const d = D\.dayOf\(r\.at\), g = days\[days\.length - 1\];/);
+  assert.match(PAGE, /<div class="sec-h">Each day in \$\{S\.year\}<\/div>/);
+  assert.match(PAGE, /km\(g\.hi - g\.lo\) \+ ' that day'/);
+  assert.doesNotMatch(PAGE, /All readings in/);
+});
