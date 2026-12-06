@@ -577,6 +577,13 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
     if (!t) return null;
     const args = params.arguments && typeof params.arguments === 'object' && !Array.isArray(params.arguments) ? params.arguments : {};
     try {
+      // What a tool says is text has to be text before the tool sees it: a list, an object or true where a name belongs
+      // was saved as "[object Object]" or "true". The same for a number.
+      for (const [k, def] of Object.entries(t.inputSchema?.properties || {})) {
+        const v = args[k], types = [].concat(def.type || []); if (v == null) continue;
+        if (types.includes('string') && !types.includes('object') && !types.includes('array') && !types.includes('boolean') && (typeof v === 'object' || typeof v === 'boolean')) throw new Error(`${k} has to be text.`);
+        if ((types.includes('number') || types.includes('integer')) && types.length === 1 && (typeof v === 'object' || typeof v === 'boolean')) throw new Error(`${k} has to be a number.`);
+      }
       const r = await t.run(uid, args, { caller }), text = typeof r === 'string' ? r : r.text;
       return { content: [{ type: 'text', text }], ...(r && r.data ? { structuredContent: r.data } : {}) };
     }

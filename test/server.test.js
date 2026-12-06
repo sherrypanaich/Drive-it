@@ -243,6 +243,9 @@ test('an assistant logs batches with no shift, and sorts a drive the phone logge
   const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ben']))[1];
   const b = await tool(key, 'log_batch', { store: 'Costco', pay: 14.5, tip: 6, km: 12, minutes: 40 }); assert.strictEqual(b.isError, false, b.text);
   assert.strictEqual((await tool(key, 'log_batch', { store: 'Costco', pay: -3 })).isError, true);
+  // text has to be text before a tool runs (a store sent as an object would be saved as "[object Object]")
+  const odd = await tool(key, 'log_batch', { store: { a: 1 }, pay: 5 }); assert.strictEqual(odd.isError, true); assert.strictEqual(odd.text, 'store has to be text.');
+  assert.strictEqual((await tool(key, 'log_batch', { store: 'Costco', pay: [5] })).text, 'pay has to be a number.');
   const docs = (await ben.col('batches')).data.docs; assert.strictEqual(docs.length, 1); assert.strictEqual(docs[0].data.pay, 1450); assert.strictEqual(docs[0].data.by, ben.uid); assert.strictEqual(docs[0].data.shiftId, undefined);
   assert.strictEqual((await ana.col('batches')).data.docs.filter(d => !d.data.deletedAt).length, 2, 'Ana’s are untouched');
   const st = await tool(key, 'drive_status'); assert.match(st.text, /Today: .*1 batch/);

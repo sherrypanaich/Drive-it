@@ -14,6 +14,7 @@
 - **Sorting a trip again through an assistant undoes the old sort.** A drive that had been put in the logbook with a where and why kept counting as business after it was marked personal. The logbook row now goes with it, and a trip of several drives goes in the logbook whole, with all its km.
 - **A business drive keeps its km when its logbook row is deleted.** They used to drop out of the year.
 - **“What needs me” mentions the missing odometer reading** in a year with drives or pay but no batches.
+- **Assistants are told when they send the wrong thing.** A list or an object where a store or a note belongs is refused with what is wrong (“store has to be text”) instead of being saved as “[object Object]”.
 
 ### Security
 - **The key to Home it or Budget it can be typed in instead of written on the command line.** `link-home` and `link-budget` ask for it when `APP_KEY` isn’t set, so it doesn’t sit where other programs on the computer could read it. Home it’s `apps link` sends it that way and now links Drive it to Budget it too.
