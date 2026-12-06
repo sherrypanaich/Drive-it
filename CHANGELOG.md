@@ -1,5 +1,13 @@
 # What's new in Drive it
 
+## v1.1.1 · December 6, 2026
+
+**Each week shows what you earned in it.** With pay arriving the week after the work, a week's number could be half as much again as you earned, or drop to $0 once it was paid.
+
+### Fixed
+- **A week is the work done in that week.** A deposit used to count in the week it landed, on top of that week's own batches it had not reached yet, while the batches it paid for dropped out of their own week. With pay every Wednesday, Monday morning's "Last week" could read $900 for a $600 week, with the hourly rate and the tax set-aside too high to match, and an older week fell to $0 once its deposit came in. A week now shows its own batches, paid or not. Pay added in one sum still shows in the week it came when no batch stands for it (another app's pay, or a week you didn't log batch by batch). The year, the tax numbers and the GST line are unchanged: they still count each dollar once.
+- **February 30 is not a day.** A trip, a cost or pay dated on a day that doesn't exist (February 30, April 31) was saved and counted in the wrong week. It is now refused, in the app and from your assistant.
+
 ## v1.1.0 · December 6, 2026
 
 **Settings that match your other apps, and a shorter Taxes page.**
