@@ -158,13 +158,17 @@ nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2
 .sheet h3{margin:6px 0 2px;font:600 22px/28px var(--font-display);letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
 .sheet h3 span{flex:1}
 .sheet .foot{display:flex;gap:10px;margin-top:18px}.sheet .foot .btn{flex:1}
+/* Cancel and Add stay at the bottom of a long form (Add gas ran off the screen): a bar in the sheet's own colour, the fields scroll behind it */
+.sheet:has(>.foot){padding-bottom:0}
+.sheet .foot{position:sticky;bottom:0;z-index:2;margin-top:8px;padding:10px 0 18px;background:var(--surface-100);box-shadow:-18px 0 0 var(--surface-100),18px 0 0 var(--surface-100)}
+@supports (padding:max(0px)){.sheet .foot{padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}}
 .err{color:var(--alert-ink);font-size:15px;margin:10px 0 0;min-height:0}
 .toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom,0));transform:translateX(-50%);z-index:60;background:var(--surface-100);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-lift);padding:12px 16px;max-width:calc(100vw - 32px);display:flex;gap:12px;align-items:center}
 .toast button{background:none;border:0;color:var(--glow-ink);font-weight:600;cursor:pointer}
 .netpill{position:fixed;top:calc(8px + env(safe-area-inset-top,0));left:50%;transform:translateX(-50%);z-index:30;background:var(--surface-100);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px;box-shadow:var(--shadow-lift)}
 .loading{padding:80px 0;text-align:center;color:var(--ink-muted)}
 .kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}.kv:first-child{border-top:0}
-.kv b{font-weight:600}
+.kv b{font-weight:600}.kvs{display:block;font-size:13px;line-height:18px;color:var(--ink-muted)}
 code.addr{display:block;word-break:break-all;background:var(--surface-000);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:8px}
 @media print{nav.tabs,header.top .icon-btn,.noprint,.btns{display:none!important}body{background:#fff;color:#000;padding:0}.card{border:1px solid #ccc;break-inside:avoid}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -224,7 +228,8 @@ nav.tabs .brand{display:none}
   /* two columns: the header and the glowing card run across the top, cards never break in two */
   main#main{column-count:2;column-gap:32px}
   main#main>header.top,main#main>.hero,main#main>.quick{column-span:all}
-  main#main>.quick{margin-bottom:4px}
+  main#main>.quick{margin-bottom:16px}
+  main#main>.quick+.sec-h,main#main>.hero+.sec-h,main#main>header.top+.sec-h{margin-top:0}   /* the top of the second column drops its heading's top margin, so the first column does too: both headings start on one line */
   main#main>.card,main#main>section,main#main>.btns,main#main>.alert,main#main>.empty,main#main>div:not(.sec-h){break-inside:avoid}
   main#main>.sec-h{break-after:avoid;break-inside:avoid}
   main#main>.sec-h+p{break-before:avoid;break-after:avoid}
@@ -245,12 +250,14 @@ nav.tabs .addlbl,nav.tabs .railonly{display:none}
 @media (max-width:360px){nav.tabs{padding-left:8px;padding-right:8px}nav.tabs button.add{margin:0 2px}nav.tabs button.tab{letter-spacing:0}}
 .icon-btn .av{width:28px;height:28px;border-radius:999px;background:var(--alert);color:var(--on-alert);display:grid;place-items:center;font:700 12px/1 var(--font-sans)}
 .icon-btn.me{background:var(--surface-100);border:1.5px solid var(--line-strong)}
-.looks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.looks button{min-height:48px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface-100);font:600 15px/20px var(--font-sans);cursor:pointer}
-.looks button[aria-pressed="true"]{background:var(--glow-soft);border-color:var(--glow);color:var(--ink)}
+.looks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:16px;background:var(--surface-200);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.looks button{min-height:44px;border:0;border-radius:12px;background:none;color:var(--ink-muted);font:600 15px/20px var(--font-sans);cursor:pointer}
+.looks button[aria-pressed="true"]{background:var(--glow-soft);color:var(--glow-ink)}
 .addgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
 .addgrid button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:76px;justify-content:center;padding:12px 16px;background:var(--surface-100);border:1.5px solid var(--line);border-radius:20px;font:600 17px/24px var(--font-sans);cursor:pointer;text-align:left}
 .addgrid button small{font:400 14px/20px var(--font-sans);color:var(--ink-muted)}
+.addgrid button{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;row-gap:2px;align-content:center;align-items:center;justify-content:stretch}   /* v1.1.0: a small picture beside each name */
+.addgrid button svg{color:var(--glow-ink)}.addgrid button small{grid-column:1/-1}
 @media (min-width:760px){
   nav.tabs{padding:16px 0 16px 16px}
   nav.tabs .in2{display:flex;padding:16px 8px}
@@ -280,11 +287,18 @@ nav.tabs .addlbl,nav.tabs .railonly{display:none}
 .dots.dots.dots{display:flex;flex-wrap:wrap;align-items:center;margin-left:-.9em;clip-path:inset(0 0 0 .9em)}
 .dots.dots>span{position:relative;padding-left:.9em;min-width:0;display:block}
 .dots>span::before{content:'·';position:absolute;left:.3em}
-@media (min-width:1100px){
-  /* two columns are too narrow for the two answers beside a found charge: they go under it, as on a phone */
-  .found{display:block}
-  .found__keys{margin-top:10px;grid-template-columns:1fr 1fr}
+/* v1.1.0: a found charge is two lines, like a drive to sort: the name and the amount, then the day and the two answers beside it.
+   (Between 760px and 1100px the card is wide enough for one line, set above.) */
+@media (max-width:759.98px),(min-width:1100px){
+  .found{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:4px;align-items:center}
+  .found__top,.found__top .t{display:contents}
+  .found__top .t b{grid-column:1;grid-row:1}
+  .found__amt{grid-column:2;grid-row:1;justify-self:end}
+  .found__top .t span{grid-column:1;grid-row:2}
+  .found__keys{grid-column:2;grid-row:2;margin-top:0;grid-template-columns:auto auto}
+  .found__keys .btn{padding:0 12px;font-size:14px}
 }
+@media (max-width:359px){.found__top .t span{grid-column:1/-1}.found__keys{grid-column:1/-1;grid-row:3;grid-template-columns:1fr 1fr}}
 </style>
 <script>try{var l=localStorage.getItem("di-look");if(l==="light"||l==="dark")document.documentElement.dataset.look=l}catch(e){}</script>
 <script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
@@ -402,7 +416,10 @@ const carLine = () => {
 const I = {
   gas: '<path d="M5 20V6a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v14M4 20h11M7 9h5M14 11h2a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0V9l-3-3"/>',
   cost: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
-  pay: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>'
+  pay: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+  trip: '<path d="M3 12.5 5.2 7.6A2 2 0 0 1 7 6.5h8.2a2 2 0 0 1 1.5.7l3.3 4 1 1.3V17h-2M3 12.5V17h2M3 12.5h18M10 17h4"/><circle cx="7.5" cy="17" r="2.2"/><circle cx="16.5" cy="17" r="2.2"/>',
+  odo: '<path d="M4 17a8 8 0 1 1 16 0z"/><path d="m12 17 3.5-5"/>',
+  batch: '<path d="M6 8h12l1 12H5z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/>'
 };
 const SAVER = () => D.taxSaver(new Date().getFullYear(), all(), set());
 function findRow(f) {
@@ -457,7 +474,7 @@ function alerts() {
   const sh = openShift(); if (sh && Date.now() - sh.start > 14 * 3600e3) out.push(alertBox('bad', 'Is this shift still on?', `It started ${dayName(D.dayOf(sh.start))} at ${clock(sh.start)}.`, 'end', 'End it'));
   const odo = D.latestOdo(a);
   for (const m of D.maintenance(s, odo && odo.km)) if (m.state === 'due' || m.state === 'soon') out.push(alertBox(m.state === 'due' ? 'bad' : '', m.name + (m.state === 'due' ? ' is due' : ` in ${m.left.toLocaleString('en-CA')} km`), `Every ${m.every.toLocaleString('en-CA')} km.`, 'care:' + m.key, 'Done'));
-  const g = D.gstWatch(D.earningsOf(all()), Date.now(), s.gstRegistered);
+  const g = D.gstWatch(D.earningsOf(all(), s), Date.now(), s.gstRegistered);
   if (g.state === 'over') out.push(alertBox('bad', 'Over $30,000: register for GST/HST', 'You passed the small-supplier line over four quarters. Register within 29 days, then add your number in the Instacart app (Account, Tax identification).', 'tab:money', 'Details'));
   else if (g.state === 'near') out.push(alertBox('', 'Close to the $30,000 GST/HST line', `${money(g.total)} over the last four quarters.`, 'tab:money', 'Details'));
   const w = D.weekSummary(a, s, today()); if (w.short) out.push(alertBox('', `Paid ${money(w.short)} under the minimum this week`, `Ontario’s minimum for time on a batch is ${money(D.minWageFor(today()).cents)}/h, tips not counted. Instacart must top it up.`, null));
@@ -536,7 +553,7 @@ const COST_PICK = [['gas', 'Gas'], ['insurance', 'Insurance'], ['interest', 'Loa
 // The round Add button: everything you can add, one tap each.
 function addSheet() {
   const rows = [['gas', 'Gas', 'A fill-up'], ['cost', 'A cost', 'Insurance, repairs, phone…'], ['pay', 'Pay', 'A deposit from an app'], ['trip', 'A drive', 'One the car missed'], ['odo', 'Odometer', 'A reading from the dash'], ['batch', 'A batch', 'For pay per hour']];
-  sheet(sheetHead('Add', 'Gas and most costs come in from Budget it by themselves. This is for anything it missed.') + `<div class="addgrid">${rows.map(([k, n, d]) => `<button type="button" data-add="${k}"><span>${n}</span><small>${d}</small></button>`).join('')}</div>`,
+  sheet(sheetHead('Add', 'Gas and most costs come in from Budget it by themselves. This is for anything it missed.') + `<div class="addgrid">${rows.map(([k, n, d]) => `<button type="button" data-add="${k}">${svg(I[k])}<span>${n}</span><small>${d}</small></button>`).join('')}</div>`,
     el => el.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const k = b.dataset.add; closeSheet(); k === 'gas' ? costSheet(null, 'gas') : k === 'cost' ? costPick() : k === 'pay' ? paySheet() : k === 'trip' ? tripSheet() : k === 'odo' ? odoSheet() : batchSheet(null, null); }));
 }
 function setLook(x) { try { x === 'auto' ? localStorage.removeItem('di-look') : localStorage.setItem('di-look', x); } catch (e) {} if (x === 'auto') delete document.documentElement.dataset.look; else document.documentElement.dataset.look = x; render(); }
@@ -852,7 +869,7 @@ function odoSheet(r) {
 
 // ---------- Taxes ----------
 function viewMoney() {
-  const s = set(), y = S.year, a = all(), r = D.yearSummary(y, a, s), g = D.gstWatch(D.earningsOf(all()), Date.now(), s.gstRegistered);
+  const s = set(), y = S.year, a = all(), r = D.yearSummary(y, a, s), g = D.gstWatch(D.earningsOf(all(), s), Date.now(), s.gstRegistered);
   const years = [...new Set([new Date().getFullYear(), ...live(S.shifts).map(x => D.yearOf(x.start)), ...live(S.costs).map(c => D.yearOf(c.date))])].sort((a, b) => b - a);
   let h = `<header class="top"><h1>Taxes<small>Estimates for the T2125 form, not tax advice</small></h1><button class="icon-btn noprint" data-act="print" aria-label="Print">${svg('<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/>')}</button></header>
     <div class="chips noprint" role="group" aria-label="Year">${years.map(yy => `<button class="chip" data-year="${yy}" aria-pressed="${yy === y}">${yy}</button>`).join('')}</div>
@@ -861,9 +878,9 @@ function viewMoney() {
     <div class="stat"><small>Business use</small><b>${r.usePctText}</b></div><div class="stat"><small>Set aside</small><b>${money(r.setAside)}</b></div></div>
     <p class="note">Set aside = CPP about ${money(r.cpp)} (both halves, as self-employed) + ${s.setAsidePct}% income tax ${money(r.tax)}. Change the % in Settings.${y === new Date().getFullYear() && SAVER().saved > 0 ? ` <b>Your write-offs saved about ${money(SAVER().saved)} of it.</b>` : ''}</p></section>`;
   if (r.readings.missingStart || r.readings.missingEnd) h += alertBox('', 'The logbook is missing an odometer reading', `${r.readings.missingStart ? 'Start of the year. ' : ''}${r.readings.missingEnd ? 'End of the year. ' : ''}The business-use % needs both.`, 'odo', 'Add');
-  h += `<div class="sec-h">Kilometres</div><section class="card"><div class="kv"><span>Business km</span><b>${km(r.km.business)}</b></div><div class="kv"><span>Total km (odometer ${r.readings.first ? km(r.readings.first.km) + ' → ' + km(r.readings.last.km) : 'not read yet'})</span><b>${km(r.km.total)}</b></div>
-    <div class="kv"><span class="muted">On batches</span><span>${km(r.km.batch)}</span></div><div class="kv"><span class="muted">Between batches ${s.claimBetween ? '' : '(not counted)'}</span><span>${km(r.km.between)}</span></div>
-    <div class="kv"><span class="muted">Getting there and home ${s.claimCommute ? '' : '(not counted)'}</span><span>${km(r.km.commute)}</span></div><div class="kv"><span class="muted">Drives you marked business</span><span>${km(r.km.drives)}</span></div><div class="kv"><span class="muted">Other trips</span><span>${km(r.km.trips)}</span></div></section>`;
+  h += `<div class="sec-h">Kilometres</div><section class="card"><div class="kv"><span>Business km</span><b>${km(r.km.business)}</b></div><div class="kv"><span>Total km<small class="kvs">Odometer ${r.readings.first ? km(r.readings.first.km).replace(/ km$/, '') + ' to ' + km(r.readings.last.km) : 'not read yet'}</small></span><b>${km(r.km.total)}</b></div>
+    ${[['On batches', r.km.batch], ['Between batches' + (s.claimBetween ? '' : ' (not counted)'), r.km.between], ['Getting there and home' + (s.claimCommute ? '' : ' (not counted)'), r.km.commute], ['Drives you marked business', r.km.drives], ['Other trips', r.km.trips]]
+      .filter(([, v]) => v > 0).map(([n, v]) => `<div class="kv"><span class="muted">${n}</span><span>${km(v)}</span></div>`).join('')}</section>`;
   const pays = live(S.pay).filter(o => D.yearOf(o.date) === y).sort((a1, b1) => b1.date.localeCompare(a1.date));
   h += `<div class="sec-h">Pay from your apps <button data-act="pay">Add</button></div><section class="card">${S.me.budgetLinked ? `<div class="row" style="cursor:default"><div class="t"><b class="wrap">From the bank, through Budget it</b><span>${(S.me.paySync ? 'Last checked ' + dayName(D.dayOf(S.me.paySync)) + ' at ' + clock(S.me.paySync) : 'Not checked yet').replace(/\.$/, '')}. It checks pay and car costs every 6 hours.</span></div><button class="btn sm" data-act="paysync">Check now</button></div>` : ''}${pays.length ? pays.slice(0, 60).map(o => `<button class="row" data-pay="${esc(o.id)}"><div class="t"><b>${dayName(o.date)}</b><span>${esc(o.platform || s.platform)}${o.txn ? ' · from the bank' : ''}${o.tips ? ' · tips ' + money(o.tips) : ''}</span></div><div class="r"><b>${money(o.amount)}</b></div></button>`).join('') : `<p class="muted small" style="margin:0">${S.me.budgetLinked ? 'No deposits from your apps yet. They come in by themselves from Budget it.' : 'Add what your apps pay you each week (the deposit), or link Budget it and the deposits come in by themselves. Batches you add count too.'}</p>`}</section>`;
   h += `<div class="sec-h">Expenses</div><section class="card"><table class="lines"><tr><th>What</th><th>Paid</th><th>Counts</th></tr>
@@ -930,7 +947,7 @@ function viewMore() {
   const s = set(), y = new Date().getFullYear();
   let h = `<header class="top"><h1>Settings<small>Signed in as ${esc(S.me.name)} · Drive it ${esc(S.me.version)}</small></h1></header>
   <div class="sec-h">Look</div><div class="looks" role="group" aria-label="Look">${[['auto', 'Auto'], ['light', 'Day'], ['dark', 'Night']].map(([x, l]) => `<button type="button" data-look="${x}" aria-pressed="${lookNow() === x}">${l}</button>`).join('')}</div>
-  <div class="sec-h">Notifications</div><section class="card"><p style="margin:0" id="pushText">Your week on Monday, the odometer at New Year, car care and the GST/HST line.</p><div class="btns"><button class="btn" id="pushBtn" data-act="push">Turn on</button></div></section>
+  <div class="sec-h">Reminders</div><section class="card"><p style="margin:0" id="pushText">Your week on Monday, the odometer at New Year, car care and the GST/HST line.</p><div class="btns"><button class="btn" id="pushBtn" data-act="push">Turn on</button></div></section>
   <div class="sec-h">Your car</div><section class="card">
     <label class="f" for="cn">Name</label><input class="in" id="cn" data-s="car.name" value="${esc(s.car.name)}" maxlength="60">
     <label class="f" for="bs">Business driving starts <small>your first shift, or the day you register</small></label><input class="in" id="bs" type="date" data-s="car.businessStart" value="${esc(s.car.businessStart)}">
@@ -960,7 +977,7 @@ function viewMore() {
     `<p style="margin:0">Home it already holds your car’s Bluelink sign-in. Link the two once and Drive it reads the odometer from the car at the start and end of each shift.</p>
     <p class="note">On the laptop: <code>./apps link YOURNAME</code> in Home it’s all-apps folder (it makes the key and links Drive it too).</p>`}</section>
   <div class="sec-h">Drives from your iPhone</div><section class="card"><p style="margin:0">${S.me.driveHook ? 'On: your phone logs each drive when it joins and leaves the car’s Bluetooth.' : 'Your phone can log every drive by itself, from joining the car’s Bluetooth to leaving it. Drives outside a shift wait in the Logbook to be marked business or personal.'}</p><div class="btns"><button class="btn" data-act="hook">${S.me.driveHook ? 'Show how' : 'Set it up'}</button></div></section>
-  <div class="sec-h">AI assistants (MCP)</div><section class="card" id="asst"><p style="margin:0">Connect Claude, Muse or another assistant to log batches and ask about your week. Nothing in Drive it uses AI by itself.</p><div class="btns"><button class="btn" data-act="assistants">Show the address</button></div></section>
+  <div class="sec-h">Your other apps and assistants</div><section class="card" id="asst"><p style="margin:0">Connect Claude, Muse or another assistant to log batches and ask about your week. Nothing in Drive it uses AI by itself.</p><div class="btns"><button class="btn" data-act="assistants">Show the address</button></div></section>
   ${S.me.isOwner ? `<div class="sec-h">Backup</div><section class="card"><p style="margin:0">One file with every record and receipt photo. Keep a copy off the laptop.</p><div class="btns"><a class="btn" href="/api/admin/backup">Download a backup</a></div></section>` : ''}
   <div class="sec-h">Your data</div><section class="card"><div class="btns" style="margin-top:0"><a class="btn" href="/api/me/export">Download everything</a><a class="btn" href="/api/logout">Sign out</a></div></section>`;
   return h;

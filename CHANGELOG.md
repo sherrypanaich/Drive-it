@@ -1,5 +1,19 @@
 # What's new in Drive it
 
+## v1.1.0 · December 6, 2026
+
+**Settings that match your other apps, and a shorter Taxes page.**
+
+### Improved
+- **Look is one switch.** In Settings, Auto, Day and Night are one switch with three parts, the same as in Split it, Budget it and Home it.
+- **The same names for the same things.** The Settings groups are called Reminders and Your other apps and assistants, as they are in your other apps.
+- **Kilometres without the zeros.** On Taxes, the lines that make up your business kilometres only show when they have something in them, so "On batches 0 km" no longer takes a row.
+- **Found charges in two lines.** A charge found in your bank takes two lines instead of four: the name and the amount, then the day with Not work and Work beside it, the same shape as a drive to sort. More of them fit on one screen.
+- **Pictures on Add.** Each choice on the Add sheet has a small picture beside its name (a pump for gas, a car for a drive, a dial for the odometer), so you find the one you want without reading.
+- **Total km reads cleanly.** The odometer readings sit on their own small line under Total km instead of wrapping in the middle of a bracket.
+- **Laptop columns start on one line.** On Home on a laptop, "Found in your bank" on the left sat lower than "Drives to sort" on the right. Both headings now start level.
+- **Add and Cancel stay in reach.** On a long form such as Add gas, the Cancel and Add buttons ran off the bottom of the phone. They now stay at the bottom of the sheet while the fields scroll behind them.
+
 ## v1.0.1 · December 6, 2026
 
 **Numbers you can trust.** A pass over how Drive it counts pay, reads the bank and logs drives, with the mistakes found fixed.

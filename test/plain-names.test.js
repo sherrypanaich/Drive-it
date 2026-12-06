@@ -38,3 +38,9 @@ test('nothing is cut off: row titles wrap, amounts stay on one line, dots never 
   // the preview builder pastes drive.js in as text: a "$" in it must not be read as a replace pattern
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'preview', 'build-preview.js'), 'utf8'), /html\.replace\(a, \(\) => b\)/);
 });
+
+test('Cancel and Add stay at the bottom of a long form, so Add gas never needs a scroll to save', () => {
+  const css = PAGE.slice(PAGE.indexOf('<style>'), PAGE.indexOf('</style>'));
+  assert.match(css, /\.sheet \.foot\{position:sticky;bottom:0;[^}]*background:var\(--surface-100\)/);
+  assert.match(css, /\.sheet:has\(>\.foot\)\{padding-bottom:0\}/);   // the bar carries the sheet's bottom space itself, so a short form looks as before
+});
