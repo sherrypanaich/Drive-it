@@ -1,6 +1,6 @@
 {
   "name": "drive-it",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Mileage log, real pay and tax numbers for delivery drivers in Canada. Self-hosted, no dependencies.",
   "license": "MIT",
   "private": true,
