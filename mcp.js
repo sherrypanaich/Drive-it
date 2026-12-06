@@ -362,7 +362,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       run(uid) {
         const a = all(uid), s = h.settingsFor(uid), cpk = D.costPerKm(a.costs, s), wp = D.workPeriods(a, s), today = h.localDay();
         const todays = wp.periods.filter(p => D.dayOf(p.start) === today), driving = D.live(a.drives).find(d => !d.end), unsorted = Object.values(wp.kinds).filter(k => k === 'unsorted').length;
-        const w = D.weekSummary(a, s, h.localDay(), cpk), g = D.gstWatch(D.earningsOf(a), Date.now(), s.gstRegistered), odo = D.latestOdo(a);
+        const w = D.weekSummary(a, s, h.localDay(), cpk), g = D.gstWatch(D.earningsOf(a, s), Date.now(), s.gstRegistered), odo = D.latestOdo(a);
         const care = D.maintenance(s, odo && odo.km).filter(m => m.state === 'due' || m.state === 'soon');
         const lines = [];
         if (driving) lines.push('Driving now, since ' + clock(driving.start) + '.');
@@ -401,15 +401,22 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         if (!d) throw new Error('No drive with that id. drives_to_sort lists them.');
         const group = (D.driveGroups(a1, s).find(g => g.drives.some(x => x.id === d.id)) || { drives: [d] }).drives;
         const n = group.length > 1 ? ` (${group.length} drives with short stops)` : '';
-        if (a.kind === 'personal') { saved(h.saveFor(uid, group.map(x => ({ op: 'update', path: 'drives/' + x.id, data: { kind: 'personal' } })))); return `Marked the ${D.dayOf(d.start)} ${clock(d.start)} trip personal${n}.`; }
+        // Sorting again undoes what the last sort made: a logbook trip made from these drives goes when they turn personal
+        // or plain business, so its km can't stay counted as business (the page does the same).
+        const mark = kind => { const gone = new Set(), ops = [];
+          for (const x of group) { ops.push({ op: 'update', path: 'drives/' + x.id, data: { kind, tripId: null } });
+            if (x.tripId && !gone.has(x.tripId) && D.live(a1.trips).some(t => t.id === x.tripId)) { gone.add(x.tripId); ops.push({ op: 'delete', path: 'trips/' + x.tripId }); } }
+          return ops; };
+        if (a.kind === 'personal') { saved(h.saveFor(uid, mark('personal'))); return `Marked the ${D.dayOf(d.start)} ${clock(d.start)} trip personal${n}.`; }
         if (a.kind !== 'business') throw new Error('kind is business or personal.');
         const to = String(a.to || '').trim().slice(0, 120), reason = String(a.reason || '').trim().slice(0, 120);
-        if (!to && !reason) { saved(h.saveFor(uid, group.map(x => ({ op: 'update', path: 'drives/' + x.id, data: { kind: 'business' } })))); return `Marked the ${D.dayOf(d.start)} ${clock(d.start)} trip business${n} (${D.reasonOf(s)}).`; }
+        if (!to && !reason) { saved(h.saveFor(uid, mark('business'))); return `Marked the ${D.dayOf(d.start)} ${clock(d.start)} trip business${n} (${D.reasonOf(s)}).`; }
         if (!to || !reason) throw new Error('Give both where (to) and why (reason), or neither for a delivery drive.');
-        const km = toKm(a.km, 'km', 2000) ?? D.driveKmOf(d); if (!(km > 0)) throw new Error('This drive has no km from the car. Pass km.');
-        const tid = d.tripId || h.newId();
-        saved(h.saveFor(uid, [{ op: 'set', path: 'trips/' + tid, data: { date: D.dayOf(d.start), to, reason, km } }, { op: 'update', path: 'drives/' + d.id, data: { kind: 'business', tripId: tid } }]));
-        return `In the logbook: ${km} km to ${to} on ${D.dayOf(d.start)} (${reason}).`;
+        // the whole trip (every drive joined by a short stop) goes in the logbook as one row, with all its km
+        const km = toKm(a.km, 'km', 2000) ?? Math.round(group.reduce((t, x) => t + D.driveKmOf(x), 0) * 10) / 10; if (!(km > 0)) throw new Error('This drive has no km from the car. Pass km.');
+        const first = group[0], tid = group.map(x => x.tripId).find(Boolean) || h.newId();
+        saved(h.saveFor(uid, [{ op: 'set', path: 'trips/' + tid, data: { date: D.dayOf(first.start), to, reason, km } }, ...group.map(x => ({ op: 'update', path: 'drives/' + x.id, data: { kind: 'business', tripId: tid } }))]));
+        return `In the logbook: ${km} km to ${to} on ${D.dayOf(first.start)} (${reason})${n}.`;
       } },
     { name: 'log_batch', title: 'Log a batch',
       description: 'Adds a finished batch. There is no shift to start: the batches themselves mark when you worked, and the drives around them become business km. pay and tip in dollars as Instacart shows them; km from the offer; minutes from accepting to the last drop-off. Check the numbers with the person first.',
@@ -499,7 +506,8 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       inputSchema: { type: 'object', properties: { year: { type: 'number' } } },
       run(uid, a) {
         const y = Math.round(Number(a.year) || new Date().getFullYear()), r = D.yearSummary(y, all(uid), h.settingsFor(uid));
-        const lines = [`${y}: income ${cad(r.income)} (pay ${cad(r.pay)}, tips ${cad(r.tip)}) from ${r.batches} batches in ${r.shifts} shifts.`,
+        const from = [r.batches ? `${r.batches} batch${r.batches === 1 ? '' : 'es'} (${cad(r.pay + r.tip)})` : '', r.deposits ? `pay added in one sum (${cad(r.deposits)})` : ''].filter(Boolean).join(' and ');
+        const lines = [`${y}: income ${cad(r.income)}, of it tips ${cad(r.incomeTips)}${from ? ', from ' + from : ''}.${r.countedOnce ? ' A batch whose deposit has come in is counted by the deposit, not twice.' : ''}`,
           `Km: ${r.km.business} business of ${r.km.total} total (odometer) = ${r.usePctText} business use.${r.readings.missingStart ? ' The odometer reading for the start of the year is missing.' : ''}${r.readings.missingEnd ? ' The year-end odometer reading is missing.' : ''}`,
           ...r.lines.map(l => `- ${l.name}: paid ${cad(l.paid)}, counts ${cad(l.claim)}${l.capped ? ' (capped by the CRA limit)' : ''}`),
           r.cca.claim ? `- CCA (Class ${r.cca.cls}): ${cad(r.cca.claim)}` : '- CCA: none (no car value in Settings, or the car is leased)',
@@ -530,14 +538,16 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         if (open && Date.now() - open.start > 14 * 3600e3) out.push({ kind: 'shift', text: 'A shift has been running since ' + D.dayOf(open.start) + '. End it.' });
         const unsorted = Object.values(D.workPeriods(a1, s).kinds).filter(k => k === 'unsorted').length;
         if (unsorted) out.push({ kind: 'drives', text: `${unsorted} drive${unsorted === 1 ? '' : 's'} to mark business or personal.` });
-        if (D.live(a1.batches).some(x => D.yearOf(x.at) === y) && D.yearSummary(y, a1, s).readings.missingStart) out.push({ kind: 'odometer', text: `Add the odometer reading for the start of ${y}.` });
+        // any driving, pay or cost this year needs the reading (batches alone used to decide this, and not everyone adds batches)
+        const active = D.live(a1.batches).some(x => D.yearOf(x.at) === y) || D.live(a1.drives).some(x => D.yearOf(x.start) === y) || D.live(a1.pay).some(x => D.yearOf(x.date) === y) || D.live(a1.costs).some(x => D.yearOf(x.date) === y) || D.live(a1.trips).some(x => D.yearOf(x.date) === y);
+        if (active && D.yearSummary(y, a1, s).readings.missingStart) out.push({ kind: 'odometer', text: `Add the odometer reading for the start of ${y}.` });
         // write-offs that are missing (a monthly bill, gas, the car's value), with what each is worth in tax
         const sv = D.taxSaver(y, a1, s);
         for (const f of sv.finds) if (!['sort', 'odo'].includes(f.key)) out.push({ kind: 'write-off', text: f.title + (f.gain ? ` (about ${cad(f.gain)} less tax)` : '') + '.' });
         if (sv.saved > 0) out.push({ kind: 'saved', text: `Write-offs of ${cad(sv.writeOffs)} have cut this year’s tax by about ${cad(sv.saved)}.` });
         const odo = D.latestOdo(a1);
         for (const m of D.maintenance(s, odo && odo.km)) if (m.state === 'due') out.push({ kind: 'care', text: `${m.name} is due.` });
-        const g = D.gstWatch(D.earningsOf(a1), Date.now(), s.gstRegistered);
+        const g = D.gstWatch(D.earningsOf(a1, s), Date.now(), s.gstRegistered);
         if (g.state === 'over') out.push({ kind: 'gst', text: 'Over $30,000 in four quarters: register for GST/HST.' }); else if (g.state === 'near') out.push({ kind: 'gst', text: `Close to $30,000 (${cad(g.total)}).` });
         const w = D.weekSummary(a1, s, h.localDay()); if (w.short) out.push({ kind: 'pay', text: `Batches this week paid ${cad(w.short)} under the minimum for time on them.` });
         return { text: out.length ? out.map(x => '- ' + x.text).join('\n') : 'Nothing needs you in Drive it.', data: { items: out } };
@@ -567,6 +577,13 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
     if (!t) return null;
     const args = params.arguments && typeof params.arguments === 'object' && !Array.isArray(params.arguments) ? params.arguments : {};
     try {
+      // What a tool says is text has to be text before the tool sees it: a list, an object or true where a name belongs
+      // was saved as "[object Object]" or "true". The same for a number.
+      for (const [k, def] of Object.entries(t.inputSchema?.properties || {})) {
+        const v = args[k], types = [].concat(def.type || []); if (v == null) continue;
+        if (types.includes('string') && !types.includes('object') && !types.includes('array') && !types.includes('boolean') && (typeof v === 'object' || typeof v === 'boolean')) throw new Error(`${k} has to be text.`);
+        if ((types.includes('number') || types.includes('integer')) && types.length === 1 && (typeof v === 'object' || typeof v === 'boolean')) throw new Error(`${k} has to be a number.`);
+      }
       const r = await t.run(uid, args, { caller }), text = typeof r === 'string' ? r : r.text;
       return { content: [{ type: 'text', text }], ...(r && r.data ? { structuredContent: r.data } : {}) };
     }

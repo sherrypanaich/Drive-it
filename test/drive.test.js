@@ -315,3 +315,36 @@ test('a driving loss: with job pay it still lowers tax; without, the pay is just
   const job = D.taxSaver(2027, all, D.settingsOf({ jobIncome: 4000000, car: { businessStart: '2027-01-01' } }), now);
   assert.strictEqual(job.covered, false); assert.ok(job.saved > alone.saved, 'the $300 loss comes off the job pay too');
 });
+
+// ---------- v1.0.1: the same money is counted once ----------
+test('a batch and the deposit that paid for it count once; a batch with no deposit yet still counts', () => {
+  const set = { apps: ['Instacart', 'Uber Eats'] }, now = T('2027-03-20T12:00:00');
+  const all = { shifts: [], costs: [], trips: [], odo: [], drives: [],
+    batches: [{ id: 'jan', at: T('2027-01-10T18:00:00'), pay: 7000, tip: 0 },                       // no deposit ever came in for it (Budget it wasn't linked yet)
+      { id: 'mar', at: T('2027-03-02T18:00:00'), pay: 5000, tip: 1000, km: 10, minutes: 60 }],     // paid by the deposit on March 10
+    pay: [{ id: 'p1', date: '2027-03-10', amount: 6000, tips: 1000, platform: 'Instacart' }, { id: 'p2', date: '2027-03-10', amount: 2000, platform: 'Uber Eats' }] };
+  const y = D.yearSummary(2027, all, set, now);
+  assert.strictEqual(y.income, 15000, 'January’s batch + the Instacart deposit + the Uber Eats deposit; March’s batch is in the deposit');
+  assert.strictEqual(y.countedOnce, true); assert.strictEqual(y.incomeTips, 1000);
+  assert.strictEqual(D.gstWatch(D.earningsOf(all, set), now).total, 14000, 'the $30,000 line sees each dollar once, without tips');
+  assert.strictEqual(D.weekSummary(all, set, '2027-03-10').earned, 8000, 'the week the deposits came in');
+  assert.strictEqual(D.weekSummary(all, set, '2027-03-02').earned, 0, 'the week of the batch: its money shows in the week it was paid');
+  assert.strictEqual(D.weekSummary(all, set, '2027-01-10').earned, 7000);
+  // a deposit from another app pays for none of the main app's batches
+  const other = { ...all, pay: [all.pay[1]] };
+  assert.strictEqual(D.yearSummary(2027, other, set, now).income, 15000, 'both batches and the Uber Eats deposit');
+  // with no batches at all nothing changes: deposits are the income
+  assert.strictEqual(D.yearSummary(2027, { ...all, batches: [] }, set, now).income, 8000);
+  // a batch at the end of December paid in January is next year's deposit, not this year's batch
+  const edge = { ...all, batches: [{ id: 'dec', at: T('2026-12-29T18:00:00'), pay: 4000, tip: 0 }], pay: [{ id: 'p3', date: '2027-01-06', amount: 4000 }] };
+  assert.strictEqual(D.yearSummary(2026, edge, set, now).income, 0); assert.strictEqual(D.yearSummary(2027, edge, set, now).income, 4000);
+});
+test('a business drive keeps counting when the logbook trip made from it is deleted', () => {
+  const d = { id: 'd', start: T('2027-04-01T14:00:00'), end: T('2027-04-01T14:30:00'), km: 12, kind: 'business', tripId: 't' };
+  const base = { shifts: [], batches: [], costs: [], odo: [], pay: [], drives: [d] };
+  const withTrip = { ...base, trips: [{ id: 't', date: '2027-04-01', to: 'Staples', reason: 'Receipt book', km: 12 }] };
+  assert.strictEqual(D.workPeriods(withTrip, {}).kinds.d, 'trip'); assert.strictEqual(D.yearSummary(2027, withTrip, {}).km.business, 12, 'counted once, by the trip');
+  const gone = { ...base, trips: [] };
+  assert.strictEqual(D.workPeriods(gone, {}).kinds.d, 'business'); assert.strictEqual(D.yearSummary(2027, gone, {}).km.business, 12, 'still business km, as it was marked');
+  assert.strictEqual(D.yearSummary(2027, { ...base, trips: [{ ...withTrip.trips[0], deletedAt: 1 }] }, {}).km.business, 12);
+});
