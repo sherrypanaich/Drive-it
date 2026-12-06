@@ -11,6 +11,7 @@
 - **Gas per km counts every fill-up.** A fill-up saved without its odometer reading was left out of the gas cost per km, so driving looked cheaper than it was. Its money now counts when it falls between two fill-ups that have readings.
 - **February 30 is not a day.** A trip, a cost or pay dated on a day that doesn't exist (February 30, April 31) was saved and counted in the wrong week. It is now refused, in the app and from your assistant.
 - **An assistant's retry doesn't count twice.** When an assistant sent the same batch, pay, cost or trip again within two minutes (it does that when an answer is slow), it was saved twice and counted twice in the week, the year and the tax lines. The second one is now answered with "Already added a moment ago" and nothing is added. A real second one goes through when the assistant says so.
+- **A personal errand in the middle of work is not work km.** When one drive in a work period came in without its km, the period's km were taken from the odometer at its first and last drive. A drive in between that you had marked personal was inside that span and counted as business km in the logbook. Its km now come off. A drive you marked business is counted once, not twice.
 
 ## v1.1.0 · December 6, 2026
 

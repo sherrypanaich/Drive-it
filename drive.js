@@ -119,7 +119,8 @@
     const commute = km1(Math.max(0, num(shift.commuteKm)));
     const fromDrives = !!shift.fromDrives && num(shift.driveKm) > 0;
     const hasOdo = fromDrives || (num(shift.odoStart) > 0 && num(shift.odoEnd) >= num(shift.odoStart));
-    const total = fromDrives ? km1(num(shift.driveKm)) : hasOdo ? km1(num(shift.odoEnd) - num(shift.odoStart)) : km1(batch + commute);
+    // (markedKm: drives inside the period that the person marked by hand, which the odometer span would count again)
+    const total = fromDrives ? km1(num(shift.driveKm)) : hasOdo ? km1(Math.max(0, num(shift.odoEnd) - num(shift.odoStart) - num(shift.markedKm))) : km1(batch + commute);
     const between = km1(Math.max(0, total - batch - commute));
     return { total, batch, commute, between, fromOdo: hasOdo, short: hasOdo && batch + commute > total + 0.5 };
   }
@@ -142,12 +143,12 @@
       cur.batches.push(b); cur.start = Math.min(cur.start, batchStart(b)); cur.end = Math.max(cur.end, num(b.at));
     }
     const kinds = {}, drives = live(all.drives || []).filter(d => num(d.start) > 0).sort((a, b) => num(a.start) - num(b.start));
-    const work = periods.filter(p => p.derived), tripIds = new Set(live(all.trips || []).map(t => t.id));
+    const work = periods.filter(p => p.derived), tripIds = new Set(live(all.trips || []).map(t => t.id)), marked = [];
     for (const d of drives) {
       const a = num(d.start), z = num(d.end) || a;
       // your tap wins. A drive turned into a logbook trip is counted by that trip, as long as the trip is still there:
       // with the trip deleted the drive counts as what it was marked, so its km don't vanish from the year.
-      if (d.kind === 'business' || d.kind === 'personal') { kinds[d.id] = d.tripId && tripIds.has(d.tripId) ? 'trip' : d.kind; continue; }
+      if (d.kind === 'business' || d.kind === 'personal') { kinds[d.id] = d.tripId && tripIds.has(d.tripId) ? 'trip' : d.kind; marked.push(d); continue; }
       const sh = periods.find(p => !p.derived && (d.shiftId === p.id || (a < (num(p.end) || Date.now()) && z > num(p.start))));
       if (sh) { kinds[d.id] = 'shift'; sh.drives.push(d); continue; }
       const w = work.find(p => a < p.end && z > p.start);
@@ -167,6 +168,13 @@
       p.fromDrives = ds.length > 0 && ds.every(d => driveKmOf(d) > 0);
       const odoS = ds.map(d => num(d.odoStart)).filter(v => v > 0), odoE = ds.map(d => num(d.odoEnd)).filter(v => v > 0);
       p.odoStart = odoS.length ? Math.min(...odoS) : null; p.odoEnd = odoE.length ? Math.max(...odoE) : null;
+      // When a drive in the period has no km, the period's km come from the odometer at its first and last drive. A
+      // drive in between that the person marked personal (or business, or a logbook trip, which are counted on their
+      // own) is inside that span: its km come off, or a personal errand in the middle of work counted as work km.
+      if (!p.fromDrives && p.odoStart != null && p.odoEnd != null) {
+        const from = Math.min(...ds.map(d => num(d.start))), to = Math.max(...ds.map(d => num(d.end) || num(d.start)));
+        p.markedKm = km1(sum(marked.filter(m => num(m.start) >= from && (num(m.end) || num(m.start)) <= to), driveKmOf));
+      }
       if (ds.length) { p.start = Math.min(p.start, ...ds.map(d => num(d.start))); p.end = Math.max(p.end, ...ds.map(d => num(d.end) || num(d.start))); }
     }
     return { periods: periods.sort((a, b) => num(a.start) - num(b.start)), kinds };

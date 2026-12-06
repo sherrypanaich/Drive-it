@@ -424,3 +424,21 @@ test('a fill-up saved without its odometer reading still counts in the gas cost 
   // one from before the first reading, or after the last, is outside the stretch and stays out
   assert.strictEqual(D.costPerKm([{ kind: 'gas', amount: 9000, date: '2027-01-02' }, ...fills, { kind: 'gas', amount: 9000, date: '2027-02-02' }], s).gas, 12);
 });
+
+test('a personal errand in the middle of work is not work km, also when the km come from the odometer span', () => {
+  const t = hm => Date.parse('2027-05-04T' + hm + ':00Z');
+  const mk = errand => ({ shifts: [], trips: [], costs: [], pay: [],
+    batches: [{ id: 'b1', at: t('14:30'), minutes: 30, pay: 1500, tip: 0, km: 8 }, { id: 'b2', at: t('16:10'), minutes: 40, pay: 1800, tip: 0, km: 9 }],
+    drives: [{ id: 'd1', start: t('13:50'), end: t('14:20'), odoStart: 100, odoEnd: 110 },
+      { id: 'd2', start: t('14:35'), end: t('14:55'), odoStart: 110, odoEnd: 125, ...errand },
+      { id: 'd3', start: t('15:00'), end: t('15:30'), odoStart: 125 },   // the car's reading at the end didn't come through
+      { id: 'd4', start: t('15:40'), end: t('16:10'), odoStart: 140, odoEnd: 150 }] });
+  const kmOf = all => { const { periods } = D.workPeriods(all, D.settingsOf({})); return D.shiftKm(periods[0], periods[0].batches).total; };
+  assert.strictEqual(kmOf(mk({})), 50, 'nothing marked: the whole span');
+  // marked personal, it was still inside the span from 100 to 150 and counted as work
+  assert.strictEqual(kmOf(mk({ kind: 'personal' })), 35);
+  // marked business it is counted on its own (businessDrives), so it comes off the span too and isn't counted twice
+  const biz = mk({ kind: 'business' }); assert.strictEqual(kmOf(biz), 35); assert.strictEqual(D.businessDrives(biz, D.settingsOf({})).length, 1);
+  // with every drive's km known nothing changes: the period is the sum of its own drives
+  const full = mk({ kind: 'personal' }); full.drives[2].odoEnd = 140; assert.strictEqual(kmOf(full), 35);
+});
