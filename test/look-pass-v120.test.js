@@ -44,3 +44,7 @@ test('a short window keeps every tab in reach: the side bar tightens, drops the 
   assert.ok(short.includes('{overflow-y:auto;scrollbar-width:none}'));
   assert.ok(short.includes("@media (min-width:760px) and (max-height:480px){nav.tabs .in2 .brand{display:none}"));
 });
+
+test('a line of dotted details starts level with the text around it, even where the line sets its own spacing', () => {
+  assert.match(css, /\.dots\.dots\.dots\{display:flex;flex-wrap:wrap;align-items:center;margin-left:-\.9em!important;clip-path:inset\(0 0 0 \.9em\)\}/);
+});

@@ -13,6 +13,7 @@
 - **Cost choices fill their rows.** The choices under Add a cost run edge to edge, so the last one is no longer left alone at the side.
 
 ### Fixed
+- **Details under a title start level.** In a trip's pop-up and on the car line, the small line of details (time, km, odometer) started a little further in than the text around it. It now lines up.
 - **A short window keeps every tab.** With the phone on its side, or a laptop window that is short or zoomed in, the side bar ran off the bottom and Costs and Settings could not be reached. The bar now tightens to fit, and scrolls if it still cannot.
 
 ## v1.1.0 · December 6, 2026
