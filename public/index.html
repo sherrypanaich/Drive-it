@@ -409,6 +409,15 @@ function sheet(html, onMount) {
 }
 function closeSheet() { $('#layer').innerHTML = ''; sheetOpen = null; }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOpen) closeSheet(); });
+// On a laptop, Enter in a pop-up's box presses its main button, the way a form does: type the amount, press Enter, done.
+// A button marked data-enter wins; one marked data-noenter is never pressed this way. Phones are left alone: there the return key puts the keyboard away.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !matchMedia('(pointer:fine)').matches) return;
+  const t = e.target, sh = t instanceof HTMLInputElement && !/^(checkbox|radio|file|button|submit|range|color)$/.test(t.type) && t.closest('.sheet'); if (!sh) return;
+  const seen = [...sh.querySelectorAll('button')].filter(b => b.offsetParent !== null), main = seen.filter(b => b.classList.contains('primary'));
+  const go = seen.find(b => 'enter' in b.dataset) || (main.length === 1 && !('noenter' in main[0].dataset) ? main[0] : null);
+  if (go) setTimeout(() => { if (go.isConnected && !go.disabled && go.offsetParent !== null) go.click(); }, 0);   // after the box has taken the key, so what was typed is in
+});
 const sheetHead = (title, sub) => `<h3><span>${esc(title)}</span><button class="icon-btn" data-close aria-label="Close">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button></h3>${sub ? `<p class="note" style="margin:0 0 4px">${sub}</p>` : ''}`;
 const errBox = el => el.querySelector('.err');
 
@@ -547,7 +556,7 @@ function checkSheet() {
     <div class="grid2"><div><label class="f" for="pay">Pay ($)</label><input class="in" id="pay" inputmode="decimal"></div><div><label class="f" for="tip">Tip ($)</label><input class="in" id="tip" inputmode="decimal"></div></div>
     <div class="grid2"><div><label class="f" for="km">Km</label><input class="in" id="km" inputmode="decimal"></div><div><label class="f" for="mn">Minutes <small>about</small></label><input class="in" id="mn" inputmode="numeric"></div></div>
     <div class="result" id="res"><span class="muted small">Your goal is ${money(set().goalPerHour)}/h after car costs (Settings).</span></div>
-    <div class="foot"><button class="btn" data-close>Close</button><button class="btn primary" id="took">Took it</button></div>`, el => {
+    <div class="foot"><button class="btn" data-close>Close</button><button class="btn primary" id="took" data-noenter>Took it</button></div>`, el => {
     const v = id => el.querySelector('#' + id).value;
     const show = () => {
       const pay = cents(v('pay')), tip = cents(v('tip') || 0), k = numOrNull(v('km')), mn = numOrNull(v('mn'));
@@ -776,13 +785,13 @@ function driveSheet(d) {
   const odoA = g.drives[0].odoStart, odoZ = g.drives[g.drives.length - 1].odoEnd;
   sheet(`${sheetHead((many ? 'Trip on ' : 'Drive on ') + dayName(day), `${clock(g.start)}${g.end ? ' to ' + clock(g.end) : ', still going'}${k > 0 ? ' · ' + km(k) : ''}${odoA != null ? ` · odometer ${Math.round(odoA)}${odoZ != null ? '–' + Math.round(odoZ) : ''}` : ''}`)}
     <p class="muted small" style="margin:8px 0 0">${what}</p>
-    <div class="foot"><button class="btn" id="pers">Personal</button><button class="btn primary" id="biz">Business</button></div>
+    <div class="foot"><button class="btn" id="pers">Personal</button><button class="btn primary" id="biz" data-noenter>Business</button></div>
     ${many ? `<div class="sec-h">${g.drives.length} drives, joined by short stops</div><div class="card" style="padding:4px 14px">${g.drives.map((x, i) => `<div class="row" style="cursor:default;min-height:48px;padding:8px 0"><div class="t"><span style="color:var(--ink)">${clock(x.start)}${x.end ? '–' + clock(x.end) : ''}</span></div><div style="display:flex;align-items:center;gap:12px;margin-left:auto;flex:none"><b style="font-size:16px">${driveKm(x) != null ? km(driveKm(x)) : '–'}</b>${i ? `<button class="btn sm" data-split="${esc(x.id)}" style="padding:0 10px">Split here</button>` : ''}</div></div>`).join('')}</div>` : ''}
     ${prev || next ? `<div class="btns">${prev ? `<button class="btn sm" id="joinPrev">Join with ${clock(prev.start)}</button>` : ''}${next ? `<button class="btn sm" id="joinNext">Join with ${clock(next.start)}</button>` : ''}</div>` : ''}
     <details style="margin-top:14px"${trip ? ' open' : ''}><summary class="small"><b>Not a delivery drive?</b> Say where and why (buying bags, the garage)</summary>
       <label class="f" for="to">Where to</label><input class="in" id="to" maxlength="120" value="${esc(trip ? trip.to : '')}">
       <label class="f" for="why">Why</label><input class="in" id="why" maxlength="120" value="${esc(trip ? trip.reason : '')}" placeholder="Bought insulated bags">
-      <p class="err" role="alert"></p><div class="btns"><button class="btn" id="trip">Save as a business trip</button></div></details>
+      <p class="err" role="alert"></p><div class="btns"><button class="btn" id="trip" data-enter>Save as a business trip</button></div></details>
     <div class="btns"><button class="btn sm danger" id="del">Delete ${many ? 'these ' + g.drives.length + ' drives' : 'drive'}</button></div>`, el => {
     const q = s => el.querySelector(s);
     const join = async (x, v, msg) => { const back = [{ op: 'set', path: 'drives/' + x.id, data: strip(x) }]; if (await saveMany([{ op: 'update', path: 'drives/' + x.id, data: { joinPrev: v } }])) { closeSheet(); toast(msg, () => saveMany(back)); } };

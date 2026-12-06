@@ -85,3 +85,16 @@ test('on a laptop an empty view runs down the left column: the intro, its button
   assert.ok(wide.includes('main#main>.empty,main#main>.empty+.btns,main#main>p.note+.btns,main#main>.seg+p.note{break-before:avoid}'));
   assert.ok(wide.includes('main#main>p.note{break-inside:avoid}'));
 });
+
+test('on a laptop Enter in a pop-up box presses its main button; phones are left alone and guarded buttons are never pressed', () => {
+  const i = PAGE.indexOf("// On a laptop, Enter in a pop-up's box presses its main button");
+  assert.ok(i > 0);
+  const h = PAGE.slice(i, PAGE.indexOf('});', i));
+  assert.ok(h.includes("!matchMedia('(pointer:fine)').matches"), 'only with a mouse or trackpad');
+  assert.ok(h.includes('e.defaultPrevented'), 'a box with its own Enter (a search, add a name) keeps it');
+  assert.ok(h.includes("seen.find(b => 'enter' in b.dataset) || (main.length === 1 && !('noenter' in main[0].dataset) ? main[0] : null)"));
+  assert.ok(h.includes('!go.disabled'), 'a Save that is switched off stays off');
+  assert.ok(PAGE.includes('id="took" data-noenter>Took it</button>'), 'Is a batch worth it: Enter never logs the batch');
+  assert.ok(PAGE.includes('id="biz" data-noenter>Business</button>'));
+  assert.ok(PAGE.includes('id="trip" data-enter>Save as a business trip</button>'));
+});

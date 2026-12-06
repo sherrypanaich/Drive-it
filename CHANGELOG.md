@@ -14,6 +14,7 @@
 - **Cost choices fill their rows.** The choices under Add a cost run edge to edge, so the last one is no longer left alone at the side.
 - **Other trips have a heading with the count and the km.** Drives, Other now reads "Trips you added" with how many there are and what they add up to, the same as each day on the Drives list.
 - **Add a batch from an empty Days list.** When there are no batches yet, the button to add one sits right under the note.
+- **Enter saves on a laptop.** In a pop-up, pressing Enter in a box presses its main button (Save, Add), so you can type the km and press Enter. In a drive's pop-up, Enter in Where to or Why saves it as a business trip. On a phone the return key still only puts the keyboard away.
 - **Buttons answer the mouse.** On a laptop, a button changes shade when the pointer is over it, so you can tell what a click will hit. Touch screens are unchanged.
 
 ### Fixed
