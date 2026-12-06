@@ -33,3 +33,7 @@ test('a long explanation sits under its box as one line, never inside the label'
   for (const id of ['bs', 'cv', 'pf', 'jm']) assert.match(PAGE, new RegExp(`id="${id}"[^>]*aria-describedby="${id}H"><p class="hint" id="${id}H">`), id);
   assert.doesNotMatch(PAGE, /<label class="f" for="(bs|cv|pf|jm)">[^<]*<small>/);
 });
+
+test('a pop-up on a laptop has no drag handle, as in Split it and Budget it', () => {
+  assert.match(css, /@media \(min-width:760px\)\{\.sheet \.grab\{display:none\}\}/);
+});

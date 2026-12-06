@@ -9,6 +9,7 @@
 - **Every found charge on Home.** When the bank found only one or two more charges than Home had room for, you had to tap "See all" to answer them. Home now shows them all; the button only appears for a longer list.
 - **Switches that look like switches.** In Settings, "Driving between batches", "Getting to the first store and home" and "Registered for GST/HST" were square tick boxes. They are now the same sliding switches as in Home it and Split it.
 - **Settings you can read in one go.** The small grey explanations sat inside the labels and broke over two or three lines. Each one is now a single line under its box.
+- **Pop-ups on a laptop lose the drag handle.** The small bar at the top of a pop-up is for dragging it down on a phone. On a laptop it is gone, the same as in Split it and Budget it.
 - **Cost choices fill their rows.** The choices under Add a cost run edge to edge, so the last one is no longer left alone at the side.
 
 ## v1.1.0 · December 6, 2026

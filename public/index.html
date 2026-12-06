@@ -161,6 +161,8 @@ nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2
 .sheet{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 @media (min-width:760px){.sheet{left:50%;bottom:auto;top:50%;transform:translate(-50%,-50%);width:520px;border-radius:32px;max-height:88vh}}
 .sheet .grab{width:40px;height:5px;border-radius:9px;background:var(--line-strong);margin:4px auto 8px}
+/* a pop-up in the middle of a laptop screen cannot be dragged down, so it has no handle, the same as Split it and Budget it */
+@media (min-width:760px){.sheet .grab{display:none}}
 .sheet h3{margin:6px 0 2px;font:600 22px/28px var(--font-display);letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
 .sheet h3 span{flex:1}
 .sheet .foot{display:flex;gap:10px;margin-top:18px}.sheet .foot .btn{flex:1}
