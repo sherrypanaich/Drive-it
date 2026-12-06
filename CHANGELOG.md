@@ -12,6 +12,7 @@
 - **Settings you can read in one go.** The small grey explanations sat inside the labels and broke over two or three lines. Each one is now a single line under its box.
 - **Pop-ups on a laptop lose the drag handle.** The small bar at the top of a pop-up is for dragging it down on a phone. On a laptop it is gone, the same as in Split it and Budget it.
 - **Cost choices fill their rows.** The choices under Add a cost run edge to edge, so the last one is no longer left alone at the side.
+- **Buttons answer the mouse.** On a laptop, a button changes shade when the pointer is over it, so you can tell what a click will hit. Touch screens are unchanged.
 
 ### Fixed
 - **Details under a title start level.** In a trip's pop-up and on the car line, the small line of details (time, km, odometer) started a little further in than the text around it. It now lines up.

@@ -311,6 +311,8 @@ nav.tabs .addlbl,nav.tabs .railonly{display:none}
 @media (min-width:760px) and (max-height:560px){nav.tabs .in2{overflow-y:auto;scrollbar-width:none}nav.tabs .in2::-webkit-scrollbar{display:none}nav.tabs .in2 .add{flex:0 0 auto}nav.tabs .in2 button.tab{flex:0 1 64px;min-height:40px;padding-block:2px}}
 @media (min-width:1100px) and (max-height:560px){nav.tabs .in2 button.tab{flex-basis:52px}}
 @media (min-width:760px) and (max-height:480px){nav.tabs .in2 .brand{display:none}nav.tabs .in2 .add{margin-bottom:8px}}
+/* With a mouse, a button answers when the pointer is over it. Touch screens are left alone. */
+@media (hover:hover){.btn:not(.primary):not(.danger):not(:disabled):hover{background:var(--surface-200)}.btn.primary:not(:disabled):hover{filter:brightness(1.08)}.btn.danger:not(:disabled):hover{background:var(--alert-soft)}.icon-btn:hover{filter:brightness(1.15)}button.row:hover,button.find:hover{background:color-mix(in srgb,var(--surface-200) 40%,transparent)}}
 </style>
 <script>try{var l=localStorage.getItem("di-look");if(l==="light"||l==="dark")document.documentElement.dataset.look=l}catch(e){}</script>
 <script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>

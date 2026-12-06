@@ -55,3 +55,10 @@ test('the odometer list is one line a day: first and last reading and the km bet
   assert.match(PAGE, /km\(g\.hi - g\.lo\) \+ ' that day'/);
   assert.doesNotMatch(PAGE, /All readings in/);
 });
+
+test('with a mouse a button answers when the pointer is over it, and only where there is a mouse', () => {
+  const hov = css.slice(css.indexOf('@media (hover:hover){'));
+  assert.ok(hov.includes(".btn:not(.primary):not(.danger):not(:disabled):hover{background:var(--surface-200)}"));
+  assert.ok(hov.includes(".btn.primary:not(:disabled):hover{filter:brightness(1.08)}"));
+  assert.ok(hov.includes(".btn.danger:not(:disabled):hover{background:var(--alert-soft)}"));
+});
