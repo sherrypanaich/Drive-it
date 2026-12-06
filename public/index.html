@@ -108,6 +108,7 @@ header.top small{display:block;font:500 14px/20px var(--font-sans);color:var(--i
 .find .g.do{background:var(--glow);color:var(--on-glow)}
 .find .g.plain{background:var(--surface-200);color:var(--ink-muted);font:600 14px/20px var(--font-sans)}
 .chipgrid{display:flex;flex-wrap:wrap;gap:8px}
+.chipgrid button{flex:1 1 auto}   /* each row of choices runs edge to edge, so the last one is never left alone at the side */
 .chipgrid button{min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface-100);font:600 15px/20px var(--font-sans);cursor:pointer}
 .alert{display:flex;gap:12px;align-items:flex-start;background:var(--glow-soft);border-radius:16px;padding:12px 14px;margin-top:10px;font-size:15px;line-height:21px}
 .alert.bad{background:var(--alert-soft)} .alert.info{background:var(--cool-soft)}
@@ -436,7 +437,8 @@ function foundRow(f) {
 }
 const foundBlock = (max) => {
   const f = S.me.found || []; if (!f.length) return '';
-  return `<div class="sec-h">Found in your bank (${f.length})</div><p class="muted small" style="margin:-4px 2px 8px">These look like car costs. Work adds them to your write-offs. Gas fill-ups are added by themselves.</p><section class="card" style="padding:4px 16px">${f.slice(0, max).map(foundRow).join('')}</section>${f.length > max ? `<div class="btns"><button class="btn block" data-act="costs">See all ${f.length}</button></div>` : ''}`;
+  const cut = f.length <= max + 2 ? f.length : max;   // one or two more than fits: show them, a "See all" button for one row is a wasted tap
+  return `<div class="sec-h">Found in your bank (${f.length})</div><p class="muted small" style="margin:-4px 2px 8px">These look like car costs. Work adds them to your write-offs. Gas fill-ups are added by themselves.</p><section class="card" style="padding:4px 16px">${f.slice(0, cut).map(foundRow).join('')}</section>${f.length > cut ? `<div class="btns"><button class="btn block" data-act="costs">See all ${f.length}</button></div>` : ''}`;
 };
 async function markFound(h, work) {
   const x = (S.me.found || []).find(f => f.h === h); if (!x) return;
