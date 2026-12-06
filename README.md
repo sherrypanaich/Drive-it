@@ -72,7 +72,7 @@ Home it already holds the Hyundai Bluelink sign-in, so Drive it asks Home it and
 
 1. Set `HOME_IT_URL` in `drive-it.env`.
 2. In Home it's folder, make a key: `node server.js mcp-key YOURNAME`.
-3. In Drive it's folder: `APP_URL=http://localhost:8100 APP_KEY=the-key node server.js link-home YOURNAME`.
+3. In Drive it's folder: `APP_URL=http://localhost:8100 node server.js link-home YOURNAME`, and paste the key when it asks. (`APP_KEY=the-key` in front works too.)
 
 Or run Home it's `all-apps/apps link YOURNAME`, which does it for every app. When the car doesn’t answer, the drive is still logged, and the year’s total comes from the next reading.
 
@@ -81,7 +81,9 @@ Or run Home it's `all-apps/apps link YOURNAME`, which does it for every app. Whe
 Budget it already sees your bank, so Drive it asks it for money in whose name has one of your apps (Settings, Apps you drive for; Instacart deposits say Maplebear). It checks every 6 hours, and each deposit is added once. It also looks at Budget it's Transport, Home & bills and Shopping charges for car costs (drive.js costMatch): a gas station over $15 is added; the rest wait for a tap.
 
 1. In Budget it's folder, make a key: `node server.js mcp-key YOURNAME`.
-2. In Drive it's folder: `APP_URL=http://localhost:8090 APP_KEY=the-key node server.js link-budget YOURNAME`.
+2. In Drive it's folder: `APP_URL=http://localhost:8090 node server.js link-budget YOURNAME`, and paste the key when it asks. (`APP_KEY=the-key` in front works too.)
+
+Or run Home it's `all-apps/apps link YOURNAME`, which does both links.
 
 ## Log every drive from your iPhone
 
