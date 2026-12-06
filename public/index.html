@@ -225,9 +225,9 @@ nav.tabs .brand{display:none}
   nav.tabs .brand .word{display:block;font:600 22px/28px var(--font-display);letter-spacing:-.01em;color:var(--ink)}
   nav.tabs .brand .word small{display:block;font:500 12px/16px var(--font-sans);letter-spacing:0;color:var(--ink-muted)}
   nav.tabs button{flex-direction:row;justify-content:flex-start;gap:14px;min-height:52px;padding:0 16px;border-radius:16px;font:600 17px/24px var(--font-sans)}
-  /* two columns: the header and the glowing card run across the top, cards never break in two */
+  /* two columns: the header runs across the top; the glowing card leads the left column, as in Budget it and Split it; cards never break in two */
   main#main{column-count:2;column-gap:32px}
-  main#main>header.top,main#main>.hero,main#main>.quick{column-span:all}
+  main#main>header.top{column-span:all}
   main#main>.quick{margin-bottom:16px}
   main#main>.quick+.sec-h,main#main>.hero+.sec-h,main#main>header.top+.sec-h{margin-top:0}   /* the top of the second column drops its heading's top margin, so the first column does too: both headings start on one line */
   main#main>.card,main#main>section,main#main>.btns,main#main>.alert,main#main>.empty,main#main>div:not(.sec-h){break-inside:avoid}
