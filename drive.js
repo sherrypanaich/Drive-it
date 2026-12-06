@@ -98,7 +98,11 @@
     if (fills.length >= 3) {
       const span = num(fills[fills.length - 1].odo) - num(fills[0].odo);
       // a full tank at the start covers the km after it, so the first fill-up's money is left out
-      const spent = sum(fills.slice(1), f => cents(f.amount));
+      // (a fill-up in between that was saved without its odometer reading still burned on those km: its money counts,
+      // or the cost per km comes out too low)
+      const first = fills[0], last = fills[fills.length - 1];
+      const blind = live(costs).filter(c => c.kind === 'gas' && !(num(c.odo) > 0) && cents(c.amount) > 0 && String(c.date) > String(first.date) && String(c.date) <= String(last.date));
+      const spent = sum(fills.slice(1), f => cents(f.amount)) + sum(blind, f => cents(f.amount));
       if (span >= 300 && spent > 0) { gas = spent / span; from = 'fill-ups'; }
     }
     const wear = num(s.wearPerKm, 10);
@@ -503,11 +507,17 @@
   function byStore(batches) {
     const m = {};
     for (const b of live(batches)) {
-      const k = String(b.store || 'Unknown').trim() || 'Unknown', x = m[k] = m[k] || { store: k, n: 0, pay: 0, tip: 0, km: 0, minutes: 0 };
+      const k = String(b.store || 'Unknown').trim() || 'Unknown', x = m[k] = m[k] || { store: k, n: 0, pay: 0, tip: 0, km: 0, minutes: 0, timed: 0, driven: 0 };
+      const got = cents(b.pay) + cents(b.tip);
       x.n++; x.pay += cents(b.pay); x.tip += cents(b.tip); x.km += num(b.km); x.minutes += num(b.minutes);
+      // per hour and per km are worked out from the batches that have a time or a distance: a batch logged without
+      // its minutes used to add its pay to the hourly figure and no time (two $20 batches, one of them timed at an
+      // hour, read as $40 an hour)
+      if (num(b.minutes) > 0) x.timed += got;
+      if (num(b.km) > 0) x.driven += got;
     }
-    return Object.values(m).map(x => ({ ...x, km: km1(x.km), avg: Math.round((x.pay + x.tip) / x.n), perKm: x.km > 0 ? Math.round((x.pay + x.tip) / x.km) : null,
-      perHour: x.minutes > 0 ? Math.round((x.pay + x.tip) * 60 / x.minutes) : null })).sort((a, b) => (b.perHour ?? -1) - (a.perHour ?? -1) || b.avg - a.avg);
+    return Object.values(m).map(({ timed, driven, ...x }) => ({ ...x, km: km1(x.km), avg: Math.round((x.pay + x.tip) / x.n), perKm: x.km > 0 ? Math.round(driven / x.km) : null,
+      perHour: x.minutes > 0 ? Math.round(timed * 60 / x.minutes) : null })).sort((a, b) => (b.perHour ?? -1) - (a.perHour ?? -1) || b.avg - a.avg);
   }
 
   // ---------- the CRA logbook ----------

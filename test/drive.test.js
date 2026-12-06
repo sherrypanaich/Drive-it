@@ -400,3 +400,27 @@ test('pay added in one sum has no hours behind it, so it stays out of the hourly
   assert.strictEqual(D.weekSummary(paid, set, '2027-03-02').perHour, 2500); assert.strictEqual(D.weekSummary(paid, set, '2027-03-10').earned, 0);
   assert.strictEqual(D.yearSummary(2027, paid, set, now).perHour, 2500); assert.strictEqual(D.yearSummary(2027, paid, set, now).lump, 0);
 });
+test('a store’s pay per hour and per km use only the batches that have a time or a distance', () => {
+  // v1.1.1: two $20 batches at one store, one timed at an hour and one logged without its minutes, read as $40 an hour
+  const st = D.byStore([{ id: 'a', store: 'Costco', pay: 1500, tip: 500, km: 10, minutes: 60 }, { id: 'b', store: 'Costco', pay: 2000, tip: 0 }])[0];
+  assert.strictEqual(st.n, 2); assert.strictEqual(st.avg, 2000); assert.strictEqual(st.perHour, 2000); assert.strictEqual(st.perKm, 200);
+  assert.strictEqual(st.timed, undefined);
+  // every batch timed: nothing changes
+  const all = D.byStore([{ id: 'a', store: 'Costco', pay: 1500, tip: 500, km: 10, minutes: 60 }, { id: 'b', store: 'Costco', pay: 2000, tip: 0, km: 10, minutes: 30 }])[0];
+  assert.strictEqual(all.perHour, Math.round(4000 * 60 / 90)); assert.strictEqual(all.perKm, 200);
+  // none timed: no hourly figure
+  assert.strictEqual(D.byStore([{ id: 'a', store: 'Costco', pay: 1500, tip: 500 }])[0].perHour, null);
+});
+test('a fill-up saved without its odometer reading still counts in the gas cost per km', () => {
+  // v1.1.1: its money was left out, so three fill-ups with a fourth in between read as cheaper driving than it was
+  const fills = [
+    { kind: 'gas', amount: 6000, litres: 40, odo: 1000, date: '2027-01-05' },
+    { kind: 'gas', amount: 6000, litres: 40, odo: 1500, date: '2027-01-12' },
+    { kind: 'gas', amount: 6000, litres: 40, date: '2027-01-15' },                // no odometer typed
+    { kind: 'gas', amount: 6000, litres: 40, odo: 2500, date: '2027-01-26' },
+  ];
+  assert.strictEqual(D.costPerKm(fills, s).gas, 12, '$180 over 1,500 km');
+  assert.strictEqual(D.costPerKm(fills.filter(f => f.odo), s).gas, 8, 'without the one in between');
+  // one from before the first reading, or after the last, is outside the stretch and stays out
+  assert.strictEqual(D.costPerKm([{ kind: 'gas', amount: 9000, date: '2027-01-02' }, ...fills, { kind: 'gas', amount: 9000, date: '2027-02-02' }], s).gas, 12);
+});
