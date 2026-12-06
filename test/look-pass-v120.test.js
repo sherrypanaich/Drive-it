@@ -73,3 +73,15 @@ test('the join page carries the same tab icon and the same logo as the sign-in p
   assert.ok(mark(login).length > 100);
   assert.equal(mark(join), mark(login));
 });
+
+test('Drives, Other has a heading with the count and the km; an empty Days list offers Add a batch', () => {
+  assert.ok(PAGE.includes('<div class="sec-h">Trips you added <span class="small"'));
+  assert.ok(PAGE.includes("${list.length} trip${list.length === 1 ? '' : 's'} · ${km(list.reduce((n, t) => n + (+t.km || 0), 0))}"));
+  assert.ok(PAGE.includes('your drives count without them.</div><div class="btns"><button class="btn block" data-act="batch">Add a batch</button></div>'));
+});
+
+test('on a laptop an empty view runs down the left column: the intro, its button and the empty note never split across columns', () => {
+  const wide = css.slice(css.indexOf('main#main{column-count:2'));
+  assert.ok(wide.includes('main#main>.empty,main#main>.empty+.btns,main#main>p.note+.btns,main#main>.seg+p.note{break-before:avoid}'));
+  assert.ok(wide.includes('main#main>p.note{break-inside:avoid}'));
+});

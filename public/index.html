@@ -240,6 +240,7 @@ nav.tabs .brand{display:none}
   main#main>.quick+.sec-h,main#main>.hero+.sec-h,main#main>header.top+.sec-h{margin-top:0}   /* the top of the second column drops its heading's top margin, so the first column does too: both headings start on one line */
   main#main>.card,main#main>section,main#main>.btns,main#main>.alert,main#main>.empty,main#main>div:not(.sec-h){break-inside:avoid}
   main#main>.sec-h{break-after:avoid;break-inside:avoid}
+  main#main>.empty,main#main>.empty+.btns,main#main>p.note+.btns,main#main>.seg+p.note{break-before:avoid}main#main>p.note{break-inside:avoid}   /* a lone "nothing yet" note stays under the picker instead of starting the second column by itself */
   main#main>.sec-h+p{break-before:avoid;break-after:avoid}
   .quick button{min-height:64px;flex-direction:row;gap:10px}
   .toast{left:calc(50% + 146px)}
@@ -641,7 +642,7 @@ function viewLog() {
     <div class="seg" role="group" aria-label="Show">${[['drives', 'Drives'], ['shifts', 'Days'], ['trips', 'Other'], ['odo', 'Odometer']].map(([k, n]) => `<button data-log="${k}" aria-pressed="${v === k}">${n}</button>`).join('')}</div>`;
   if (v === 'shifts') {
     const list = WP().periods.slice().sort((a, b) => b.start - a.start);
-    if (!list.length) return h + `<div class="empty" style="margin-top:14px">No batches yet. Days show here once you add batches; your drives count without them.</div>`;
+    if (!list.length) return h + `<div class="empty" style="margin-top:14px">No batches yet. Days show here once you add batches; your drives count without them.</div><div class="btns"><button class="btn block" data-act="batch">Add a batch</button></div>`;
     const s = set(), c = cpk(); let wk = null;
     for (const sh of list.slice(0, 120)) {
       const ws = D.weekStart(D.dayOf(sh.start));
@@ -666,7 +667,7 @@ function viewLog() {
   if (v === 'trips') {
     const list = live(S.trips).sort((a, b) => b.date.localeCompare(a.date));
     h += `<p class="note">Business drives away from your batches: buying bags, a trip to an Instacart site, the car to the garage.</p><div class="btns"><button class="btn primary block" data-act="trip">Add a trip</button></div>`;
-    return h + (list.length ? `<div class="card" style="margin-top:14px">${list.map(t => `<button class="row" data-trip="${esc(t.id)}"><div class="t"><b>${esc(t.to)}</b><span>${dayName(t.date)} · ${esc(t.reason)}</span></div><div class="r"><b>${km(t.km)}</b></div></button>`).join('')}</div>` : `<div class="empty" style="margin-top:14px">No other trips yet.</div>`);
+    return h + (list.length ? `<div class="sec-h">Trips you added <span class="small" style="text-transform:none;letter-spacing:0">${list.length} trip${list.length === 1 ? '' : 's'} · ${km(list.reduce((n, t) => n + (+t.km || 0), 0))}</span></div><div class="card">${list.map(t => `<button class="row" data-trip="${esc(t.id)}"><div class="t"><b>${esc(t.to)}</b><span>${dayName(t.date)} · ${esc(t.reason)}</span></div><div class="r"><b>${km(t.km)}</b></div></button>`).join('')}</div>` : `<div class="empty" style="margin-top:14px">No other trips yet.</div>`);
   }
   const rd = D.readingsIn(S.year, all()).reverse();
   h += `<p class="note">The CRA asks for the odometer at the start and the end of each year. Readings from the car at each drive count too.</p><div class="btns"><button class="btn primary block" data-act="odo">Add a reading</button></div>`;

@@ -12,10 +12,13 @@
 - **Settings you can read in one go.** The small grey explanations sat inside the labels and broke over two or three lines. Each one is now a single line under its box.
 - **Pop-ups on a laptop lose the drag handle.** The small bar at the top of a pop-up is for dragging it down on a phone. On a laptop it is gone, the same as in Split it and Budget it.
 - **Cost choices fill their rows.** The choices under Add a cost run edge to edge, so the last one is no longer left alone at the side.
+- **Other trips have a heading with the count and the km.** Drives, Other now reads "Trips you added" with how many there are and what they add up to, the same as each day on the Drives list.
+- **Add a batch from an empty Days list.** When there are no batches yet, the button to add one sits right under the note.
 - **Buttons answer the mouse.** On a laptop, a button changes shade when the pointer is over it, so you can tell what a click will hit. Touch screens are unchanged.
 
 ### Fixed
 - **The join page shows Drive it's own logo.** A friend opening an invite link saw the Split it logo beside the name Drive it, and a blank icon in the browser tab. Both are Drive it's now.
+- **An empty list reads top to bottom on a laptop.** With nothing to show yet, the explanation, its button and the "nothing yet" note were spread over both columns, and a sentence could break from one column into the other. They now run down the left column in order.
 - **Details under a title start level.** In a trip's pop-up and on the car line, the small line of details (time, km, odometer) started a little further in than the text around it. It now lines up.
 - **A short window keeps every tab.** With the phone on its side, or a laptop window that is short or zoomed in, the side bar ran off the bottom and Costs and Settings could not be reached. The bar now tightens to fit, and scrolls if it still cannot.
 
