@@ -1,0 +1,31 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.sherrypanaich/Drive-it",
+  "title": "Drive it",
+  "description": "Self-hosted mileage log, real pay and tax numbers for delivery drivers in Canada",
+  "version": "1.0.0",
+  "websiteUrl": "https://github.com/sherrypanaich/Drive-it",
+  "repository": {
+    "url": "https://github.com/sherrypanaich/Drive-it",
+    "source": "github"
+  },
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/sherrypanaich/Drive-it/main/public/icon-512.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://{address}/mcp",
+      "variables": {
+        "address": {
+          "description": "The web address of your own Drive it server, without https:// (for example home.example.com)",
+          "isRequired": true
+        }
+      }
+    }
+  ]
+}

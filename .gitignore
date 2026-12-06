@@ -1,0 +1,4 @@
+data/
+drive-it.env
+*.log
+preview/index.html

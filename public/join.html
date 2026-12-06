@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="referrer" content="no-referrer">
+<title>Join Drive it</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F5F1E8;--surface:#fff;--ink:#14112A;--edge:#14112A;--pop:#14112A;--muted:#5D5870;--hl:#FFD23F;--owe:#E0243C;--dot:rgba(20,17,42,.07)}
+@media (prefers-color-scheme:dark){:root{--bg:#121019;--surface:#1D1A2A;--ink:#F1EEFF;--edge:#9C94C8;--pop:#5B5391;--muted:#ADA7C6;--owe:#FF6B7D;--dot:rgba(241,238,255,.10)}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg);color:var(--ink);
+  background-image:radial-gradient(var(--dot) 1.1px,transparent 1.3px);background-size:12px 12px;
+  font-family:"Bricolage Grotesque",system-ui,sans-serif}
+form{width:100%;max-width:360px;background:var(--surface);border:2.5px solid var(--edge);border-radius:14px;box-shadow:5px 5px 0 var(--pop);padding:22px}
+h1{font-family:"Dela Gothic One",sans-serif;font-weight:400;margin:0 0 4px;font-size:1.8rem}
+p{margin:0 0 16px;color:var(--muted)}
+label{display:block;font-weight:600;font-size:.88rem;color:var(--muted);margin:12px 0 6px}
+input{width:100%;font:inherit;font-size:1rem;padding:12px 14px;border:2.5px solid var(--edge);border-radius:12px;background:var(--surface);color:var(--ink)}
+input:focus{outline:3px solid var(--hl);outline-offset:1px}
+button:focus-visible,a:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+button,.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;padding:13px;border:2.5px solid var(--edge);border-radius:12px;background:var(--hl);color:#14112A;box-shadow:3px 3px 0 var(--pop);cursor:pointer;text-decoration:none}
+.btn.alt{background:var(--surface);color:var(--ink)}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.85rem;margin:18px 0 0}.or::before,.or::after{content:"";flex:1;height:1.5px;background:var(--edge);opacity:.35}
+button:disabled{opacity:.6;cursor:default}
+.err{color:var(--owe);margin:12px 0 0;min-height:1.2em}
+.by{margin:-8px 0 14px;font-weight:700;font-size:.8rem;letter-spacing:.05em;text-transform:uppercase;opacity:.6}
+.hint{font-size:.82rem;margin:6px 0 0}
+a{color:var(--ink)}
+/* Split iT design (v2.4.0) */
+:root{--bg:#f3ede4;--surface:#fffdf9;--well:#e8dfd2;--line:#d8cdbd;--edge:#857866;--ink:#201a13;--muted:#5f5547;--hl:#f7a823;--on-hl:#2a1a02;--link:#8a5200;--owe:#b3213d;--ok:#0e5c8c;--focus:#0e5c8c;--halo:0 8px 22px rgba(190,120,10,.30);--lift:0 12px 30px rgba(70,50,20,.16)}
+@media (prefers-color-scheme:dark){:root{--bg:#12100e;--surface:#1c1916;--well:#2a2521;--line:#3a332c;--edge:#8a7e71;--ink:#f6f0e7;--muted:#b8ada0;--hl:#ffb545;--on-hl:#2a1a02;--link:#ffb545;--owe:#ff8f9d;--ok:#8fd0fa;--focus:#8fd0fa;--halo:0 10px 36px rgba(255,181,69,.28);--lift:0 16px 40px rgba(0,0,0,.55)}}
+body{background:var(--bg);background-image:none;font-family:"DM Sans",system-ui,-apple-system,sans-serif;font-size:17px}
+form{border:1px solid var(--line);border-radius:24px;box-shadow:var(--lift);padding:24px}
+h1{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:600;letter-spacing:-.02em;font-size:32px;line-height:36px}
+label{color:var(--ink);font-size:14px}
+input{border:2px solid var(--edge);border-radius:16px;background:var(--bg);min-height:56px}
+input:focus{outline:none;border-color:var(--focus)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--focus) 22%,transparent)}
+button,.btn{min-height:56px;border:0;border-radius:16px;background:var(--hl);color:var(--on-hl);box-shadow:var(--halo);font-weight:600;font-size:17px}
+button:active:not(:disabled),.btn:active{transform:scale(.98);box-shadow:var(--halo)}
+.btn.alt,button.alt{background:transparent;color:var(--ink);border:2px solid var(--edge);box-shadow:none}
+.links a,a.link{color:var(--link);text-decoration:none}
+.or::before,.or::after{background:var(--line);opacity:1}
+.msg{background:var(--well)}
+.appmark{display:block;margin:0 0 14px;border-radius:12px}
+</style>
+<script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
+</head>
+<body>
+<form id="f">
+  <svg class="appmark" width="44" height="44" aria-hidden="true" viewBox="0 0 120 120"><g transform="translate(0 0) scale(1)"><defs><linearGradient id="tgJ" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26211c"></stop><stop offset="1" stop-color="#151210"></stop></linearGradient><radialGradient id="glJ" cx="0.35" cy="0.5333333333333333" r="0.62"><stop offset="0" stop-color="#ffb545" stop-opacity="0.34"></stop><stop offset="0.55" stop-color="#ffb545" stop-opacity="0.08"></stop><stop offset="1" stop-color="#ffb545" stop-opacity="0"></stop></radialGradient><clipPath id="tcJ"><rect width="120" height="120" rx="27"></rect></clipPath></defs><rect width="120" height="120" rx="27" fill="url(#tgJ)"></rect><rect width="120" height="120" fill="url(#glJ)" clip-path="url(#tcJ)"></rect><path d="M26 57.21A5 5 0 0 1 27.63 53.51L58.51 25.36A2.21 2.21 0 0 1 61.49 25.36L61.52 25.39A3.5 3.5 0 0 1 62.6 28.64L50.05 93.17A3.5 3.5 0 0 1 46.62 96L36 96A10 10 0 0 1 26 86Z" fill="#ffb545"></path><path d="M67.73 38.25A3.5 3.5 0 0 1 73.52 36.33L92.37 53.51A5 5 0 0 1 94 57.21L94 86A10 10 0 0 1 84 96L60.75 96A3.5 3.5 0 0 1 57.31 91.83Z" fill="#f6f0e7"></path></g></svg>
+  <h1>Drive it</h1>
+  <p class="by">by Budget it</p>
+  <p id="lead">Checking your invite…</p>
+  <div id="fields" hidden>
+    <label for="n">Your name</label><input id="n" autocomplete="username" maxlength="30" required>
+    <p class="hint">This is what your friends see, and what you sign in with.</p>
+    <label for="pw">Pick a password</label><input id="pw" type="password" autocomplete="new-password" minlength="8" required>
+    <p class="hint">At least 8 characters.</p>
+    <button id="go">Join</button>
+    <div id="gBox" hidden><div class="or">or</div><a class="btn alt" id="gJoin" href="#">Join with Google</a></div>
+  </div>
+  <p class="err" id="err" role="alert"></p>
+</form>
+<script>
+const token = new URLSearchParams(location.hash.slice(1)).get('t') || '';
+history.replaceState(null, '', '/join');   // keep the link out of the address bar and history
+const lead = document.getElementById('lead'), err = document.getElementById('err'), fields = document.getElementById('fields');
+const post = body => fetch('/api/join', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ token, ...body }) });
+(async () => {
+  if (!token) { lead.innerHTML = 'This link is missing its invite code. Ask your friend to send it again, or <a href="/login">sign in</a>.'; return; }
+  const r = await post({}).catch(() => null);
+  const d = r ? await r.json().catch(() => ({})) : {};
+  if (!r || !r.ok) { lead.innerHTML = (d.error || 'Couldn’t check this invite.') + ' Already have an account? <a href="/login">Sign in</a>.'; return; }
+  const w = d.waiting;
+  lead.textContent = `${d.from} invited you to Drive it: a logbook for your car, your deliveries and tax time. Pick a name and password to join.`;
+  if (w && w.name) document.getElementById('n').value = w.name;
+  fields.hidden = false; document.getElementById('n').focus();
+  if (d.google) { document.getElementById('gBox').hidden = false; document.getElementById('gJoin').href = '/auth/google?mode=join&invite=' + encodeURIComponent(token); }
+})();
+document.getElementById('f').onsubmit = async e => {
+  e.preventDefault();
+  const b = document.getElementById('go'); err.textContent = ''; b.disabled = true;
+  const r = await post({ name: n.value, password: pw.value }).catch(() => null);
+  if (r && r.ok) { location.href = '/'; return; }
+  err.textContent = r ? ((await r.json().catch(() => ({}))).error || 'Couldn’t join.') : 'Couldn’t reach Drive it. Check your connection.';
+  b.disabled = false;
+};
+</script>
+</body>
+</html>

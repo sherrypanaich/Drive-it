@@ -1,0 +1,39 @@
+# What's new in Drive it
+
+## v1.0.0 · December 4, 2026
+
+**The first Drive it: a logbook that keeps itself, what a day of driving really paid, and the year's numbers for tax time.** Made for delivery driving in Ontario with your own car.
+
+### New
+- **Built to save tax.** Home opens on what your write-offs have saved you this year, and a "Get more back" list of what is missing, each with what it is worth: this month's insurance, loan interest or phone bill (one tap adds the same as last time), gas with no receipt, the car's value for depreciation, drives still to sort. Costs has one-tap buttons for every kind and a list of write-offs people forget.
+- **No shift to start.** Your phone logs every drive, and your batches say when you were working. Drive it puts them together: the drive to your first store, the drives during and between batches, and the drive home all count as business by themselves. Your working day runs from your first batch to your last.
+- **The odometer from the car.** Link Home it once and Drive it reads the odometer, fuel and range from the car at the start and end of every drive, through the Bluelink sign-in Home it already has. No typing, and Drive it never sees your Hyundai password. You can always type a reading instead.
+- **Every drive, logged by your phone.** An iPhone Shortcut tells Drive it when your phone joins and leaves the car's Bluetooth. Every drive waits in Drives to sort for one tap, Business or Personal, with All business for a whole day. Drives with only a short stop between them (15 minutes, or what you set) show as one trip, and you can join or split trips yourself.
+- **Pay and car costs from the bank.** Link Budget it and the deposits from Instacart and your other delivery apps (Uber Eats, DoorDash, SkipTheDishes) come in by themselves, each once. So do fill-ups at gas stations. Charges that may be car costs (insurance, parking, 407 tolls, repairs, car washes, your phone plan) wait under Found in your bank for one tap: Work or Not work. Or add pay in one sum each week. Batches are optional.
+- **Batches.** Add each batch with the store, pay, tip, km and minutes from Instacart's pay details. Stores you've been to are one tap.
+- **Is it worth it?** Type an offer's pay, tip, km and minutes and see what's left per hour after gas and wear, against your own goal.
+- **Real pay.** Every day and week shows what you earned after what the km cost you. Gas per km comes from your own fill-ups once you've logged three; until then it's an estimate you can set.
+- **The CRA logbook.** One row per work period and per other business trip, with the date, where, why and the km, plus the odometer at the start and end of the year. Driving on batches, between batches, and from home to the first store and back home all count as business, each on its own line.
+- **Other trips and odometer readings.** Log a business drive by hand, and add a reading any time.
+- **Car costs.** Gas, insurance, maintenance, repairs, tires, registration, loan interest, lease, car washes, parking, tolls, supplies and your phone, each with an optional receipt photo. Costs shared with personal driving count by your business-use %; work-only costs count in full.
+- **Taxes.** The year laid out for the T2125 form: income, each expense line, business-use % from the logbook, depreciation (Class 10 and 10.1 with the CRA's ceiling), an estimate of CPP for the self-employed, and how much to set aside.
+- **GST/HST watch.** Your pay over the last four quarters against the $30,000 small-supplier line, with a warning as you get close and when you pass it.
+- **Minimum pay check.** A batch that paid less than Ontario's minimum wage for its minutes, tips not counted, is flagged, and the week adds them up.
+- **Car care by km.** Oil, tire rotation, cabin filter and brakes count down from the odometer, on the shorter schedule city delivery driving needs.
+- **When it pays, and where.** A week grid of your real pay per hour, and your stores ranked.
+- **Spreadsheet files and print.** The logbook, costs and batches for a year as CSV files for an accountant, and a clean printed Taxes page.
+- **Reminders.** Your week on Monday, car care that's due, the GST/HST line, and the odometer at New Year.
+- **Assistants.** Connect Claude, Muse or another assistant (MCP) to log batches from a screenshot of your pay, sort drives, add costs, and ask about your week or your year. Nothing inside Drive it uses AI.
+- **Part of your apps.** The "Your apps" button opens Split it, Budget it and Home it, already signed in.
+- Works offline and installs on your phone's home screen, with shortcuts for Is it worth it?, Add batch and Add gas. Light and dark.
+- **Plain names, nothing cut off.** A fill-up the bank calls “PETRO-CANADA 1234” reads Petro-Canada, and “MAPLEBEAR INC” reads Instacart. Long names wrap instead of being cut off, a drive’s start and end time always show in full, and the dots between details never hang at the end of a line.
+
+### Security
+- Each person's drives, batches, costs and settings are theirs alone: nobody else on the same laptop can read or change them, and receipt photos open only for the person who took them.
+- The key that links Home it is kept sealed on the laptop.
+- Sign-in, backups (with optional locked copies off the laptop), two-step codes and the assistant sign-in are the same hardened ones Split it and Budget it use.
+
+### Known issues
+- Reading the odometer from the car depends on Home it having the reading. Until that is confirmed on your car, type it in.
+- The tax numbers are estimates for one car and one province (Ontario). They are not tax advice.
+- The 2027 CRA limits were not published when this was written; 2026's are used until they are added.

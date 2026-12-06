@@ -1,0 +1,19 @@
+[Unit]
+Description=Drive it
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Expects the app in ~/drive-it. Change both paths below if you put it elsewhere.
+# Settings (addresses, email, backups) go in drive-it.env next to server.js, not here.
+WorkingDirectory=%h/drive-it
+ExecStart=/usr/bin/env node %h/drive-it/server.js
+Environment=PORT=8110
+Restart=always
+RestartSec=5
+# The app only needs its own folder.
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

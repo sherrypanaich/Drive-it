@@ -1,0 +1,1089 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Drive it">
+<meta name="application-name" content="Drive it">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f3ede4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12100e" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg?v=1" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=1">
+<title>Drive it</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+/* Split iT design system, the same tokens as Split it, Budget it and Home it */
+:root{
+  --surface-000:#f3ede4;--surface-100:#fffdf9;--surface-200:#e8dfd2;--line:#d8cdbd;--line-strong:#857866;--ink:#201a13;--ink-muted:#5f5547;
+  --glow:#f7a823;--on-glow:#2a1a02;--glow-ink:#8a5200;--glow-soft:#fbe6bd;--cool:#62b4ea;--on-cool:#06202f;--cool-ink:#0e5c8c;--cool-soft:#d9ecf9;
+  --alert:#f0637a;--on-alert:#3a0711;--alert-ink:#b3213d;--alert-soft:#fbdde2;--focus:#0e5c8c;
+  --shadow-halo:0 8px 22px rgba(190,120,10,.30);--shadow-lift:0 12px 30px rgba(70,50,20,.16);
+  --font-display:"Bricolage Grotesque","Avenir Next",system-ui,sans-serif;--font-sans:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --ease:cubic-bezier(.2,0,0,1);color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --surface-000:#12100e;--surface-100:#1c1916;--surface-200:#2a2521;--line:#3a332c;--line-strong:#8a7e71;--ink:#f6f0e7;--ink-muted:#b8ada0;
+  --glow:#ffb545;--on-glow:#2a1a02;--glow-ink:#ffb545;--glow-soft:#3a2a10;--cool:#7cc7f7;--on-cool:#06202f;--cool-ink:#8fd0fa;--cool-soft:#143042;
+  --alert:#ff7f90;--on-alert:#3a0711;--alert-ink:#ff8f9d;--alert-soft:#40191f;--focus:#8fd0fa;
+  --shadow-halo:0 10px 36px rgba(255,181,69,.28);--shadow-lift:0 16px 40px rgba(0,0,0,.55);color-scheme:dark}}
+/* Settings > Look: Day or Night wins over the phone's own setting */
+:root[data-look="light"]{
+  --surface-000:#f3ede4;--surface-100:#fffdf9;--surface-200:#e8dfd2;--line:#d8cdbd;--line-strong:#857866;--ink:#201a13;--ink-muted:#5f5547;
+  --glow:#f7a823;--on-glow:#2a1a02;--glow-ink:#8a5200;--glow-soft:#fbe6bd;--cool:#62b4ea;--on-cool:#06202f;--cool-ink:#0e5c8c;--cool-soft:#d9ecf9;
+  --alert:#f0637a;--on-alert:#3a0711;--alert-ink:#b3213d;--alert-soft:#fbdde2;--focus:#0e5c8c;
+  --shadow-halo:0 8px 22px rgba(190,120,10,.30);--shadow-lift:0 12px 30px rgba(70,50,20,.16);
+  --font-display:"Bricolage Grotesque","Avenir Next",system-ui,sans-serif;--font-sans:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --ease:cubic-bezier(.2,0,0,1);color-scheme:light;
+}
+:root[data-look="dark"]{
+  --surface-000:#12100e;--surface-100:#1c1916;--surface-200:#2a2521;--line:#3a332c;--line-strong:#8a7e71;--ink:#f6f0e7;--ink-muted:#b8ada0;
+  --glow:#ffb545;--on-glow:#2a1a02;--glow-ink:#ffb545;--glow-soft:#3a2a10;--cool:#7cc7f7;--on-cool:#06202f;--cool-ink:#8fd0fa;--cool-soft:#143042;
+  --alert:#ff7f90;--on-alert:#3a0711;--alert-ink:#ff8f9d;--alert-soft:#40191f;--focus:#8fd0fa;
+  --shadow-halo:0 10px 36px rgba(255,181,69,.28);--shadow-lift:0 16px 40px rgba(0,0,0,.55);color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+/* a phone app, not a web page: nothing slides sideways and the page doesn't bounce past its ends */
+html{overflow-x:hidden;overflow-x:clip;overscroll-behavior:none;touch-action:pan-y}
+body{overflow-x:clip}
+body{background:var(--surface-000);color:var(--ink);font:400 17px/24px var(--font-sans);-webkit-font-smoothing:antialiased;min-height:100vh;
+  padding:env(safe-area-inset-top,0) 0 calc(96px + env(safe-area-inset-bottom,0))}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+header.top{display:flex;align-items:center;gap:12px;padding:18px 0 6px}
+header.top h1{flex:1;margin:0;font:600 28px/34px var(--font-display);letter-spacing:-.02em}
+header.top small{display:block;font:500 14px/20px var(--font-sans);color:var(--ink-muted);letter-spacing:0}
+.icon-btn{width:44px;height:44px;border-radius:999px;border:0;background:var(--surface-200);color:var(--ink);display:inline-grid;place-items:center;cursor:pointer;flex:none}
+.sec-h{margin:28px 2px 10px;font:600 12px/16px var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-muted);display:flex;justify-content:space-between;align-items:center}
+.sec-h a,.sec-h button{font:600 14px/20px var(--font-sans);letter-spacing:0;text-transform:none;color:var(--glow-ink);background:none;border:0;cursor:pointer;padding:8px 0}
+.card{background:var(--surface-100);border:1px solid var(--line);border-radius:24px;padding:18px}
+.card + .card{margin-top:12px}
+.card h2{margin:0 0 4px;font:600 22px/28px var(--font-display);letter-spacing:-.01em}
+.muted{color:var(--ink-muted)}
+.small{font-size:14px;line-height:20px}
+.num{font-family:var(--font-display);font-weight:600;letter-spacing:-.02em}
+.big{font:600 44px/48px var(--font-display);letter-spacing:-.03em}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+.stat{background:var(--surface-000);border-radius:16px;padding:12px 14px}
+.stat small{display:block;font:600 12px/16px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-muted)}
+.stat b{display:block;font:600 22px/28px var(--font-display);letter-spacing:-.01em;margin-top:2px}
+.stat.good b{color:var(--cool-ink)} .stat.bad b{color:var(--alert-ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:56px;padding:0 14px;white-space:nowrap;border:2px solid var(--line-strong);border-radius:16px;background:transparent;color:var(--ink);font:600 17px/22px var(--font-sans);cursor:pointer;transition:transform 120ms var(--ease),background-color 240ms var(--ease);text-decoration:none}
+.btn:active:not(:disabled){transform:scale(.98)}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.primary{background:var(--glow);color:var(--on-glow);border-color:transparent;box-shadow:var(--shadow-halo)}
+.btn.danger{background:var(--alert);color:var(--on-alert);border-color:transparent}
+.btn.block{width:100%}
+.btn.sm{min-height:44px;border-radius:12px;padding:0 14px;font-size:15px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.btns .btn{flex:1 1 140px}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);min-height:60px;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;cursor:pointer;color:inherit}
+.card .row:first-of-type{border-top:0}
+.row .t{flex:1;min-width:0}.row .t b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row .t span{display:block;font-size:14px;line-height:20px;color:var(--ink-muted)}
+.row .t span .pill{display:inline-flex;font-size:12px;line-height:16px;padding:1px 8px}
+.row .r{text-align:right;flex:none}.row .r b{display:block;font:600 19px/24px var(--font-display);letter-spacing:-.01em}.row .r span{font-size:14px;color:var(--ink-muted)}
+.pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;background:var(--surface-200);color:var(--ink-muted);font:600 13px/18px var(--font-sans);padding:3px 10px}
+.pill.warn{background:var(--glow-soft);color:var(--glow-ink)} .pill.bad{background:var(--alert-soft);color:var(--alert-ink)} .pill.ok{background:var(--cool-soft);color:var(--cool-ink)}
+.hero{background:var(--glow);color:var(--on-glow);border-radius:28px;padding:20px 20px 18px;box-shadow:var(--shadow-halo)}
+.hero small{display:block;font:600 13px/18px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;opacity:.8}
+.hero .big{font-size:52px;line-height:56px;margin-top:2px}
+.hero p{margin:6px 0 0;font-size:15px;line-height:21px}
+.hero .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.hero .two div{background:rgba(255,255,255,.34);border-radius:14px;padding:9px 12px;font:600 18px/24px var(--font-display)}
+.hero .two small{font-size:11px;line-height:15px;letter-spacing:.05em;opacity:.75}
+.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.quick.two{grid-template-columns:repeat(2,1fr)}
+.quick button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:76px;justify-content:center;background:var(--surface-100);border:1.5px solid var(--line);border-radius:20px;font:600 15px/20px var(--font-sans);cursor:pointer;padding:8px 4px}
+.quick button svg{width:24px;height:24px;stroke:var(--glow-ink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.find{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:14px 0;min-height:64px;cursor:pointer;color:inherit}
+.card .find:first-of-type{border-top:0}
+.find .t{flex:1;min-width:0}.find .t b{display:block;font-weight:600;line-height:22px}.find .t span{display:block;font-size:14px;line-height:20px;color:var(--ink-muted)}
+.find .g{flex:none;text-align:right;font:600 17px/22px var(--font-display);color:var(--cool-ink);background:var(--cool-soft);border-radius:999px;padding:5px 12px;white-space:nowrap}
+.find .g.do{background:var(--glow);color:var(--on-glow)}
+.find .g.plain{background:var(--surface-200);color:var(--ink-muted);font:600 14px/20px var(--font-sans)}
+.chipgrid{display:flex;flex-wrap:wrap;gap:8px}
+.chipgrid button{min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface-100);font:600 15px/20px var(--font-sans);cursor:pointer}
+.alert{display:flex;gap:12px;align-items:flex-start;background:var(--glow-soft);border-radius:16px;padding:12px 14px;margin-top:10px;font-size:15px;line-height:21px}
+.alert.bad{background:var(--alert-soft)} .alert.info{background:var(--cool-soft)}
+.alert b{display:block}
+.alert .btn{margin-left:auto;flex:none}
+.empty{border:1.5px dashed var(--line-strong);border-radius:24px;padding:22px;text-align:center;color:var(--ink-muted)}
+.seg{display:flex;gap:4px;border-radius:16px;background:var(--surface-200);padding:4px;margin:6px 0 4px}
+.seg button{flex:1;border:0;background:none;border-radius:12px;min-height:44px;font-weight:600;color:var(--ink-muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface-100);color:var(--ink)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:0;border-radius:999px;background:var(--surface-200);color:var(--ink-muted);font:600 14px/20px var(--font-sans);min-height:40px;padding:0 14px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--glow-soft);color:var(--glow-ink)}
+label.f{display:block;font:600 14px/20px var(--font-sans);margin:14px 0 6px}
+label.f small{font-weight:500;color:var(--ink-muted)}
+.in{width:100%;min-height:52px;border:2px solid var(--line-strong);border-radius:16px;background:var(--surface-000);padding:10px 14px;font-size:17px}
+/* iPhone draws date boxes at their own width and ignores width:100%, which pushed sheets past the screen edge */
+.in:is([type=date],[type=time],[type=month],[type=datetime-local]){-webkit-appearance:none;appearance:none;display:block;max-width:100%;text-align:left}
+.in::-webkit-date-and-time-value{text-align:left;margin:0}
+.grid2>*{min-width:0}
+.in:focus{outline:none;border-color:var(--focus)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid2 label.f{margin-top:10px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.switch{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.switch span{flex:1}.switch span small{display:block;color:var(--ink-muted);font-size:14px;line-height:20px}
+.switch input{width:48px;height:28px;accent-color:var(--glow)}
+.note{font-size:14px;line-height:20px;color:var(--ink-muted);margin:8px 0 0}
+.result{margin-top:14px;border-radius:16px;padding:14px;background:var(--surface-000)}
+.result .big{font-size:36px;line-height:40px}
+.verdict-good{color:var(--cool-ink)} .verdict-ok{color:var(--glow-ink)} .verdict-low{color:var(--alert-ink)}
+.bar{height:10px;border-radius:999px;background:var(--surface-200);overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--glow);border-radius:999px}
+.bar.bad i{background:var(--alert)}
+table.lines{width:100%;border-collapse:collapse;font-size:15px}table.lines td{padding:8px 0;border-top:1px solid var(--line)}table.lines td:last-child,table.lines th:last-child{text-align:right}
+table.lines th{font:600 12px/16px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-muted);text-align:left;padding:0 0 6px}
+table.lines tr.total td{font-weight:700}
+.heat{display:grid;grid-template-columns:34px repeat(18,1fr);gap:2px;font-size:10px;line-height:12px;margin-top:10px}
+.heat i{display:block;aspect-ratio:1;border-radius:3px;background:var(--surface-200)}
+.heat span{color:var(--ink-muted);text-align:center}.heat span.d{text-align:left;font-weight:600}
+.timer{font:600 40px/44px var(--font-display);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;padding:0 12px calc(12px + env(safe-area-inset-bottom,0));z-index:20;pointer-events:none}
+nav.tabs .in2{pointer-events:auto;max-width:520px;margin:0 auto;display:flex;background:var(--surface-100);border:1px solid var(--line);border-radius:32px;box-shadow:var(--shadow-lift);padding:6px}
+nav.tabs button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;justify-content:center;color:var(--ink-muted);font:600 12px/16px var(--font-sans);cursor:pointer;border-radius:24px}
+nav.tabs button[aria-current="page"]{color:var(--ink)}nav.tabs button[aria-current="page"] svg{stroke:var(--glow-ink)}
+nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.scrim{position:fixed;inset:0;background:rgba(10,8,6,.55);z-index:40}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;max-height:92vh;overflow:auto;background:var(--surface-100);border-radius:32px 32px 0 0;box-shadow:var(--shadow-lift);padding:10px 18px calc(18px + env(safe-area-inset-bottom,0))}
+.sheet{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+@media (min-width:760px){.sheet{left:50%;bottom:auto;top:50%;transform:translate(-50%,-50%);width:520px;border-radius:32px;max-height:88vh}}
+.sheet .grab{width:40px;height:5px;border-radius:9px;background:var(--line-strong);margin:4px auto 8px}
+.sheet h3{margin:6px 0 2px;font:600 22px/28px var(--font-display);letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.sheet h3 span{flex:1}
+.sheet .foot{display:flex;gap:10px;margin-top:18px}.sheet .foot .btn{flex:1}
+.err{color:var(--alert-ink);font-size:15px;margin:10px 0 0;min-height:0}
+.toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom,0));transform:translateX(-50%);z-index:60;background:var(--surface-100);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-lift);padding:12px 16px;max-width:calc(100vw - 32px);display:flex;gap:12px;align-items:center}
+.toast button{background:none;border:0;color:var(--glow-ink);font-weight:600;cursor:pointer}
+.netpill{position:fixed;top:calc(8px + env(safe-area-inset-top,0));left:50%;transform:translateX(-50%);z-index:30;background:var(--surface-100);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px;box-shadow:var(--shadow-lift)}
+.loading{padding:80px 0;text-align:center;color:var(--ink-muted)}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}.kv:first-child{border-top:0}
+.kv b{font-weight:600}
+code.addr{display:block;word-break:break-all;background:var(--surface-000);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:8px}
+@media print{nav.tabs,header.top .icon-btn,.noprint,.btns{display:none!important}body{background:#fff;color:#000;padding:0}.card{border:1px solid #ccc;break-inside:avoid}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* a charge found in the bank: its name and amount on top, the two answers side by side under it */
+.found{padding:14px 0;border-top:1px solid var(--line)}
+.card .found:first-of-type{border-top:0}
+.found__top{display:flex;gap:12px;align-items:flex-start}
+.found__top .t{flex:1;min-width:0}.found__top .t b{display:block;font-weight:600;line-height:22px}.found__top .t span{display:block;font-size:14px;line-height:20px;color:var(--ink-muted)}
+.found__amt{flex:none;font:600 19px/24px var(--font-display);letter-spacing:-.01em}
+.found__keys{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.found__keys .btn.primary{box-shadow:none}
+/* a drive to sort stays on one line: the time never wraps */
+.row.srt .when{white-space:nowrap}
+.row.srt .btn.sm{font-size:14px;padding:0 10px!important;flex:none}
+.row.srt{gap:8px}
+@media (max-width:359px){.row.srt{flex-wrap:wrap}.row.srt .t{flex:1 0 100%}.row.srt .btn.sm{flex:1}}
+/* Delete is an outline, so the one filled button on a sheet is the thing you came to do (as in Budget it) */
+.btn.danger{background:transparent;color:var(--alert-ink);border-color:var(--alert-ink)}
+/* the receipt photo button looks like the app's own buttons */
+.in[type=file]{padding:8px;font-size:15px;color:var(--ink-muted)}
+.in[type=file]::file-selector-button{font:600 15px/20px var(--font-sans);color:var(--ink);background:var(--surface-200);border:0;border-radius:10px;min-height:36px;padding:0 14px;margin-right:12px;cursor:pointer}
+/* a row's title wraps instead of being cut when a button sits beside it */
+.row .t b.wrap{white-space:normal}
+/* ---- the page you're on gets a soft pill (as in Budget it and Split it) ---- */
+nav.tabs button[aria-current="page"]{background:var(--surface-200)}
+nav.tabs .brand{display:none}
+/* ---- tablet (760px+) and laptop (1100px+): a side rail like the other apps, and the page in two columns ---- */
+@media (min-width:760px){
+  body{padding-left:136px;padding-bottom:40px}
+  .wrap{max-width:760px;padding:0 28px}
+  nav.tabs{top:0;bottom:0;right:auto;width:120px;padding:16px 0 16px 16px}
+  nav.tabs .in2{height:100%;max-width:none;flex-direction:column;gap:4px;padding:16px 8px;border-radius:32px}
+  nav.tabs .brand{display:grid;place-items:center;margin:0 0 12px}
+  nav.tabs .brand img{border-radius:12px;display:block}
+  nav.tabs .brand .word{display:none}
+  nav.tabs button{flex:none;min-height:64px}
+  nav.tabs button:hover{background:var(--surface-200)}
+  nav.tabs button[data-tab="more"]{margin-top:auto}
+  header.top{padding-top:28px}
+  .found{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:16px}
+  .found__keys{margin-top:0;grid-template-columns:auto auto}
+  .found__keys .btn{padding:0 16px}
+  header.top h1{font-size:32px;line-height:36px}
+  .hero{border-radius:32px;padding:28px 32px}
+  .hero .big{font-size:64px;line-height:68px}
+  .toast{bottom:24px;left:calc(50% + 68px)}
+}
+@media (min-width:1100px){
+  body{padding-left:292px}
+  .wrap{max-width:1180px;padding:0 40px}
+  nav.tabs{width:272px;padding:20px 0 20px 20px}
+  nav.tabs .in2{padding:20px 16px}
+  nav.tabs .brand{display:flex;align-items:center;gap:12px;margin:0 4px 20px}
+  nav.tabs .brand .word{display:block;font:600 22px/28px var(--font-display);letter-spacing:-.01em;color:var(--ink)}
+  nav.tabs .brand .word small{display:block;font:500 12px/16px var(--font-sans);letter-spacing:0;color:var(--ink-muted)}
+  nav.tabs button{flex-direction:row;justify-content:flex-start;gap:14px;min-height:52px;padding:0 16px;border-radius:16px;font:600 17px/24px var(--font-sans)}
+  /* two columns: the header and the glowing card run across the top, cards never break in two */
+  main#main{column-count:2;column-gap:32px}
+  main#main>header.top,main#main>.hero,main#main>.quick{column-span:all}
+  main#main>.quick{margin-bottom:4px}
+  main#main>.card,main#main>section,main#main>.btns,main#main>.alert,main#main>.empty,main#main>div:not(.sec-h){break-inside:avoid}
+  main#main>.sec-h{break-after:avoid;break-inside:avoid}
+  main#main>.sec-h+p{break-before:avoid;break-after:avoid}
+  .quick button{min-height:64px;flex-direction:row;gap:10px}
+  .toast{left:calc(50% + 146px)}
+}
+
+/* the tab bar is the same bar in every app: two pages, the round Add button, two pages. Settings opens from your initial, top right. */
+nav.tabs{padding:0 max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+nav.tabs .in2{max-width:560px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto minmax(0,1fr) minmax(0,1fr);align-items:center;gap:4px;padding:8px}
+nav.tabs button.tab{min-height:60px;gap:4px;letter-spacing:.04em;padding:0}
+nav.tabs svg.ti{width:24px;height:24px;fill:currentColor;stroke:none}
+nav.tabs .tab .i1,nav.tabs .tab[aria-current="page"] .i0{display:none}
+nav.tabs .tab[aria-current="page"] .i1{display:block;fill:var(--glow-ink)}
+nav.tabs button.add{flex:none;width:56px;height:56px;min-height:0;margin:0 8px;border-radius:999px;background:var(--glow);color:var(--on-glow);box-shadow:var(--shadow-halo);display:grid;place-items:center}
+nav.tabs button.add svg{width:28px;height:28px}
+nav.tabs .addlbl,nav.tabs .railonly{display:none}
+@media (max-width:360px){nav.tabs{padding-left:8px;padding-right:8px}nav.tabs button.add{margin:0 2px}nav.tabs button.tab{letter-spacing:0}}
+.icon-btn .av{width:28px;height:28px;border-radius:999px;background:var(--alert);color:var(--on-alert);display:grid;place-items:center;font:700 12px/1 var(--font-sans)}
+.icon-btn.me{background:var(--surface-100);border:1.5px solid var(--line-strong)}
+.looks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.looks button{min-height:48px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface-100);font:600 15px/20px var(--font-sans);cursor:pointer}
+.looks button[aria-pressed="true"]{background:var(--glow-soft);border-color:var(--glow);color:var(--ink)}
+.addgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.addgrid button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:76px;justify-content:center;padding:12px 16px;background:var(--surface-100);border:1.5px solid var(--line);border-radius:20px;font:600 17px/24px var(--font-sans);cursor:pointer;text-align:left}
+.addgrid button small{font:400 14px/20px var(--font-sans);color:var(--ink-muted)}
+@media (min-width:760px){
+  nav.tabs{padding:16px 0 16px 16px}
+  nav.tabs .in2{display:flex;padding:16px 8px}
+  nav.tabs .brand{order:-2}
+  nav.tabs button.add{order:-1;margin:0 auto 16px}
+  nav.tabs button.tab{min-height:64px}
+  nav.tabs .railonly{display:flex}
+}
+@media (min-width:1100px){
+  nav.tabs{padding:20px 0 20px 20px}
+  nav.tabs .in2{padding:20px 16px;align-items:stretch}
+  nav.tabs button.add{width:100%;height:56px;margin:0 0 16px;display:flex;flex-direction:row;gap:10px;font:600 17px/24px var(--font-sans)}
+  nav.tabs button.add svg{width:22px;height:22px}
+  nav.tabs .addlbl{display:inline}
+  nav.tabs button.tab{min-height:52px;padding:0 16px;letter-spacing:0;gap:14px}
+}
+/* v1.0.0 leak pass: nothing cut off, nothing left hanging */
+.row .t b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.row .t b.wrap{max-width:none;margin:0;padding:0}
+.row.srt .when{white-space:normal}
+.row .r b,.kv>:last-child,table.lines td:not(:first-child){white-space:nowrap;flex:none}
+.kv>:first-child{min-width:0;flex:1}
+.stat{display:flex;flex-direction:column;justify-content:space-between}
+.sec-h a,.sec-h button{padding:12px 10px;margin:-12px -10px}
+.toast button{padding:10px 12px;margin:-10px -8px -10px 0;min-height:44px}
+.note,.hero p,.t span,.find .t span,table.lines td,.switch span,.empty{text-wrap:pretty}
+.dots.dots.dots{display:flex;flex-wrap:wrap;align-items:center;margin-left:-.9em;clip-path:inset(0 0 0 .9em)}
+.dots.dots>span{position:relative;padding-left:.9em;min-width:0;display:block}
+.dots>span::before{content:'·';position:absolute;left:.3em}
+@media (min-width:1100px){
+  /* two columns are too narrow for the two answers beside a found charge: they go under it, as on a phone */
+  .found{display:block}
+  .found__keys{margin-top:10px;grid-template-columns:1fr 1fr}
+}
+</style>
+<script>try{var l=localStorage.getItem("di-look");if(l==="light"||l==="dark")document.documentElement.dataset.look=l}catch(e){}</script>
+<script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
+</head>
+<body>
+<div class="netpill" id="netpill" hidden role="status"></div>
+<main class="wrap" id="main" aria-live="polite"><div class="loading">Opening Drive it…</div></main>
+<nav class="tabs" aria-label="Sections"><div class="in2"><div class="brand" aria-hidden="true"><img src="/icon.svg?v=1" alt="" width="48" height="48"><span class="word">Drive it<small>by Budget it</small></span></div>
+  <button class="tab" data-tab="today" aria-current="page"><svg class="ti i0" viewBox="0 0 256 256" aria-hidden="true"><path d="M219.31,108.68l-80-80a16,16,0,0,0-22.62,0l-80,80A15.87,15.87,0,0,0,32,120v96a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V160h32v56a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V120A15.87,15.87,0,0,0,219.31,108.68ZM208,208H160V152a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8v56H48V120l80-80,80,80Z"/></svg><svg class="ti i1" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z"/></svg><span>Home</span></button>
+  <button class="tab" data-tab="log"><svg class="ti i0" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,112H211.31L168,68.69A15.86,15.86,0,0,0,156.69,64H44.28A16,16,0,0,0,31,71.12L1.34,115.56A8.07,8.07,0,0,0,0,120v48a16,16,0,0,0,16,16H33a32,32,0,0,0,62,0h66a32,32,0,0,0,62,0h17a16,16,0,0,0,16-16V128A16,16,0,0,0,240,112ZM44.28,80H156.69l32,32H23ZM64,192a16,16,0,1,1,16-16A16,16,0,0,1,64,192Zm128,0a16,16,0,1,1,16-16A16,16,0,0,1,192,192Zm48-24H223a32,32,0,0,0-62,0H95a32,32,0,0,0-62,0H16V128H240Z"/></svg><svg class="ti i1" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,112H211.31L168,68.69A15.86,15.86,0,0,0,156.69,64H44.28A16,16,0,0,0,31,71.12L1.34,115.56A8.07,8.07,0,0,0,0,120v48a16,16,0,0,0,16,16H33a32,32,0,0,0,62,0h66a32,32,0,0,0,62,0h17a16,16,0,0,0,16-16V128A16,16,0,0,0,240,112ZM44.28,80H156.69l32,32H23ZM64,192a16,16,0,1,1,16-16A16,16,0,0,1,64,192Zm128,0a16,16,0,1,1,16-16A16,16,0,0,1,192,192Z"/></svg><span>Drives</span></button>
+  <button class="add" data-act="add" aria-label="Add"><svg class="ti" viewBox="0 0 256 256" aria-hidden="true"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"/></svg><span class="addlbl">Add</span></button>
+  <button class="tab" data-tab="money"><svg class="ti i0" viewBox="0 0 256 256" aria-hidden="true"><path d="M24,104H48v64H32a8,8,0,0,0,0,16H224a8,8,0,0,0,0-16H208V104h24a8,8,0,0,0,4.19-14.81l-104-64a8,8,0,0,0-8.38,0l-104,64A8,8,0,0,0,24,104Zm40,0H96v64H64Zm80,0v64H112V104Zm48,64H160V104h32ZM128,41.39,203.74,88H52.26ZM248,208a8,8,0,0,1-8,8H16a8,8,0,0,1,0-16H240A8,8,0,0,1,248,208Z"/></svg><svg class="ti i1" viewBox="0 0 256 256" aria-hidden="true"><path d="M248,208a8,8,0,0,1-8,8H16a8,8,0,0,1,0-16H240A8,8,0,0,1,248,208ZM16.3,98.18a8,8,0,0,1,3.51-9l104-64a8,8,0,0,1,8.38,0l104,64A8,8,0,0,1,232,104H208v64h16a8,8,0,0,1,0,16H32a8,8,0,0,1,0-16H48V104H24A8,8,0,0,1,16.3,98.18ZM144,160a8,8,0,0,0,16,0V112a8,8,0,0,0-16,0Zm-48,0a8,8,0,0,0,16,0V112a8,8,0,0,0-16,0Z"/></svg><span>Taxes</span></button>
+  <button class="tab" data-tab="car"><svg class="ti i0" viewBox="0 0 256 256" aria-hidden="true"><path d="M72,104a8,8,0,0,1,8-8h96a8,8,0,0,1,0,16H80A8,8,0,0,1,72,104Zm8,40h96a8,8,0,0,0,0-16H80a8,8,0,0,0,0,16ZM232,56V208a8,8,0,0,1-11.58,7.15L192,200.94l-28.42,14.21a8,8,0,0,1-7.16,0L128,200.94,99.58,215.15a8,8,0,0,1-7.16,0L64,200.94,35.58,215.15A8,8,0,0,1,24,208V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56Zm-16,0H40V195.06l20.42-10.22a8,8,0,0,1,7.16,0L96,199.06l28.42-14.22a8,8,0,0,1,7.16,0L160,199.06l28.42-14.22a8,8,0,0,1,7.16,0L216,195.06Z"/></svg><svg class="ti i1" viewBox="0 0 256 256" aria-hidden="true"><path d="M216,40H40A16,16,0,0,0,24,56V208a8,8,0,0,0,11.58,7.15L64,200.94l28.42,14.21a8,8,0,0,0,7.16,0L128,200.94l28.42,14.21a8,8,0,0,0,7.16,0L192,200.94l28.42,14.21A8,8,0,0,0,232,208V56A16,16,0,0,0,216,40ZM176,144H80a8,8,0,0,1,0-16h96a8,8,0,0,1,0,16Zm0-32H80a8,8,0,0,1,0-16h96a8,8,0,0,1,0,16Z"/></svg><span>Costs</span></button>
+  <button class="tab railonly" data-tab="more"><svg class="ti i0" viewBox="0 0 256 256" aria-hidden="true"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm109.94-52.79a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A112.1,112.1,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.62a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21Zm-15,34.91-28.57,16.25a8,8,0,0,0-3,3c-.58,1-1.19,2.06-1.81,3.06a7.94,7.94,0,0,0-1.22,4.21l-.15,32.25a95.89,95.89,0,0,1-25.37,14.3L134,199.13a8,8,0,0,0-3.91-1h-.19c-1.21,0-2.43,0-3.64,0a8.08,8.08,0,0,0-4.1,1l-28.84,16.1A96,96,0,0,1,67.88,201l-.11-32.2a8,8,0,0,0-1.22-4.22c-.62-1-1.23-2-1.8-3.06a8.09,8.09,0,0,0-3-3.06l-28.6-16.29a90.49,90.49,0,0,1,0-28.26L61.67,97.63a8,8,0,0,0,3-3c.58-1,1.19-2.06,1.81-3.06a7.94,7.94,0,0,0,1.22-4.21l.15-32.25a95.89,95.89,0,0,1,25.37-14.3L122,56.87a8,8,0,0,0,4.1,1c1.21,0,2.43,0,3.64,0a8.08,8.08,0,0,0,4.1-1l28.84-16.1A96,96,0,0,1,188.12,55l.11,32.2a8,8,0,0,0,1.22,4.22c.62,1,1.23,2,1.8,3.06a8.09,8.09,0,0,0,3,3.06l28.6,16.29A90.49,90.49,0,0,1,222.9,142.12Z"/></svg><svg class="ti i1" viewBox="0 0 256 256" aria-hidden="true"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm109.94-52.79a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A112.1,112.1,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.62a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21Zm-15,34.91-28.57,16.25a8,8,0,0,0-3,3c-.58,1-1.19,2.06-1.81,3.06a7.94,7.94,0,0,0-1.22,4.21l-.15,32.25a95.89,95.89,0,0,1-25.37,14.3L134,199.13a8,8,0,0,0-3.91-1h-.19c-1.21,0-2.43,0-3.64,0a8.08,8.08,0,0,0-4.1,1l-28.84,16.1A96,96,0,0,1,67.88,201l-.11-32.2a8,8,0,0,0-1.22-4.22c-.62-1-1.23-2-1.8-3.06a8.09,8.09,0,0,0-3-3.06l-28.6-16.29a90.49,90.49,0,0,1,0-28.26L61.67,97.63a8,8,0,0,0,3-3c.58-1,1.19-2.06,1.81-3.06a7.94,7.94,0,0,0,1.22-4.21l.15-32.25a95.89,95.89,0,0,1,25.37-14.3L122,56.87a8,8,0,0,0,4.1,1c1.21,0,2.43,0,3.64,0a8.08,8.08,0,0,0,4.1-1l28.84-16.1A96,96,0,0,1,188.12,55l.11,32.2a8,8,0,0,0,1.22,4.22c.62,1,1.23,2,1.8,3.06a8.09,8.09,0,0,0,3,3.06l28.6,16.29A90.49,90.49,0,0,1,222.9,142.12Z"/></svg><span>Settings</span></button>
+</div></nav>
+<div id="layer"></div>
+<script src="/drive.js"></script>
+<script src="/shim.js"></script><script src="/apps.js" defer></script>
+<script>
+'use strict';
+// ---------- state ----------
+const S = { me: null, db: null, shifts: [], batches: [], costs: [], trips: [], odo: [], drives: [], pay: [], settings: {}, loaded: new Set(), tab: 'today', logView: 'drives', year: new Date().getFullYear(), car: null, carBusy: false, assistants: null };
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const money = c => D.money(c);
+const cents = v => { const n = Number(String(v == null ? '' : v).replace(/[$,\s]/g, '')); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null; };
+const dollars = c => c == null ? '' : (c / 100).toFixed(2);
+const numOrNull = v => { const t = String(v == null ? '' : v).replace(/[,\s]/g, ''); if (t === '') return null; const n = Number(t); return Number.isFinite(n) ? n : NaN; };
+const km = n => n == null ? '–' : (Math.round(n * 10) / 10).toLocaleString('en-CA') + ' km';
+const clock = ms => new Date(ms).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
+const dayName = day => new Date(day + 'T12:00:00').toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
+const dur = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`; };
+const today = () => D.dayOf();
+const localInput = ms => { const d = new Date(ms); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+const fromLocalInput = v => { const t = new Date(v).getTime(); return Number.isFinite(t) ? t : null; };
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+const set = () => D.settingsOf(S.settings);
+const all = () => ({ shifts: S.shifts, batches: S.batches, costs: S.costs, trips: S.trips, odo: S.odo, drives: S.drives, pay: S.pay });
+const WP = () => D.workPeriods(all(), set());
+const live = D.live;
+const cpk = () => D.costPerKm(S.costs, set());
+const openShift = () => live(S.shifts).filter(s => !s.end).sort((a, b) => b.start - a.start)[0] || null;
+const batchesOf = id => live(S.batches).filter(b => b.shiftId === id).sort((a, b) => a.at - b.at);
+const svg = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+
+// ---------- saving ----------
+const col = name => S.db.collection(name);
+async function save(path, data, merge) {
+  try { const [c, id] = path.split('/'); if (merge) await col(c).doc(id).update(data); else await col(c).doc(id).set(data); return true; }
+  catch (e) { toast(e.message || 'That couldn’t be saved.'); return false; }
+}
+async function saveMany(ops, label) {
+  const b = S.db.batch();
+  for (const o of ops) { const ref = o.path; if (o.op === 'delete') b.delete(ref); else if (o.op === 'update') b.update(ref, o.data); else b.set(ref, o.data); }
+  try { await b.commit(label); return true; } catch (e) { toast(e.message || 'That couldn’t be saved.'); return false; }
+}
+const saveSettings = patch => save('settings/' + S.me.uid, { ...S.settings, ...patch });
+
+// ---------- toast and sheets ----------
+let toastTimer;
+function toast(text, undo) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status');
+  t.innerHTML = `<span>${esc(text)}</span>${undo ? '<button>Undo</button>' : ''}`;
+  if (undo) t.querySelector('button').onclick = () => { t.remove(); undo(); };
+  document.body.appendChild(t); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), undo ? 6000 : 3500);
+}
+let sheetOpen = null;
+// The " · " between details never ends a line or starts the next one: each detail becomes its own piece that wraps whole.
+function dotify(root) {
+  for (const el of root.querySelectorAll('.t span, p.note, p.muted, .hero p')) {
+    if (el.classList.contains('dots') || el.closest('.dots') || !el.textContent.includes(' · ')) continue;
+    const cs = getComputedStyle(el); if (cs.display !== 'block' || cs.whiteSpace === 'nowrap' || !/^(left|start)$/.test(cs.textAlign)) continue;
+    const parts = [document.createElement('span')];
+    for (const n of [...el.childNodes]) {
+      if (n.nodeType === 3) n.textContent.split(' · ').forEach((b, i) => { if (i) parts.push(document.createElement('span')); if (b.trim()) parts[parts.length - 1].append(b); });
+      else parts[parts.length - 1].append(n);
+    }
+    el.textContent = ''; el.classList.add('dots'); for (const x of parts) if (x.childNodes.length) el.append(x);
+  }
+}
+function sheet(html, onMount) {
+  closeSheet();
+  const layer = $('#layer');
+  layer.innerHTML = `<div class="scrim" data-close></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div>`;
+  const el = layer.querySelector('.sheet'); sheetOpen = el;
+  layer.querySelector('.scrim').onclick = closeSheet;
+  el.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheet);
+  if (onMount) onMount(el);
+  dotify(el);
+  const first = el.querySelector('input:not([type=hidden]),select,textarea,button.primary'); if (first && matchMedia('(pointer:fine)').matches) first.focus();
+  return el;
+}
+function closeSheet() { $('#layer').innerHTML = ''; sheetOpen = null; }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOpen) closeSheet(); });
+const sheetHead = (title, sub) => `<h3><span>${esc(title)}</span><button class="icon-btn" data-close aria-label="Close">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button></h3>${sub ? `<p class="note" style="margin:0 0 4px">${sub}</p>` : ''}`;
+const errBox = el => el.querySelector('.err');
+
+// ---------- the car (through Home it) ----------
+async function readCar(fresh) {
+  S.carBusy = true; if (S.tab === 'today' || S.tab === 'car') render();
+  try { const r = await fetch('/api/car' + (fresh ? '?fresh=1' : '')); S.car = r.ok ? await r.json() : { error: 'Couldn’t ask the laptop.' }; }
+  catch { S.car = { error: 'Offline: type the odometer in for now.' }; }
+  S.carBusy = false; if (S.tab === 'today' || S.tab === 'car') render();
+  return S.car;
+}
+const carLine = () => {
+  const c = S.car; if (!c) return '';
+  if (c.linked === false) return `<p class="note">Link Home it in Settings and the odometer is read from the car by itself.</p>`;
+  if (c.error) return `<p class="note">${esc(c.error)}</p>`;
+  return `<p class="note">Car: <b>${km(c.km)}</b>${c.fuel != null ? ` · fuel ${c.fuel}%` : ''}${c.range != null ? ` · ${c.range} km range` : ''}${c.lowFuel ? ' · <b>low fuel</b>' : ''}</p>`;
+};
+
+// ---------- Today ----------
+const I = {
+  gas: '<path d="M5 20V6a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v14M4 20h11M7 9h5M14 11h2a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0V9l-3-3"/>',
+  cost: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  pay: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>'
+};
+const SAVER = () => D.taxSaver(new Date().getFullYear(), all(), set());
+function findRow(f) {
+  const tag = f.act && f.act.startsWith('bill:') && f.amount ? `<span class="g do">Add ${money(f.amount)}</span>` : f.gain ? `<span class="g">+${money(f.gain).replace(/\.\d\d$/, '')}</span>` : `<span class="g plain">${f.keep ? 'Check' : 'Add'}</span>`;
+  return `<button class="find" data-act="${esc(f.act)}"><div class="t"><b>${esc(f.title)}</b><span>${f.act.startsWith('bill:') && f.amount ? `Same as ${dayName(f.last)}.${f.gain ? ` About ${money(f.gain).replace(/\.\d\d$/, '')} less tax.` : ''}` : esc(f.body)}</span></div>${tag}</button>`;
+}
+// charges from the bank that look like car costs, waiting for one tap
+// a bank's name comes in capitals ("INTACT INSURANCE"); show it the way a person would write it
+const tidyName = n => D.nice(n);   // the bank's "IMPARK 00412 TORONTO" reads "Impark"
+const payNote = n => n ? String(n).replace(/^(From Budget it: )(.+)$/, (m, a, b) => a + D.nice(b.replace(/\.$/, ''))) : 'From Budget it';
+function foundRow(f) {
+  return `<div class="found"><div class="found__top"><div class="t"><b>${esc(tidyName(f.name))}</b><span>${dayName(f.date)} · looks like ${esc((D.KINDS[f.kind] || D.KINDS.other).name.toLowerCase())}</span></div><b class="found__amt">${money(f.amount)}</b></div>
+    <div class="found__keys"><button class="btn sm" data-found="${esc(f.h)}" data-work="0">Not work</button><button class="btn sm primary" data-found="${esc(f.h)}" data-work="1">Work</button></div></div>`;
+}
+const foundBlock = (max) => {
+  const f = S.me.found || []; if (!f.length) return '';
+  return `<div class="sec-h">Found in your bank (${f.length})</div><p class="muted small" style="margin:-4px 2px 8px">These look like car costs. Work adds them to your write-offs. Gas fill-ups are added by themselves.</p><section class="card" style="padding:4px 16px">${f.slice(0, max).map(foundRow).join('')}</section>${f.length > max ? `<div class="btns"><button class="btn block" data-act="costs">See all ${f.length}</button></div>` : ''}`;
+};
+async function markFound(h, work) {
+  const x = (S.me.found || []).find(f => f.h === h); if (!x) return;
+  const r = await fetch('/api/found', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ h, work }) }).then(x1 => x1.json()).catch(() => ({ error: 'The laptop didn’t answer.' }));
+  if (r.error) return toast(r.error);
+  S.me.found = S.me.found.filter(f => f !== x); render(); toast(work ? 'Added to your write-offs.' : 'Left out.');
+}
+function viewToday() {
+  const s = set(), c = cpk(), a = all(), w = D.weekSummary(a, s, today(), c), sv = SAVER(), y = sv.year;
+  const driving = live(S.drives).filter(d => !d.end).sort((x, y1) => y1.start - x.start)[0];
+  let h = `<header class="top"><h1>Drive it<small>${new Date().toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' })}${driving ? ' · driving since ' + clock(driving.start) : ''}</small></h1><button class="icon-btn" data-apps aria-label="Your apps">${svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>')}</button></header>`;
+  // the one number this app is for
+  h += `<section class="hero" aria-label="Tax saved"><small>Tax saved in ${y}</small><div class="big num">${money(sv.saved)}</div>
+    <p>${sv.covered ? 'Your write-offs cover all your driving pay so far: no tax on it yet. Keep adding them; they count against next pay too.' : sv.writeOffs > 0 ? `Your write-offs cut the tax you owe by about this much.` : 'Add costs and sort drives: every write-off lowers your tax.'}${sv.more > 0 ? ` <b>Up to ${money(sv.more).replace(/\.\d\d$/, '')} more below.</b>` : ''}</p>
+    <div class="two"><div><small>Write-offs</small>${money(sv.writeOffs)}</div><div><small>Car used for work</small>${sv.usePctText}</div></div></section>`;
+  h += `<div class="quick${S.me.budgetLinked ? ' two' : ''}"><button data-act="gas">${svg(I.gas)}Add gas</button><button data-act="cost">${svg(I.cost)}Add a cost</button>${S.me.budgetLinked ? '' : `<button data-act="pay">${svg(I.pay)}Add pay</button>`}</div>`;
+  h += foundBlock(4);
+  const finds = sv.finds.filter(f => f.key !== 'sort');
+  const sortFind = sv.finds.find(f => f.key === 'sort');
+  if (finds.length) h += `<div class="sec-h">Get more back</div><section class="card" style="padding:4px 18px">${finds.slice(0, 5).map(findRow).join('')}</section>`;
+  const ts = toSort();
+  if (ts.length) h += `<div class="sec-h">Drives to sort (${ts.length}) ${sortFind && sortFind.gain ? `<span class="pill ok" style="text-transform:none;letter-spacing:0">up to +${money(sortFind.gain).replace(/\.\d\d$/, '')} if work</span>` : ''}</div><p class="muted small" style="margin:-4px 2px 0">One tap each. Tap a time to join or split trips.</p>` + sortList(ts.slice(0, 8)) + (ts.length > 8 ? `<div class="btns"><button class="btn block" data-act="drives">See all ${ts.length}</button></div>` : '');
+  else if (!finds.length) h += `<p class="note" style="margin-top:18px">Nothing to do. Every drive is sorted and this month’s bills are in.</p>`;
+  h += `<div class="sec-h">This week <button data-act="week">See days</button></div><section class="card">
+    <div class="stats"><div class="stat"><small>Earned</small><b>${money(w.earned)}</b></div><div class="stat"><small>Set aside for tax</small><b>${money(w.setAside)}</b></div>
+    <div class="stat"><small>Work km</small><b>${km(w.businessKm)}</b></div><div class="stat"><small>Left after gas, wear</small><b>${money(w.net)}</b></div></div>
+    <p class="note">${S.me.budgetLinked ? 'Pay and gas come in from the bank by themselves.' : 'Add pay once a week, or link Budget it.'} Gas ${c.gas}¢/km${c.from === 'fill-ups' ? ' from your fill-ups' : ' (estimate)'}, wear ${c.wear}¢/km.</p></section>`;
+  const al = alerts();
+  if (al.length) h += `<div class="sec-h">Also</div>` + al.join('');
+  h += `<div class="btns" style="margin-top:22px"><button class="btn sm" data-act="check">Is a batch worth it?</button><button class="btn sm" data-act="batch">Add a batch</button></div>`;
+  return h;
+}
+function alerts() {
+  const out = [], s = set(), y = new Date().getFullYear(), a = all();
+  const sh = openShift(); if (sh && Date.now() - sh.start > 14 * 3600e3) out.push(alertBox('bad', 'Is this shift still on?', `It started ${dayName(D.dayOf(sh.start))} at ${clock(sh.start)}.`, 'end', 'End it'));
+  const odo = D.latestOdo(a);
+  for (const m of D.maintenance(s, odo && odo.km)) if (m.state === 'due' || m.state === 'soon') out.push(alertBox(m.state === 'due' ? 'bad' : '', m.name + (m.state === 'due' ? ' is due' : ` in ${m.left.toLocaleString('en-CA')} km`), `Every ${m.every.toLocaleString('en-CA')} km.`, 'care:' + m.key, 'Done'));
+  const g = D.gstWatch(D.earningsOf(all()), Date.now(), s.gstRegistered);
+  if (g.state === 'over') out.push(alertBox('bad', 'Over $30,000: register for GST/HST', 'You passed the small-supplier line over four quarters. Register within 29 days, then add your number in the Instacart app (Account, Tax identification).', 'tab:money', 'Details'));
+  else if (g.state === 'near') out.push(alertBox('', 'Close to the $30,000 GST/HST line', `${money(g.total)} over the last four quarters.`, 'tab:money', 'Details'));
+  const w = D.weekSummary(a, s, today()); if (w.short) out.push(alertBox('', `Paid ${money(w.short)} under the minimum this week`, `Ontario’s minimum for time on a batch is ${money(D.minWageFor(today()).cents)}/h, tips not counted. Instacart must top it up.`, null));
+  return out;
+}
+const alertBox = (kind, title, body, act, label) => `<div class="alert ${kind}"><div><b>${esc(title)}</b>${esc(body)}</div>${act ? `<button class="btn sm" data-act="${esc(act)}">${esc(label)}</button>` : ''}</div>`;
+function batchRow(b) {
+  const short = D.shortOf(b), t = new Date(b.at);
+  return `<button class="row" data-edit-batch="${esc(b.id)}"><div class="t"><b>${esc(b.store || 'Batch')}</b><span>${clock(b.at)}${b.km != null ? ' · ' + km(b.km) : ''}${b.minutes ? ' · ' + b.minutes + ' min' : ''}${short ? ' · <span class="pill warn">' + money(short) + ' under min.</span>' : ''}</span></div>
+    <div class="r"><b>${money((b.pay || 0) + (b.tip || 0))}</b><span>tip ${money(b.tip || 0)}</span></div></button>`;
+}
+
+// ---------- start and end a shift ----------
+// ---------- batches ----------
+function batchSheet(b, shiftId, prefill) {
+  const isNew = !b; b = b || { ...(prefill || {}) };
+  const stores = [...new Set(live(S.batches).sort((x, y) => y.at - x.at).map(x => x.store).filter(Boolean))].slice(0, 12);
+  sheet(`${sheetHead(isNew ? 'Add batch' : 'Batch')}
+    <label class="f" for="st">Store</label><input class="in" id="st" list="stores" value="${esc(b.store || '')}" autocomplete="off" maxlength="80">
+    <datalist id="stores">${stores.map(s => `<option value="${esc(s)}">`).join('')}</datalist>
+    ${stores.length ? `<div class="chips" style="margin-top:8px">${stores.slice(0, 5).map(s => `<button class="chip" type="button" data-store="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}
+    <div class="grid2"><div><label class="f" for="pay">Batch pay ($)</label><input class="in" id="pay" inputmode="decimal" value="${esc(dollars(b.pay))}"></div>
+    <div><label class="f" for="tip">Tip ($)</label><input class="in" id="tip" inputmode="decimal" value="${esc(dollars(b.tip))}"></div></div>
+    <div class="grid3"><div><label class="f" for="km">Km</label><input class="in" id="km" inputmode="decimal" value="${esc(b.km ?? '')}"></div>
+    <div><label class="f" for="mn">Minutes</label><input class="in" id="mn" inputmode="numeric" value="${esc(b.minutes ?? '')}"></div>
+    <div><label class="f" for="it">Items</label><input class="in" id="it" inputmode="numeric" value="${esc(b.items ?? '')}"></div></div>
+    <p class="note">Km and minutes are in Instacart’s pay details for the batch. Minutes run from accepting it to the last drop-off.</p>
+    <label class="f" for="at">Finished</label><input class="in" id="at" type="datetime-local" value="${localInput(b.at || Date.now())}">
+    <div class="result" id="res"></div><p class="err" role="alert"></p>
+    <div class="foot">${isNew ? '<button class="btn" data-close>Cancel</button>' : '<button class="btn danger" id="del">Delete</button>'}<button class="btn primary" id="go">${isNew ? 'Add' : 'Save'}</button></div>`, el => {
+    const v = id => el.querySelector('#' + id).value;
+    const read = () => ({ store: v('st').trim(), pay: cents(v('pay')), tip: cents(v('tip') || 0), km: numOrNull(v('km')), minutes: numOrNull(v('mn')), items: numOrNull(v('it')), at: fromLocalInput(v('at')) });
+    const show = () => { const x = read(); if (x.pay == null) { el.querySelector('#res').innerHTML = '<span class="muted small">Type the pay to see what it’s worth after gas and wear.</span>'; return; }
+      const r = D.batchCheck({ pay: x.pay, tip: x.tip || 0, km: x.km || 0, minutes: x.minutes || 0 }, set(), cpk()), short = D.shortOf({ pay: x.pay, minutes: x.minutes || 0, at: x.at || Date.now() });
+      el.querySelector('#res').innerHTML = `<b class="num">${money(r.net)}</b> <span class="muted small">after gas and wear${r.perHour != null ? ` · ${money(r.perHour)}/h` : ''}${r.perKm != null ? ` · ${money(r.perKm)}/km` : ''}</span>${short ? `<p class="note" style="color:var(--alert-ink)">Pay is ${money(short)} under Ontario’s minimum for ${x.minutes} minutes.</p>` : ''}`; };
+    el.querySelectorAll('input').forEach(i => i.addEventListener('input', show)); show();
+    el.querySelectorAll('[data-store]').forEach(c => c.onclick = () => { el.querySelector('#st').value = c.dataset.store; });
+    el.querySelector('#go').onclick = async () => {
+      const x = read();
+      if (x.pay == null) return errBox(el).textContent = 'Type the batch pay, like 18.50.';
+      if (x.tip == null) return errBox(el).textContent = 'The tip is an amount, like 6.00 (or leave it empty).';
+      if ([x.km, x.minutes, x.items].some(n => Number.isNaN(n))) return errBox(el).textContent = 'Km, minutes and items are numbers.';
+      if (!x.at) return errBox(el).textContent = 'Pick when it finished.';
+      const sid = b.shiftId || shiftId || (openShift() && openShift().id), data = { ...(sid ? { shiftId: sid } : {}), at: x.at, store: x.store, pay: x.pay, tip: x.tip || 0 };
+      for (const k of ['km', 'minutes', 'items']) if (x[k] != null) data[k] = k === 'km' ? Math.round(x[k] * 10) / 10 : Math.round(x[k]);
+      if (await save('batches/' + (b.id || newId()), data)) { closeSheet(); toast(isNew ? 'Batch added.' : 'Saved.'); }
+    };
+    const del = el.querySelector('#del');
+    if (del) del.onclick = async () => { const keep = { ...b }; delete keep.id; if (await saveMany([{ op: 'delete', path: 'batches/' + b.id }])) { closeSheet(); toast('Batch deleted.', () => save('batches/' + b.id, keep)); } };
+  });
+}
+function checkSheet() {
+  sheet(`${sheetHead('Is this batch worth it?', 'Type the offer. Drive it takes off what the km cost you in gas and wear.')}
+    <div class="grid2"><div><label class="f" for="pay">Pay ($)</label><input class="in" id="pay" inputmode="decimal"></div><div><label class="f" for="tip">Tip ($)</label><input class="in" id="tip" inputmode="decimal"></div></div>
+    <div class="grid2"><div><label class="f" for="km">Km</label><input class="in" id="km" inputmode="decimal"></div><div><label class="f" for="mn">Minutes <small>about</small></label><input class="in" id="mn" inputmode="numeric"></div></div>
+    <div class="result" id="res"><span class="muted small">Your goal is ${money(set().goalPerHour)}/h after car costs (Settings).</span></div>
+    <div class="foot"><button class="btn" data-close>Close</button><button class="btn primary" id="took">Took it</button></div>`, el => {
+    const v = id => el.querySelector('#' + id).value;
+    const show = () => {
+      const pay = cents(v('pay')), tip = cents(v('tip') || 0), k = numOrNull(v('km')), mn = numOrNull(v('mn'));
+      if (pay == null || k == null || Number.isNaN(k)) return;
+      const r = D.batchCheck({ pay, tip: tip || 0, km: k, minutes: Number.isNaN(mn) ? 0 : mn || 0 }, set(), cpk());
+      const words = { good: 'Worth it', ok: 'Okay, under your goal', low: 'Low: under minimum wage after car costs', unknown: '' }[r.verdict];
+      el.querySelector('#res').innerHTML = `<div class="big num verdict-${r.verdict}">${r.perHour != null ? money(r.perHour) + '/h' : money(r.net)}</div><p style="margin:4px 0 0"><b class="verdict-${r.verdict}">${words}</b></p>
+        <p class="note">${money(r.earned)} in, about ${money(r.car)} of gas and wear for ${km(k)}, ${money(r.net)} left${r.perKm != null ? ` · ${money(r.perKm)} a km` : ''}.</p>`;
+    };
+    el.querySelectorAll('input').forEach(i => i.addEventListener('input', show));
+    const took = el.querySelector('#took');
+    if (took) took.onclick = () => { const pre = { pay: cents(v('pay')) ?? undefined, tip: cents(v('tip') || 0) ?? 0, km: numOrNull(v('km')) ?? undefined, minutes: numOrNull(v('mn')) ?? undefined, at: Date.now() + (numOrNull(v('mn')) || 0) * 60e3 }; toast('Add it here when it’s done.'); batchSheet(null, null, pre); };
+  });
+}
+
+// ---------- costs ----------
+// what kind of cost? big buttons, one thumb
+const COST_PICK = [['gas', 'Gas'], ['insurance', 'Insurance'], ['interest', 'Loan interest'], ['phone', 'Phone bill'], ['parking', 'Parking'], ['carwash', 'Car wash'], ['maintenance', 'Oil change, service'], ['repair', 'Repair'], ['tires', 'Tires'], ['supplies', 'Bags, phone mount'], ['registration', 'Licence, sticker'], ['tolls', 'Tolls'], ['lease', 'Lease payment'], ['other', 'Something else']];
+// The round Add button: everything you can add, one tap each.
+function addSheet() {
+  const rows = [['gas', 'Gas', 'A fill-up'], ['cost', 'A cost', 'Insurance, repairs, phone…'], ['pay', 'Pay', 'A deposit from an app'], ['trip', 'A drive', 'One the car missed'], ['odo', 'Odometer', 'A reading from the dash'], ['batch', 'A batch', 'For pay per hour']];
+  sheet(sheetHead('Add', 'Gas and most costs come in from Budget it by themselves. This is for anything it missed.') + `<div class="addgrid">${rows.map(([k, n, d]) => `<button type="button" data-add="${k}"><span>${n}</span><small>${d}</small></button>`).join('')}</div>`,
+    el => el.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const k = b.dataset.add; closeSheet(); k === 'gas' ? costSheet(null, 'gas') : k === 'cost' ? costPick() : k === 'pay' ? paySheet() : k === 'trip' ? tripSheet() : k === 'odo' ? odoSheet() : batchSheet(null, null); }));
+}
+function setLook(x) { try { x === 'auto' ? localStorage.removeItem('di-look') : localStorage.setItem('di-look', x); } catch (e) {} if (x === 'auto') delete document.documentElement.dataset.look; else document.documentElement.dataset.look = x; render(); }
+const lookNow = () => { try { const l = localStorage.getItem('di-look'); return l === 'light' || l === 'dark' ? l : 'auto'; } catch (e) { return 'auto'; } };
+function costPick() {
+  sheet(`${sheetHead('Add a cost', 'All of these lower your tax. Take a photo of the receipt when you have one.')}
+    <div class="chipgrid" style="margin-top:12px">${COST_PICK.filter(([k]) => (k !== 'lease' || set().car.paid === 'lease') && (k !== 'interest' || set().car.paid === 'loan')).map(([k, n]) => `<button data-pick="${k}">${n}</button>`).join('')}</div>`, el => {
+    el.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => costSheet(null, b.dataset.pick));
+  });
+}
+// a bill that comes every month: one tap adds the same as last time
+async function addBill(kind) {
+  const last = live(S.costs).filter(c => c.kind === kind).sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (!last) return costSheet(null, kind);
+  const id = newId(), data = { kind, amount: last.amount, date: today(), ...(last.place ? { place: last.place } : {}), note: 'Same as last time' };
+  if (await save('costs/' + id, data)) toast(`${(D.KINDS[kind] || D.KINDS.other).name} ${money(last.amount)} added.`, () => saveMany([{ op: 'delete', path: 'costs/' + id }]));
+}
+function costSheet(c, kind) {
+  const isNew = !c; c = c || { kind: kind || 'gas', date: today() };
+  const last = D.latestOdo(all());
+  sheet(`${sheetHead(isNew ? (c.kind === 'gas' ? 'Add gas' : 'Add a cost') : 'Cost')}
+    <label class="f" for="k">What for</label><select class="in" id="k">${Object.entries(D.KINDS).map(([k, x]) => `<option value="${k}" ${k === c.kind ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+    <div class="grid2"><div><label class="f" for="amt">Amount ($)</label><input class="in" id="amt" inputmode="decimal" value="${esc(dollars(c.amount))}"></div>
+    <div><label class="f" for="dt">Date</label><input class="in" id="dt" type="date" value="${esc(c.date)}"></div></div>
+    <div class="grid2" id="gasF"><div><label class="f" for="lt">Litres</label><input class="in" id="lt" inputmode="decimal" value="${esc(c.litres ?? '')}"></div>
+    <div><label class="f" for="od">Odometer (km)</label><input class="in" id="od" inputmode="decimal" value="${esc(c.odo ?? '')}" placeholder="${last ? 'last ' + Math.round(last.km) : ''}"></div></div>
+    <p class="note" id="gasNote">Fill the tank each time and add litres and the odometer: after 3 fill-ups Drive it knows your real gas cost per km.</p>
+    <label class="f" for="pl">Where <small>optional</small></label><input class="in" id="pl" maxlength="80" value="${esc(c.place || '')}">
+    <label class="f" for="nt">Note <small>optional</small></label><input class="in" id="nt" maxlength="500" value="${esc(c.note || '')}">
+    <label class="f" for="ph">Receipt photo <small>optional, kept for the CRA</small></label><input class="in" id="ph" type="file" accept="image/*" capture="environment">
+    ${c.photo ? `<p class="note"><a href="/api/photo/${esc(c.photo)}" target="_blank" rel="noopener">See the receipt</a></p>` : ''}
+    <p class="note" id="share"></p><p class="err" role="alert"></p>
+    <div class="foot">${isNew ? '<button class="btn" data-close>Cancel</button>' : '<button class="btn danger" id="del">Delete</button>'}<button class="btn primary" id="go">${isNew ? 'Add' : 'Save'}</button></div>`, el => {
+    const k = el.querySelector('#k');
+    const sync = () => { const g = k.value === 'gas'; el.querySelector('#gasF').hidden = !g && k.value !== 'maintenance' && k.value !== 'tires' && k.value !== 'repair'; el.querySelector('#lt').closest('div').hidden = !g; el.querySelector('#gasNote').hidden = !g;
+      const x = D.KINDS[k.value]; el.querySelector('#share').textContent = x.car ? 'Shared with personal driving: your business-use % of it counts.' : x.full ? 'Only for the work: all of it counts.' : `Counts ${x.own}% as business (a phone used for both).`; };
+    k.onchange = sync; sync();
+    el.querySelector('#go').onclick = async () => {
+      const amt = cents(el.querySelector('#amt').value), lt = numOrNull(el.querySelector('#lt').value), od = numOrNull(el.querySelector('#od').value), dt = el.querySelector('#dt').value;
+      if (amt == null) return errBox(el).textContent = 'Type the amount, like 54.20.';
+      if (!/^\d{4}-\d\d-\d\d$/.test(dt)) return errBox(el).textContent = 'Pick the date.';
+      if (Number.isNaN(lt) || Number.isNaN(od)) return errBox(el).textContent = 'Litres and the odometer are numbers.';
+      const data = { kind: k.value, amount: amt, date: dt };
+      if (lt != null && k.value === 'gas') data.litres = lt; if (od != null) data.odo = od;
+      const pl = el.querySelector('#pl').value.trim(), nt = el.querySelector('#nt').value.trim(); if (pl) data.place = pl; if (nt) data.note = nt;
+      if (c.photo) data.photo = c.photo;
+      const f = el.querySelector('#ph').files[0];
+      if (f) { const id = await uploadPhoto(f).catch(e => { errBox(el).textContent = e.message; return null; }); if (!id) return; data.photo = id; }
+      if (await save('costs/' + (c.id || newId()), data)) { closeSheet(); toast(isNew ? 'Added.' : 'Saved.'); }
+    };
+    const del = el.querySelector('#del');
+    if (del) del.onclick = async () => { const keep = { ...c }; delete keep.id; if (await saveMany([{ op: 'delete', path: 'costs/' + c.id }])) { closeSheet(); toast('Deleted.', () => save('costs/' + c.id, keep)); } };
+  });
+}
+// A receipt photo, made smaller on the phone and sent as a JPEG
+async function uploadPhoto(file) {
+  const img = await createImageBitmap(file).catch(() => { throw new Error('That photo couldn’t be read.'); });
+  const scale = Math.min(1, 1600 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+  cv.width = Math.round(img.width * scale); cv.height = Math.round(img.height * scale); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.82));
+  const r = await fetch('/api/photo', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'The photo couldn’t be saved.');
+  return j.id;
+}
+
+// ---------- Logbook ----------
+function viewLog() {
+  const v = S.logView;
+  let h = `<header class="top"><h1>Drives<small>Your CRA logbook, kept for you</small></h1></header>
+    <div class="seg" role="group" aria-label="Show">${[['drives', 'Drives'], ['shifts', 'Days'], ['trips', 'Other'], ['odo', 'Odometer']].map(([k, n]) => `<button data-log="${k}" aria-pressed="${v === k}">${n}</button>`).join('')}</div>`;
+  if (v === 'shifts') {
+    const list = WP().periods.slice().sort((a, b) => b.start - a.start);
+    if (!list.length) return h + `<div class="empty" style="margin-top:14px">No batches yet. Days show here once you add batches; your drives count without them.</div>`;
+    const s = set(), c = cpk(); let wk = null;
+    for (const sh of list.slice(0, 120)) {
+      const ws = D.weekStart(D.dayOf(sh.start));
+      if (ws !== wk) { if (wk) h += '</div>'; wk = ws; const w = D.weekSummary(all(), s, ws, c); h += `<div class="sec-h">Week of ${dayName(ws)} <span class="small" style="text-transform:none;letter-spacing:0">${money(w.earned)} · ${km(w.businessKm)} business</span></div><div class="card">`; }
+      const x = D.shiftSummary(sh, sh.batches, s, c);
+      h += `<button class="row" data-shift="${esc(sh.id)}"><div class="t"><b>${dayName(D.dayOf(sh.start))}</b><span>${clock(sh.start)}–${sh.end ? clock(sh.end) : 'now'} · ${x.batches} batch${x.batches === 1 ? '' : 'es'} · ${km(x.businessKm)}${!x.km.fromOdo ? ' <span class="pill warn">km from batches</span>' : ''}</span></div><div class="r"><b>${money(x.earned)}</b><span>${x.perHour != null ? money(x.perHour) + '/h' : ''}</span></div></button>`;
+    }
+    return h + '</div>';
+  }
+  if (v === 'drives') {
+    const kinds = WP().kinds, list = GR(), open = list.filter(g => g.kind === 'unsorted');
+    h += `<p class="note">Every drive your phone noticed, from joining the car’s Bluetooth to leaving it${S.me.homeLinked ? ', with the odometer from the car' : ''}. Drives with a stop of ${set().joinMinutes} minutes or less between them are one trip. Tap Business or Personal. Tap a trip to change it, join it or split it.</p>`;
+    if (!S.me.driveHook) h += `<div class="btns"><button class="btn primary block" data-act="hook">Set it up on your iPhone</button></div>`;
+    if (!list.length) return h + `<div class="empty" style="margin-top:14px">No drives yet.</div>`;
+    if (open.length) h += `<h2 style="font:600 20px/26px var(--font-display);margin:20px 2px 0">To sort (${open.length})</h2>` + sortList(open);
+    const rest = list.filter(g => !open.includes(g)).slice(0, 150);
+    const days = {}; for (const g of rest) (days[D.dayOf(g.start)] = days[D.dayOf(g.start)] || []).push(g);
+    if (rest.length) h += `<h2 style="font:600 20px/26px var(--font-display);margin:24px 2px 0">Sorted</h2>`;
+    for (const [dd, gs] of Object.entries(days)) h += `<div class="sec-h">${dayName(dd)} <span class="small" style="text-transform:none;letter-spacing:0">${gs.length} trip${gs.length === 1 ? '' : 's'} · ${km(gs.reduce((s1, g) => s1 + g.km, 0))}</span></div><div class="card" style="padding:4px 18px">${gs.map(groupRow).join('')}</div>`;
+    return h;
+  }
+  if (v === 'trips') {
+    const list = live(S.trips).sort((a, b) => b.date.localeCompare(a.date));
+    h += `<p class="note">Business drives away from your batches: buying bags, a trip to an Instacart site, the car to the garage.</p><div class="btns"><button class="btn primary block" data-act="trip">Add a trip</button></div>`;
+    return h + (list.length ? `<div class="card" style="margin-top:14px">${list.map(t => `<button class="row" data-trip="${esc(t.id)}"><div class="t"><b>${esc(t.to)}</b><span>${dayName(t.date)} · ${esc(t.reason)}</span></div><div class="r"><b>${km(t.km)}</b></div></button>`).join('')}</div>` : `<div class="empty" style="margin-top:14px">No other trips yet.</div>`);
+  }
+  const rd = D.readingsIn(S.year, all()).reverse();
+  h += `<p class="note">The CRA asks for the odometer at the start and the end of each year. Readings from the car at each drive count too.</p><div class="btns"><button class="btn primary block" data-act="odo">Add a reading</button></div>`;
+  const typed = live(S.odo).sort((a, b) => b.at - a.at);
+  h += typed.length ? `<div class="sec-h">Readings you added</div><div class="card">${typed.map(r => `<button class="row" data-odo="${esc(r.id)}"><div class="t"><b>${km(r.km)}</b><span>${dayName(D.dayOf(r.at))} · ${esc(r.why || 'reading')}</span></div></button>`).join('')}</div>` : '';
+  h += rd.length ? `<div class="sec-h">All readings in ${S.year}</div><div class="card">${rd.slice(0, 60).map(r => `<div class="kv"><span>${dayName(D.dayOf(r.at))} <span class="muted small">${esc(r.why)}</span></span><b>${km(r.km)}</b></div>`).join('')}</div>` : '';
+  return h;
+}
+function workSheet(p) {
+  const x = D.shiftSummary(p, p.batches, set(), cpk()), kinds = WP().kinds;
+  sheet(`${sheetHead(dayName(D.dayOf(p.start)), `${clock(p.start)} to ${p.end ? clock(p.end) : 'now'}, from your first batch to your last${p.drives.some(d => d.role) ? ', with the drive there and home' : ''}.`)}
+    <div class="stats"><div class="stat"><small>Earned</small><b>${money(x.earned)}</b></div><div class="stat"><small>Real pay / hour</small><b>${x.perHour != null ? money(x.perHour) : '–'}</b></div>
+    <div class="stat"><small>Business km</small><b>${km(x.businessKm)}</b></div><div class="stat"><small>After gas and wear</small><b>${money(x.net)}</b></div></div>
+    <p class="note">On batches ${km(x.km.batch)} · between batches ${km(x.km.between)} · there and home ${km(x.km.commute)}${x.km.fromOdo ? '' : '. No drives with km yet, so only the batches’ km count.'}</p>
+    ${p.drives.length ? `<div class="sec-h">Drives</div><div class="card" style="padding:4px 14px">${p.drives.slice().sort((a, b) => a.start - b.start).map(d => driveRow(d, kinds)).join('')}</div>` : ''}
+    <div class="sec-h">Batches <button id="addB">Add</button></div><div class="card" style="padding:4px 14px">${p.batches.slice().reverse().map(batchRow).join('')}</div>
+    <div class="foot"><button class="btn primary" data-close>Done</button></div>`, el => {
+    el.querySelectorAll('[data-edit-batch]').forEach(r => r.onclick = () => batchSheet(S.batches.find(x => x.id === r.dataset.editBatch)));
+    el.querySelectorAll('[data-drive]').forEach(r => r.onclick = () => driveSheet(S.drives.find(x => x.id === r.dataset.drive)));
+    el.querySelector('#addB').onclick = () => batchSheet(null, null, { at: Math.min(Date.now(), p.end || Date.now()) });
+  });
+}
+function shiftSheet(sh) {
+  if (sh && sh.derived) return workSheet(sh);
+  const b = batchesOf(sh.id), x = D.shiftSummary(sh, b, set(), cpk());
+  sheet(`${sheetHead(dayName(D.dayOf(sh.start)) + ' shift')}
+    <div class="stats"><div class="stat"><small>Earned</small><b>${money(x.earned)}</b></div><div class="stat"><small>Real pay / hour</small><b>${x.perHour != null ? money(x.perHour) : '–'}</b></div>
+    <div class="stat"><small>Business km</small><b>${km(x.businessKm)}</b></div><div class="stat"><small>All km</small><b>${km(x.km.total)}</b></div></div>
+    <p class="note">On batches ${km(x.km.batch)} · between batches ${km(x.km.between)} · getting there and home ${km(x.km.commute)}${x.km.fromOdo ? '' : ' (no odometer: km from the batches only)'}.</p>
+    <div class="grid2"><div><label class="f" for="st">Started</label><input class="in" id="st" type="datetime-local" value="${localInput(sh.start)}"></div><div><label class="f" for="en">Ended</label><input class="in" id="en" type="datetime-local" value="${sh.end ? localInput(sh.end) : ''}"></div></div>
+    <div class="grid3"><div><label class="f" for="os">Odo start</label><input class="in" id="os" inputmode="decimal" value="${esc(sh.odoStart ?? '')}"></div><div><label class="f" for="oe">Odo end</label><input class="in" id="oe" inputmode="decimal" value="${esc(sh.odoEnd ?? '')}"></div><div><label class="f" for="cm">There + home</label><input class="in" id="cm" inputmode="decimal" value="${esc(sh.commuteKm ?? '')}"></div></div>
+    <p class="err" role="alert"></p>
+    <div class="sec-h">Batches <button id="addB">Add</button></div><div class="card" style="padding:4px 14px">${b.length ? b.slice().reverse().map(batchRow).join('') : '<p class="muted small">No batches.</p>'}</div>
+    <div class="foot"><button class="btn danger" id="del">Delete shift</button><button class="btn primary" id="go">Save</button></div>`, el => {
+    el.querySelectorAll('[data-edit-batch]').forEach(r => r.onclick = () => batchSheet(S.batches.find(x => x.id === r.dataset.editBatch)));
+    el.querySelector('#addB').onclick = () => batchSheet(null, sh.id, { at: Math.min(Date.now(), sh.end || Date.now()) });
+    el.querySelector('#go').onclick = async () => {
+      const st = fromLocalInput(el.querySelector('#st').value), en = el.querySelector('#en').value ? fromLocalInput(el.querySelector('#en').value) : null;
+      const os = numOrNull(el.querySelector('#os').value), oe = numOrNull(el.querySelector('#oe').value), cm = numOrNull(el.querySelector('#cm').value);
+      if (!st) return errBox(el).textContent = 'Pick when it started.';
+      if (en != null && en < st) return errBox(el).textContent = 'It ends after it starts.';
+      if ([os, oe, cm].some(n => Number.isNaN(n))) return errBox(el).textContent = 'Odometer and km are numbers.';
+      if (os != null && oe != null && oe < os) return errBox(el).textContent = 'The end reading is more than the start.';
+      const data = { ...sh, start: st, end: en, odoStart: os, odoEnd: oe }; delete data.id; if (cm != null) data.commuteKm = cm; else delete data.commuteKm;
+      if (await save('shifts/' + sh.id, data)) { closeSheet(); toast('Saved.'); }
+    };
+    el.querySelector('#del').onclick = () => {
+      sheet(`${sheetHead('Delete this shift?', `It has ${b.length} batch${b.length === 1 ? '' : 'es'}. They go too, and leave the logbook.`)}<div class="foot"><button class="btn" data-close>Keep it</button><button class="btn danger" id="yes">Delete</button></div>`, e2 => {
+        e2.querySelector('#yes').onclick = async () => {
+          const back = [{ op: 'set', path: 'shifts/' + sh.id, data: strip(sh) }, ...b.map(x => ({ op: 'set', path: 'batches/' + x.id, data: strip(x) }))];
+          if (await saveMany([...b.map(x => ({ op: 'delete', path: 'batches/' + x.id })), { op: 'delete', path: 'shifts/' + sh.id }])) { closeSheet(); toast('Shift deleted.', () => saveMany(back)); }
+        };
+      });
+    };
+  });
+}
+const strip = d => { const x = { ...d }; delete x.id; return x; };
+const driveKm = d => d.km != null ? d.km : (d.odoStart != null && d.odoEnd != null ? Math.round((d.odoEnd - d.odoStart) * 10) / 10 : null);
+const KIND_TAG = { driving: ['ok', 'driving'], work: ['ok', 'work'], shift: ['ok', 'work'], 'to-work': ['ok', 'to work'], home: ['ok', 'home from work'], trip: ['ok', 'business'], business: ['ok', 'business'], personal: ['', 'personal'], unsorted: ['warn', 'to sort'] };
+function driveRow(d, kinds, timeOnly) {
+  const k = KIND_TAG[(kinds || WP().kinds)[d.id] || 'unsorted'] || KIND_TAG.unsorted, tag = `<span class="pill ${k[0]}">${k[1]}</span>`;
+  const mins = d.end ? Math.round((d.end - d.start) / 60e3) : null;
+  if (timeOnly) return `<button class="row" data-drive="${esc(d.id)}" style="min-height:48px;padding:8px 0"><div class="t"><span style="color:var(--ink)">${clock(d.start)}${mins != null ? ', ' + mins + ' min' : ''} ${tag}</span></div><div class="r"><b style="font-size:16px">${driveKm(d) != null ? km(driveKm(d)) : '–'}</b></div></button>`;
+  return `<button class="row" data-drive="${esc(d.id)}"><div class="t"><b>${dayName(D.dayOf(d.start))}</b><span>${clock(d.start)}${mins != null ? ', ' + mins + ' min' : ''} ${tag}</span></div><div class="r"><b>${driveKm(d) != null ? km(driveKm(d)) : '–'}</b></div></button>`;
+}
+// one tap: a delivery drive is business with Instacart's reason; where and why are only for something else (buying bags)
+async function markDrives(list, kind) {
+  const ops = [], gone = new Set();
+  for (const d of list) { ops.push({ op: 'update', path: 'drives/' + d.id, data: { kind, tripId: null } }); if (d.tripId && !gone.has(d.tripId) && S.trips.some(t => t.id === d.tripId)) { gone.add(d.tripId); ops.push({ op: 'delete', path: 'trips/' + d.tripId }); } }
+  if (!ops.length) return;
+  const back = list.map(d => ({ op: 'set', path: 'drives/' + d.id, data: strip(d) }));
+  if (await saveMany(ops)) toast(`${list.length === 1 ? 'Drive' : list.length + ' drives'} marked ${kind}.`, () => saveMany(back));
+}
+// drives with a short stop between them are one trip (drive.js driveGroups)
+const GR = () => D.driveGroups(all(), set(), WP().kinds);
+const groupOf = id => GR().find(g => g.drives.some(d => d.id === id));
+const gMins = g => g.end ? Math.round((g.end - g.start) / 60e3) : null;
+// "8:52–9:32 p.m.": the first a.m./p.m. is dropped when both ends share it
+const gWhen = g => { if (!(g.end && g.drives.length > 1)) return clock(g.start); const a = clock(g.start), z = clock(g.end), ma = a.match(/^(\S+)\s(.+)$/), mz = z.match(/^(\S+)\s(.+)$/); const nb = t => t.replace(/\s/g, '\u00a0'); return ma && mz && ma[2] === mz[2] ? nb(`${ma[1]}–${z}`) : `${nb(a)}–<wbr>${nb(z)}`; };
+const gLine = g => `${g.km > 0 ? km(g.km) : 'no km yet'}${g.stops ? `, ${g.stops} stop${g.stops === 1 ? '' : 's'}` : gMins(g) != null ? ', ' + gMins(g) + ' min' : ''}`;
+function groupRow(g) {
+  const k = KIND_TAG[g.kind] || (g.kind === 'mixed' ? ['', 'part personal'] : KIND_TAG.unsorted);
+  return `<button class="row" data-drive="${esc(g.id)}" style="min-height:48px;padding:8px 0"><div class="t"><span style="color:var(--ink)">${gWhen(g)}${g.stops ? ` · ${g.stops} stop${g.stops === 1 ? '' : 's'}` : ''} <span class="pill ${k[0]}">${k[1]}</span></span></div><div class="r"><b style="font-size:16px">${g.km > 0 ? km(g.km) : '–'}</b></div></button>`;
+}
+function driveSortRow(g) {
+  return `<div class="row srt" style="cursor:default"><button class="t" data-drive="${esc(g.id)}" style="background:none;border:0;text-align:left;padding:0;cursor:pointer;color:inherit;font:inherit"><b class="when">${gWhen(g)}</b><span>${gLine(g)}</span></button>
+    <button class="btn sm" data-mark="personal" data-id="${esc(g.id)}" style="padding:0 12px">Personal</button><button class="btn sm primary" data-mark="business" data-id="${esc(g.id)}" style="padding:0 12px;box-shadow:none">Business</button></div>`;
+}
+function sortList(list) {
+  const days = {}; for (const g of list) (days[D.dayOf(g.start)] = days[D.dayOf(g.start)] || []).push(g);
+  return Object.entries(days).map(([dd, gs]) => `<div class="sec-h">${dayName(dd)} <button data-mark-day="${dd}">All business</button></div><div class="card" style="padding:4px 16px">${gs.sort((a, b) => a.start - b.start).map(driveSortRow).join('')}</div>`).join('');
+}
+const toSort = () => GR().filter(g => g.kind === 'unsorted');
+function driveSheet(d) {
+  if (!d) return;
+  const gs = GR(), g = gs.find(x => x.drives.some(y => y.id === d.id)) || { id: d.id, drives: [d], start: d.start, end: d.end, km: driveKm(d) || 0, stops: 0, kind: 'unsorted' };
+  const kinds = WP().kinds, many = g.drives.length > 1, k = g.km;
+  const tid = g.drives.map(x => x.tripId).find(Boolean), trip = tid && S.trips.find(t => t.id === tid);
+  const auto = g.drives.every(x => ['work', 'shift', 'to-work', 'home'].includes(kinds[x.id]));
+  // the trips just before and after on the same day, to join with
+  const day = D.dayOf(g.start), same = gs.filter(x => D.dayOf(x.start) === day).sort((a, b) => a.start - b.start), at = same.indexOf(g);
+  const prev = at > 0 ? same[at - 1] : null, next = at >= 0 && at < same.length - 1 ? same[at + 1] : null;
+  const what = auto ? 'Business: it lines up with your batches.' : g.kind === 'trip' ? `Business: ${esc(trip ? trip.to + ', ' + trip.reason : 'a trip')}.` : g.kind === 'business' ? `Business: ${esc(d.to || D.reasonOf(set()))}.` : g.kind === 'personal' ? 'Personal. It only counts in the year’s total km.' : g.kind === 'mixed' ? 'Part business, part personal. Tap one to make it all the same.' : 'Business or personal?';
+  const odoA = g.drives[0].odoStart, odoZ = g.drives[g.drives.length - 1].odoEnd;
+  sheet(`${sheetHead((many ? 'Trip on ' : 'Drive on ') + dayName(day), `${clock(g.start)}${g.end ? ' to ' + clock(g.end) : ', still going'}${k > 0 ? ' · ' + km(k) : ''}${odoA != null ? ` · odometer ${Math.round(odoA)}${odoZ != null ? '–' + Math.round(odoZ) : ''}` : ''}`)}
+    <p class="muted small" style="margin:8px 0 0">${what}</p>
+    <div class="foot"><button class="btn" id="pers">Personal</button><button class="btn primary" id="biz">Business</button></div>
+    ${many ? `<div class="sec-h">${g.drives.length} drives, joined by short stops</div><div class="card" style="padding:4px 14px">${g.drives.map((x, i) => `<div class="row" style="cursor:default;min-height:48px;padding:8px 0"><div class="t"><span style="color:var(--ink)">${clock(x.start)}${x.end ? '–' + clock(x.end) : ''}</span></div><div style="display:flex;align-items:center;gap:12px;margin-left:auto;flex:none"><b style="font-size:16px">${driveKm(x) != null ? km(driveKm(x)) : '–'}</b>${i ? `<button class="btn sm" data-split="${esc(x.id)}" style="padding:0 10px">Split here</button>` : ''}</div></div>`).join('')}</div>` : ''}
+    ${prev || next ? `<div class="btns">${prev ? `<button class="btn sm" id="joinPrev">Join with ${clock(prev.start)}</button>` : ''}${next ? `<button class="btn sm" id="joinNext">Join with ${clock(next.start)}</button>` : ''}</div>` : ''}
+    <details style="margin-top:14px"${trip ? ' open' : ''}><summary class="small"><b>Not a delivery drive?</b> Say where and why (buying bags, the garage)</summary>
+      <label class="f" for="to">Where to</label><input class="in" id="to" maxlength="120" value="${esc(trip ? trip.to : '')}">
+      <label class="f" for="why">Why</label><input class="in" id="why" maxlength="120" value="${esc(trip ? trip.reason : '')}" placeholder="Bought insulated bags">
+      <p class="err" role="alert"></p><div class="btns"><button class="btn" id="trip">Save as a business trip</button></div></details>
+    <div class="btns"><button class="btn sm danger" id="del">Delete ${many ? 'these ' + g.drives.length + ' drives' : 'drive'}</button></div>`, el => {
+    const q = s => el.querySelector(s);
+    const join = async (x, v, msg) => { const back = [{ op: 'set', path: 'drives/' + x.id, data: strip(x) }]; if (await saveMany([{ op: 'update', path: 'drives/' + x.id, data: { joinPrev: v } }])) { closeSheet(); toast(msg, () => saveMany(back)); } };
+    q('#pers').onclick = async () => { closeSheet(); await markDrives(g.drives, 'personal'); };
+    q('#biz').onclick = async () => { closeSheet(); await markDrives(g.drives, 'business'); };
+    if (q('#joinPrev')) q('#joinPrev').onclick = () => join(g.drives[0], true, 'Joined into one trip.');
+    if (q('#joinNext')) q('#joinNext').onclick = () => join(next.drives[0], true, 'Joined into one trip.');
+    el.querySelectorAll('[data-split]').forEach(b => b.onclick = () => join(S.drives.find(x => x.id === b.dataset.split), false, 'Split into two trips.'));
+    q('#trip').onclick = async () => {
+      const to = q('#to').value.trim(), why = q('#why').value.trim();
+      if (!to || !why) return errBox(el).textContent = 'Say where you went and why.';
+      if (!(k > 0)) return errBox(el).textContent = 'This drive has no km from the car. Add it under Trips instead.';
+      const id = tid || newId();
+      if (await saveMany([{ op: 'set', path: 'trips/' + id, data: { date: day, to, reason: why, km: k } }, ...g.drives.map(x => ({ op: 'update', path: 'drives/' + x.id, data: { kind: 'business', tripId: id } }))])) { closeSheet(); toast('In the logbook.'); }
+    };
+    q('#del').onclick = async () => {
+      const ops = g.drives.map(x => ({ op: 'delete', path: 'drives/' + x.id })); if (trip) ops.push({ op: 'delete', path: 'trips/' + trip.id });
+      const back = [...g.drives.map(x => ({ op: 'set', path: 'drives/' + x.id, data: strip(x) })), ...(trip ? [{ op: 'set', path: 'trips/' + trip.id, data: strip(trip) }] : [])];
+      if (await saveMany(ops)) { closeSheet(); toast('Deleted.', () => saveMany(back)); }
+    };
+  });
+}
+function paySheet(o) {
+  const isNew = !o; o = o || { date: today() };
+  const apps = (set().apps && set().apps.length ? set().apps : [set().platform]);
+  sheet(`${sheetHead(isNew ? 'Add pay' : 'Pay', o.txn ? esc(payNote(o.note)) + '.' : 'What an app paid you in one sum, like the weekly deposit. Add batches one by one instead only if you want the detail.')}
+    ${apps.length > 1 || (o.platform && !apps.includes(o.platform)) ? `<label class="f" for="ap">From</label><select class="in" id="ap">${[...new Set([...apps, ...(o.platform ? [o.platform] : [])])].map(a => `<option ${a === (o.platform || apps[0]) ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>` : ''}
+    <div class="grid2"><div><label class="f" for="amt">Amount ($) <small>pay and tips</small></label><input class="in" id="amt" inputmode="decimal" value="${esc(dollars(o.amount))}"></div>
+    <div><label class="f" for="tp">Of it, tips ($) <small>if you know</small></label><input class="in" id="tp" inputmode="decimal" value="${esc(dollars(o.tips))}"></div></div>
+    <label class="f" for="dt">Date</label><input class="in" id="dt" type="date" value="${esc(o.date)}">
+    <p class="err" role="alert"></p>
+    <div class="foot">${isNew ? '<button class="btn" data-close>Cancel</button>' : '<button class="btn danger" id="del">Delete</button>'}<button class="btn primary" id="go">${isNew ? 'Add' : 'Save'}</button></div>`, el => {
+    el.querySelector('#go').onclick = async () => {
+      const amt = cents(el.querySelector('#amt').value), tp = el.querySelector('#tp').value.trim() ? cents(el.querySelector('#tp').value) : null, dt = el.querySelector('#dt').value;
+      if (!amt) return errBox(el).textContent = 'Type the amount, like 412.50.';
+      if (el.querySelector('#tp').value.trim() && (tp == null || tp > amt)) return errBox(el).textContent = 'Tips are part of the amount.';
+      const ap = el.querySelector('#ap') ? el.querySelector('#ap').value : (o.platform || apps[0]), keep = strip(o); delete keep.tips; delete keep.by;
+      if (await save('pay/' + (o.id || newId()), { ...keep, date: dt, amount: amt, platform: ap, ...(tp ? { tips: tp } : {}) })) { closeSheet(); toast('Pay saved.'); }
+    };
+    const del = el.querySelector('#del'); if (del) del.onclick = async () => { const keep = strip(o); if (await saveMany([{ op: 'delete', path: 'pay/' + o.id }])) { closeSheet(); toast('Deleted.', () => save('pay/' + o.id, keep)); } };
+  });
+}
+async function hookSheet() {
+  sheet(`${sheetHead('Log drives from your iPhone', 'Your phone tells Drive it when it joins and leaves the car’s Bluetooth. Each drive gets its time' + (S.me.homeLinked ? ' and the odometer from the car.' : '. Link Home it and it gets the odometer too.'))}
+    <p class="note">${S.me.driveHook ? 'You already have an address. Making a new one stops the old one.' : 'The address is private, like a password: anyone with it can add drives.'}</p>
+    <div id="hookOut"></div><p class="err" role="alert"></p>
+    <div class="foot"><button class="btn" data-close>Close</button><button class="btn primary" id="mk">${S.me.driveHook ? 'Make a new address' : 'Make my address'}</button></div>
+    ${S.me.driveHook ? '<div class="btns"><button class="btn sm" id="off">Turn it off</button></div>' : ''}`, el => {
+    el.querySelector('#mk').onclick = async () => {
+      const r = await fetch('/api/drive-hook', { method: 'POST' }).then(x => x.json()).catch(() => null);
+      if (!r || !r.on) return errBox(el).textContent = 'Couldn’t make it. Try again.';
+      S.me.driveHook = true;
+      el.querySelector('#hookOut').innerHTML = `<ol class="small" style="padding-left:20px;margin:10px 0">
+        <li>Open <b>Shortcuts</b>, tap <b>Automation</b>, then <b>+</b> and <b>Bluetooth</b>. Pick your car, choose <b>Is Connected</b> and <b>Run Immediately</b>.</li>
+        <li>Add the action <b>Get Contents of URL</b>, paste the first address, and set Method to <b>POST</b>.</li>
+        <li>Make a second automation the same way with <b>Is Disconnected</b> and the second address.</li></ol>
+        <label class="f">When the phone joins the car</label><code class="addr">${esc(r.on)}</code><button class="btn sm" data-copy="${esc(r.on)}" style="margin-top:6px">Copy</button>
+        <label class="f">When it leaves the car</label><code class="addr">${esc(r.off)}</code><button class="btn sm" data-copy="${esc(r.off)}" style="margin-top:6px">Copy</button>
+        <p class="note">Shortcuts needs to reach the laptop from the car, so use your public address (PUBLIC_URL), not a home-only one.</p>`;
+      el.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.copy).then(() => toast('Copied.'), () => toast('Press and hold the address to copy it.')));
+      el.querySelector('#mk').textContent = 'Make a new address';
+    };
+    const off = el.querySelector('#off');
+    if (off) off.onclick = async () => { await fetch('/api/drive-hook', { method: 'DELETE' }); S.me.driveHook = false; closeSheet(); toast('Drives from the phone are off.'); };
+  });
+}
+function tripSheet(t) {
+  const isNew = !t; t = t || { date: today() };
+  sheet(`${sheetHead(isNew ? 'Add a trip' : 'Trip')}
+    <label class="f" for="to">Where to</label><input class="in" id="to" maxlength="120" value="${esc(t.to || '')}">
+    <label class="f" for="why">Why <small>the business reason</small></label><input class="in" id="why" maxlength="120" value="${esc(t.reason || '')}" placeholder="Bought insulated bags">
+    <div class="grid2"><div><label class="f" for="dt">Date</label><input class="in" id="dt" type="date" value="${esc(t.date)}"></div><div><label class="f" for="km">Km <small>there and back</small></label><input class="in" id="km" inputmode="decimal" value="${esc(t.km ?? '')}"></div></div>
+    <p class="err" role="alert"></p>
+    <div class="foot">${isNew ? '<button class="btn" data-close>Cancel</button>' : '<button class="btn danger" id="del">Delete</button>'}<button class="btn primary" id="go">${isNew ? 'Add' : 'Save'}</button></div>`, el => {
+    el.querySelector('#go').onclick = async () => {
+      const to = el.querySelector('#to').value.trim(), why = el.querySelector('#why').value.trim(), dt = el.querySelector('#dt').value, k = numOrNull(el.querySelector('#km').value);
+      if (!to || !why) return errBox(el).textContent = 'The logbook needs where you went and why.';
+      if (k == null || Number.isNaN(k) || k <= 0) return errBox(el).textContent = 'Type the km.';
+      if (await save('trips/' + (t.id || newId()), { to, reason: why, date: dt, km: Math.round(k * 10) / 10 })) { closeSheet(); toast('Saved.'); }
+    };
+    const del = el.querySelector('#del'); if (del) del.onclick = async () => { const keep = strip(t); if (await saveMany([{ op: 'delete', path: 'trips/' + t.id }])) { closeSheet(); toast('Deleted.', () => save('trips/' + t.id, keep)); } };
+  });
+}
+function odoSheet(r) {
+  const isNew = !r; r = r || { at: Date.now(), why: new Date().getMonth() === 0 && new Date().getDate() <= 7 ? 'year start' : new Date().getMonth() === 11 && new Date().getDate() >= 28 ? 'year end' : '' };
+  sheet(`${sheetHead(isNew ? 'Odometer reading' : 'Reading')}
+    <label class="f" for="km">Odometer (km)</label><input class="in" id="km" inputmode="decimal" value="${esc(r.km ?? '')}">
+    ${S.me.homeLinked && isNew ? '<button class="btn sm" id="fromCar" style="margin-top:8px">Read from car</button>' : ''}
+    <div class="grid2"><div><label class="f" for="at">When</label><input class="in" id="at" type="datetime-local" value="${localInput(r.at)}"></div><div><label class="f" for="why">Label</label><input class="in" id="why" maxlength="30" value="${esc(r.why || '')}" placeholder="year start"></div></div>
+    <p class="err" role="alert"></p>
+    <div class="foot">${isNew ? '<button class="btn" data-close>Cancel</button>' : '<button class="btn danger" id="del">Delete</button>'}<button class="btn primary" id="go">Save</button></div>`, el => {
+    const fc = el.querySelector('#fromCar'); if (fc) fc.onclick = async () => { fc.disabled = true; fc.textContent = 'Asking the car…'; const c = await readCar(true); fc.disabled = false; fc.textContent = 'Read from car'; if (c && c.km) el.querySelector('#km').value = c.km; else errBox(el).textContent = (c && c.error) || 'The car didn’t answer.'; };
+    el.querySelector('#go').onclick = async () => {
+      const k = numOrNull(el.querySelector('#km').value), at = fromLocalInput(el.querySelector('#at').value);
+      if (k == null || Number.isNaN(k) || k <= 0) return errBox(el).textContent = 'Type the odometer in km.';
+      if (!at) return errBox(el).textContent = 'Pick when.';
+      if (await save('odo/' + (r.id || newId()), { km: k, at, why: el.querySelector('#why').value.trim() || 'reading' })) { closeSheet(); toast('Saved.'); }
+    };
+    const del = el.querySelector('#del'); if (del) del.onclick = async () => { const keep = strip(r); if (await saveMany([{ op: 'delete', path: 'odo/' + r.id }])) { closeSheet(); toast('Deleted.', () => save('odo/' + r.id, keep)); } };
+  });
+}
+
+// ---------- Taxes ----------
+function viewMoney() {
+  const s = set(), y = S.year, a = all(), r = D.yearSummary(y, a, s), g = D.gstWatch(D.earningsOf(all()), Date.now(), s.gstRegistered);
+  const years = [...new Set([new Date().getFullYear(), ...live(S.shifts).map(x => D.yearOf(x.start)), ...live(S.costs).map(c => D.yearOf(c.date))])].sort((a, b) => b - a);
+  let h = `<header class="top"><h1>Taxes<small>Estimates for the T2125 form, not tax advice</small></h1><button class="icon-btn noprint" data-act="print" aria-label="Print">${svg('<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/>')}</button></header>
+    <div class="chips noprint" role="group" aria-label="Year">${years.map(yy => `<button class="chip" data-year="${yy}" aria-pressed="${yy === y}">${yy}</button>`).join('')}</div>
+    <section class="card" style="margin-top:14px"><p class="muted small" style="margin:0">Net income from driving in ${y}</p><div class="big num">${money(r.net)}</div>
+    <div class="stats"><div class="stat"><small>Income</small><b>${money(r.income)}</b></div><div class="stat"><small>Expenses</small><b>${money(r.expenses)}</b></div>
+    <div class="stat"><small>Business use</small><b>${r.usePctText}</b></div><div class="stat"><small>Set aside</small><b>${money(r.setAside)}</b></div></div>
+    <p class="note">Set aside = CPP about ${money(r.cpp)} (both halves, as self-employed) + ${s.setAsidePct}% income tax ${money(r.tax)}. Change the % in Settings.${y === new Date().getFullYear() && SAVER().saved > 0 ? ` <b>Your write-offs saved about ${money(SAVER().saved)} of it.</b>` : ''}</p></section>`;
+  if (r.readings.missingStart || r.readings.missingEnd) h += alertBox('', 'The logbook is missing an odometer reading', `${r.readings.missingStart ? 'Start of the year. ' : ''}${r.readings.missingEnd ? 'End of the year. ' : ''}The business-use % needs both.`, 'odo', 'Add');
+  h += `<div class="sec-h">Kilometres</div><section class="card"><div class="kv"><span>Business km</span><b>${km(r.km.business)}</b></div><div class="kv"><span>Total km (odometer ${r.readings.first ? km(r.readings.first.km) + ' → ' + km(r.readings.last.km) : 'not read yet'})</span><b>${km(r.km.total)}</b></div>
+    <div class="kv"><span class="muted">On batches</span><span>${km(r.km.batch)}</span></div><div class="kv"><span class="muted">Between batches ${s.claimBetween ? '' : '(not counted)'}</span><span>${km(r.km.between)}</span></div>
+    <div class="kv"><span class="muted">Getting there and home ${s.claimCommute ? '' : '(not counted)'}</span><span>${km(r.km.commute)}</span></div><div class="kv"><span class="muted">Drives you marked business</span><span>${km(r.km.drives)}</span></div><div class="kv"><span class="muted">Other trips</span><span>${km(r.km.trips)}</span></div></section>`;
+  const pays = live(S.pay).filter(o => D.yearOf(o.date) === y).sort((a1, b1) => b1.date.localeCompare(a1.date));
+  h += `<div class="sec-h">Pay from your apps <button data-act="pay">Add</button></div><section class="card">${S.me.budgetLinked ? `<div class="row" style="cursor:default"><div class="t"><b class="wrap">From the bank, through Budget it</b><span>${(S.me.paySync ? 'Last checked ' + dayName(D.dayOf(S.me.paySync)) + ' at ' + clock(S.me.paySync) : 'Not checked yet').replace(/\.$/, '')}. It checks pay and car costs every 6 hours.</span></div><button class="btn sm" data-act="paysync">Check now</button></div>` : ''}${pays.length ? pays.slice(0, 60).map(o => `<button class="row" data-pay="${esc(o.id)}"><div class="t"><b>${dayName(o.date)}</b><span>${esc(o.platform || s.platform)}${o.txn ? ' · from the bank' : ''}${o.tips ? ' · tips ' + money(o.tips) : ''}</span></div><div class="r"><b>${money(o.amount)}</b></div></button>`).join('') : `<p class="muted small" style="margin:0">${S.me.budgetLinked ? 'No deposits from your apps yet. They come in by themselves from Budget it.' : 'Add what your apps pay you each week (the deposit), or link Budget it and the deposits come in by themselves. Batches you add count too.'}</p>`}</section>`;
+  h += `<div class="sec-h">Expenses</div><section class="card"><table class="lines"><tr><th>What</th><th>Paid</th><th>Counts</th></tr>
+    ${r.lines.map(l => `<tr><td>${esc(l.name)}${l.capped ? ' <span class="pill">CRA limit</span>' : ''}</td><td>${money(l.paid)}</td><td>${money(l.claim)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">No costs yet. Add them under Costs.</td></tr>'}
+    <tr><td>Depreciation (CCA${r.cca.cls ? ', Class ' + r.cca.cls : ''})</td><td></td><td>${money(r.cca.claim)}</td></tr>
+    <tr class="total"><td>Total</td><td></td><td>${money(r.expenses)}</td></tr></table>
+    ${r.cca.cls ? '' : '<p class="note">Add the car’s value when business driving began (Settings) for depreciation.</p>'}</section>`;
+  h += `<div class="sec-h">GST/HST</div><section class="card">${g.registered ? '<p style="margin:0">You’re registered. Instacart adds GST/HST to your pay once your number is in the app.</p>' :
+    `<div class="kv"><span>Pay over the last four quarters</span><b>${money(g.total)}</b></div><div class="bar ${g.state === 'over' ? 'bad' : ''}"><i style="width:${Math.min(100, g.total / g.line * 100)}%"></i></div>
+    <p class="note">Tips don’t count. At $30,000 you must register for GST/HST (small supplier rule). ${g.state === 'over' ? '<b>You’re over: register within 29 days.</b>' : money(g.left) + ' to go.'}</p>`}</section>`;
+  const grid = D.bestTimes(a, s, cpk()), hours = Array.from({ length: 18 }, (_, i) => i + 6), max = Math.max(1, ...grid.flat().map(c => c.perHour || 0));
+  const any = grid.flat().some(c => c.perHour != null);
+  h += `<div class="sec-h">When it pays</div><section class="card">${any ? `<p class="muted small" style="margin:0">Your real pay per hour by day and hour. Darker pays more.</p><div class="heat" role="img" aria-label="Pay per hour by day and hour"><span></span>${hours.map(hh => `<span>${hh % 3 === 0 ? (hh % 12 || 12) : ''}</span>`).join('')}
+    ${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => `<span class="d">${d}</span>${hours.map(hh => { const c = grid[i][hh]; return `<i title="${d} ${hh}:00 ${c.perHour != null ? money(c.perHour) + '/h' : ''}" style="${c.perHour != null ? `background:color-mix(in srgb,var(--glow) ${Math.round(15 + 85 * Math.max(0, c.perHour) / max)}%,var(--surface-200))` : ''}"></i>`; }).join('')}`).join('')}</div>` : '<p class="muted small" style="margin:0">After a few weeks of shifts this shows which days and hours pay best for you.</p>'}</section>`;
+  const st = D.byStore(live(S.batches).filter(b => D.yearOf(b.at) === y)).slice(0, 8);
+  if (st.length) h += `<div class="sec-h">By store</div><section class="card"><table class="lines"><tr><th>Store</th><th>Batches</th><th>Per hour</th></tr>${st.map(x => `<tr><td>${esc(x.store)}<br><span class="muted small">avg ${money(x.avg)}${x.perKm != null ? ' · ' + money(x.perKm) + '/km' : ''}</span></td><td>${x.n}</td><td>${x.perHour != null ? money(x.perHour) : '–'}</td></tr>`).join('')}</table></section>`;
+  h += `<div class="sec-h noprint">For your accountant</div><section class="card noprint"><p class="muted small" style="margin:0">Spreadsheet files for ${y}. Keep them, and the receipts, for six years.</p>
+    <div class="btns"><a class="btn" href="/api/export/log-${y}.csv">Logbook</a><a class="btn" href="/api/export/costs-${y}.csv">Costs</a><a class="btn" href="/api/export/batches-${y}.csv">Batches</a></div>
+    <div class="btns" style="margin-top:10px"><button class="btn" data-act="print">Print this page</button></div></section>`;
+  return h;
+}
+
+// ---------- Car ----------
+const FORGOT = [['parking', 'Parking while you deliver', 'Counts in full.'], ['tolls', 'Tolls (407)', 'Counts in full on work trips.'], ['carwash', 'Car washes', 'Your work share counts.'], ['supplies', 'Insulated bags, phone mount, charger', 'Counts in full.'],
+  ['phone', 'Your phone plan', 'Half counts when you use it for both.'], ['tires', 'Winter tires and swaps', 'Your work share counts.'], ['registration', 'Licence plate and registration fees', 'Your work share counts.'], ['other', 'Roadside help membership (CAA)', 'Add it as Something else.']];
+function viewCar() {
+  const s = set(), c = cpk(), odo = D.latestOdo(all()), care = D.maintenance(s, odo && odo.km), y = S.year, r = D.yearSummary(y, all(), s), sv = y === new Date().getFullYear() ? SAVER() : null;
+  let h = `<header class="top"><h1>Costs<small>Every one lowers your tax</small></h1></header>`;
+  h += `<section class="card"><p class="muted small" style="margin:0">Write-offs in ${y}</p><div class="big num">${money(r.expenses)}</div>
+    <p class="note" style="margin-bottom:0">${r.usePct > 0 ? `${r.usePctText} of your driving is work, so that share of gas, insurance and repairs counts. Parking, tolls and supplies count in full.` : 'Car costs count by the share of your driving that is work. Sort your drives and add the odometer for the start of the year.'}</p></section>`;
+  h += `<div class="sec-h">Add a cost</div><div class="chipgrid">${COST_PICK.filter(([k]) => (k !== 'lease' || s.car.paid === 'lease') && (k !== 'interest' || s.car.paid === 'loan')).slice(0, 9).map(([k, n]) => `<button data-act="kind:${k}">${n}</button>`).join('')}<button data-act="cost">More</button></div>`;
+  h += foundBlock(50);
+  if (sv) {
+    const bills = sv.finds.filter(f => f.key.startsWith('bill:') || f.key === 'gas' || f.key === 'receipts');
+    if (bills.length) h += `<div class="sec-h">Missing this month</div><section class="card" style="padding:4px 18px">${bills.map(findRow).join('')}</section>`;
+  }
+  const list = live(S.costs).filter(x => D.yearOf(x.date) === y).sort((a, b) => b.date.localeCompare(a.date));
+  h += `<div class="sec-h">Costs in ${y}</div>`;
+  h += list.length ? `<section class="card">${list.slice(0, 80).map(x => `<button class="row" data-cost="${esc(x.id)}"><div class="t"><b>${esc((D.KINDS[x.kind] || D.KINDS.other).name)}${x.place ? ' · ' + esc(D.nice(x.place)) : ''}</b><span>${dayName(x.date)}${x.litres ? ' · ' + x.litres + ' L' : ''}${x.photo ? ' · receipt' : cents0(x.amount) >= 3000 && x.kind !== 'interest' ? ' · <span class="pill warn">no receipt</span>' : ''}</span></div><div class="r"><b>${money(x.amount)}</b></div></button>`).join('')}</section>` : `<div class="empty">No costs in ${y} yet. Gas, insurance, oil changes, parking: they all lower your tax.</div>`;
+  h += `<div class="sec-h">Often forgotten</div><section class="card" style="padding:4px 18px">${FORGOT.map(([k, n, why]) => `<button class="find" data-act="kind:${k}"><div class="t"><b>${n}</b><span>${why}</span></div><span class="g plain">Add</span></button>`).join('')}</section>`;
+  h += `<div class="sec-h">${esc(s.car.name || 'Your car')}</div>`;
+  if (S.me.homeLinked) h += `<section class="card"><div style="display:flex;align-items:center;gap:10px"><div style="flex:1">${S.carBusy ? '<p class="note" style="margin:0">Asking the car…</p>' : S.car ? carLine().replace('<p class="note">', '<p class="note" style="margin:0">') : `<p class="note" style="margin:0">${odo ? 'Last odometer ' + km(odo.km) + '. ' : ''}Read the car’s odometer and fuel through Home it.</p>`}</div><button class="btn sm" data-act="readcar">Read now</button></div></section>`;
+  h += `<section class="card" style="margin-top:12px">${care.map(m => `<div class="row" style="cursor:default"><div class="t"><b>${esc(m.name)}</b><span>Every ${m.every.toLocaleString('en-CA')} km${m.last != null ? ' · last at ' + Math.round(m.last).toLocaleString('en-CA') : ''}</span></div>
+    <div class="r">${m.state === 'unknown' ? '<span class="pill">not set</span>' : m.state === 'due' ? '<span class="pill bad">due</span>' : m.state === 'soon' ? `<span class="pill warn">${m.left.toLocaleString('en-CA')} km</span>` : `<span class="pill ok">${m.left.toLocaleString('en-CA')} km</span>`}</div>
+    <button class="btn sm" data-act="care:${m.key}">Done</button></div>`).join('')}<p class="note">A km costs you about ${c.gas}¢ of gas${c.from === 'fill-ups' ? ' (from your fill-ups)' : ' (an estimate until 3 fill-ups have litres and the odometer)'} and ${c.wear}¢ of wear.</p></section>`;
+  return h;
+}
+const cents0 = v => Math.round(Number(v) || 0);
+async function careDone(key) {
+  const odo = D.latestOdo(all()), name = (D.maintenance(set(), 0).find(m => m.key === key) || {}).name || 'That';
+  let at = odo && odo.km;
+  if (S.me.homeLinked) { const c = await readCar(false); if (c && c.km) at = c.km; }
+  sheet(`${sheetHead(name + ' done', 'At what odometer reading?')}<label class="f" for="km">Odometer (km)</label><input class="in" id="km" inputmode="decimal" value="${esc(at ?? '')}"><p class="err" role="alert"></p>
+    <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" id="go">Save</button></div>`, el => {
+    el.querySelector('#go').onclick = async () => {
+      const k = numOrNull(el.querySelector('#km').value); if (k == null || Number.isNaN(k)) return errBox(el).textContent = 'Type the odometer in km.';
+      if (await saveSettings({ maint: { ...set().maint, [key + 'Last']: k } })) { closeSheet(); toast(`${name} saved. Want to add what it cost?`, () => costSheet(null, key === 'oil' || key === 'cabin' ? 'maintenance' : key === 'rotate' ? 'tires' : 'repair')); }
+    };
+  });
+}
+
+// ---------- Settings ----------
+function viewMore() {
+  const s = set(), y = new Date().getFullYear();
+  let h = `<header class="top"><h1>Settings<small>Signed in as ${esc(S.me.name)} · Drive it ${esc(S.me.version)}</small></h1></header>
+  <div class="sec-h">Look</div><div class="looks" role="group" aria-label="Look">${[['auto', 'Auto'], ['light', 'Day'], ['dark', 'Night']].map(([x, l]) => `<button type="button" data-look="${x}" aria-pressed="${lookNow() === x}">${l}</button>`).join('')}</div>
+  <div class="sec-h">Notifications</div><section class="card"><p style="margin:0" id="pushText">Your week on Monday, the odometer at New Year, car care and the GST/HST line.</p><div class="btns"><button class="btn" id="pushBtn" data-act="push">Turn on</button></div></section>
+  <div class="sec-h">Your car</div><section class="card">
+    <label class="f" for="cn">Name</label><input class="in" id="cn" data-s="car.name" value="${esc(s.car.name)}" maxlength="60">
+    <label class="f" for="bs">Business driving starts <small>your first shift, or the day you register</small></label><input class="in" id="bs" type="date" data-s="car.businessStart" value="${esc(s.car.businessStart)}">
+    <label class="f" for="cp">The car is</label><select class="in" id="cp" data-s="car.paid"><option value="owned" ${s.car.paid === 'owned' ? 'selected' : ''}>Paid off</option><option value="loan" ${s.car.paid === 'loan' ? 'selected' : ''}>On a loan (add interest as a cost)</option><option value="lease" ${s.car.paid === 'lease' ? 'selected' : ''}>Leased (add lease payments as a cost)</option></select>
+    <label class="f" for="cv">Value when business driving starts ($) <small>for depreciation; the lower of what you paid and what it’s worth then</small></label><input class="in" id="cv" inputmode="decimal" data-s="car.value" data-money value="${esc(dollars(s.car.value || null))}">
+  </section>
+  <div class="sec-h">Real pay</div><section class="card">
+    <div class="grid2"><div><label class="f" for="lp">Litres / 100 km</label><input class="in" id="lp" inputmode="decimal" data-s="lPer100" data-num value="${esc(s.lPer100)}"></div><div><label class="f" for="gp">Gas price (¢/L)</label><input class="in" id="gp" inputmode="decimal" data-s="gasPrice" data-num value="${esc(s.gasPrice)}"></div></div>
+    <div class="grid2"><div><label class="f" for="wr">Wear (¢/km)</label><input class="in" id="wr" inputmode="decimal" data-s="wearPerKm" data-num value="${esc(s.wearPerKm)}"></div><div><label class="f" for="gl">Goal ($/h after car)</label><input class="in" id="gl" inputmode="decimal" data-s="goalPerHour" data-money value="${esc(dollars(s.goalPerHour))}"></div></div>
+    <p class="note">Litres and price are only used until your own fill-ups take over. Wear covers oil, tires, brakes and the car losing value.</p>
+  </section>
+  <div class="sec-h">What counts as business</div><section class="card">
+    <label class="switch"><span>Driving between batches<small>Online, waiting or moving to a better spot</small></span><input type="checkbox" data-s="claimBetween" ${s.claimBetween ? 'checked' : ''}></label>
+    <label class="switch"><span>Getting to the first store and home<small>Counts as business because home is where you run the work (no office or depot). Turn off if you have one.</small></span><input type="checkbox" data-s="claimCommute" ${s.claimCommute ? 'checked' : ''}></label>
+  </section>
+  <div class="sec-h">Tax</div><section class="card">
+    <div class="grid2"><div><label class="f" for="sa">Set aside for income tax (%)</label><input class="in" id="sa" inputmode="numeric" data-s="setAsidePct" data-num value="${esc(s.setAsidePct)}"></div><div><label class="f" for="ji">Job pay this year ($) <small>for CPP</small></label><input class="in" id="ji" inputmode="decimal" data-s="jobIncome" data-money value="${esc(dollars(s.jobIncome || null))}"></div></div>
+    <label class="switch"><span>Registered for GST/HST<small>Turn on once you have a number</small></span><input type="checkbox" data-s="gstRegistered" ${s.gstRegistered ? 'checked' : ''}></label>
+    <label class="f" for="pf">Apps you drive for <small>with commas, like Instacart, Uber Eats, DoorDash</small></label><input class="in" id="pf" data-s="apps" data-list value="${esc((s.apps && s.apps.length ? s.apps : [s.platform]).join(', '))}" maxlength="160">
+    <label class="f" for="jm">One trip when a stop is up to (minutes) <small>drives closer together than this show as one trip</small></label><input class="in" id="jm" inputmode="numeric" data-s="joinMinutes" data-num value="${esc(s.joinMinutes)}">
+  </section>
+  <div class="sec-h">Car care every (km)</div><section class="card"><div class="grid2">
+    ${[['oilEvery', 'Oil change'], ['rotateEvery', 'Tire rotation'], ['cabinEvery', 'Cabin filter'], ['brakesEvery', 'Brake check']].map(([k, n]) => `<div><label class="f" for="m${k}">${n}</label><input class="in" id="m${k}" inputmode="numeric" data-s="maint.${k}" data-num value="${esc(s.maint[k])}"></div>`).join('')}
+  </div></section>
+  <p class="err" id="setErr" role="alert"></p>
+  <div class="sec-h">The car’s odometer</div><section class="card">${S.me.homeLinked ? '<p style="margin:0">Home it is linked: shifts read the odometer from the car.</p><div class="btns"><button class="btn" data-act="readcar">Try it now</button></div>' :
+    `<p style="margin:0">Home it already holds your car’s Bluelink sign-in. Link the two once and Drive it reads the odometer from the car at the start and end of each shift.</p>
+    <p class="note">On the laptop: <code>./apps link YOURNAME</code> in Home it’s all-apps folder (it makes the key and links Drive it too).</p>`}</section>
+  <div class="sec-h">Drives from your iPhone</div><section class="card"><p style="margin:0">${S.me.driveHook ? 'On: your phone logs each drive when it joins and leaves the car’s Bluetooth.' : 'Your phone can log every drive by itself, from joining the car’s Bluetooth to leaving it. Drives outside a shift wait in the Logbook to be marked business or personal.'}</p><div class="btns"><button class="btn" data-act="hook">${S.me.driveHook ? 'Show how' : 'Set it up'}</button></div></section>
+  <div class="sec-h">AI assistants (MCP)</div><section class="card" id="asst"><p style="margin:0">Connect Claude, Muse or another assistant to log batches and ask about your week. Nothing in Drive it uses AI by itself.</p><div class="btns"><button class="btn" data-act="assistants">Show the address</button></div></section>
+  ${S.me.isOwner ? `<div class="sec-h">Backup</div><section class="card"><p style="margin:0">One file with every record and receipt photo. Keep a copy off the laptop.</p><div class="btns"><a class="btn" href="/api/admin/backup">Download a backup</a></div></section>` : ''}
+  <div class="sec-h">Your data</div><section class="card"><div class="btns" style="margin-top:0"><a class="btn" href="/api/me/export">Download everything</a><a class="btn" href="/api/logout">Sign out</a></div></section>`;
+  return h;
+}
+async function saveSetting(input) {
+  const path = input.dataset.s.split('.'), s = JSON.parse(JSON.stringify(S.settings || {}));
+  let v = input.type === 'checkbox' ? input.checked : input.value.trim();
+  if (input.dataset.money !== undefined) { v = v === '' ? 0 : cents(v); if (v == null) return $('#setErr').textContent = 'That’s an amount, like 12.50.'; }
+  else if (input.dataset.list !== undefined) { v = [...new Set(v.split(',').map(x => x.trim().slice(0, 40)).filter(Boolean))].slice(0, 8); if (!v.length) return $('#setErr').textContent = 'Name at least one app.'; s.platform = v[0]; }
+  else if (input.dataset.num !== undefined) { v = numOrNull(v); if (v == null || Number.isNaN(v) || v < 0) return $('#setErr').textContent = 'That’s a number.'; }
+  $('#setErr').textContent = '';
+  if (path.length === 2) { const base = D.settingsOf(s)[path[0]]; s[path[0]] = { ...base, ...(s[path[0]] || {}), [path[1]]: v }; } else s[path[0]] = v;
+  if (await save('settings/' + S.me.uid, s)) toast('Saved.');
+}
+async function showAssistants() {
+  const r = await fetch('/api/assistants').then(x => x.json()).catch(() => null), box = $('#asst'); if (!r || !box) return;
+  box.innerHTML = `<p style="margin:0">Give your assistant this address. It opens a Drive it sign-in to approve it.</p><code class="addr">${esc(r.url)}</code>
+    ${r.list.length ? `<div class="sec-h">Connected</div>${r.list.map(a => `<div class="row" style="cursor:default"><div class="t"><b>${esc(a.name)}</b><span>${a.kind === 'key' ? 'key' : 'signed in'}</span></div><button class="btn sm" data-rm-asst="${esc(a.id)}">Remove</button></div>`).join('')}` : ''}
+    <div class="sec-h">Ready-made routines</div>${r.prompts.map(p => `<details style="margin:6px 0"><summary><b>${esc(p.title)}</b> <span class="muted small">${esc(p.description)}</span></summary><p class="note">${esc(p.text)}</p></details>`).join('')}`;
+  box.querySelectorAll('[data-rm-asst]').forEach(b => b.onclick = async () => { await fetch('/api/assistants/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.dataset.rmAsst }) }); showAssistants(); });
+}
+
+// ---------- notifications ----------
+let swReg = null;
+const b64ToBytes = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); const b = atob(s + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function pushToggle() {
+  if (!swReg || !('PushManager' in window)) return toast(/iphone|ipad/i.test(navigator.userAgent) ? 'On iPhone, add Drive it to your Home Screen first (Share, Add to Home Screen).' : 'This browser can’t show notifications.');
+  const sub = await swReg.pushManager.getSubscription();
+  if (sub && Notification.permission === 'granted') {
+    await fetch('/api/push/unsubscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) }); await sub.unsubscribe(); toast('Notifications off.');
+  } else {
+    if (await Notification.requestPermission() !== 'granted') return toast('Notifications are blocked in this browser’s settings.');
+    const { key } = await (await fetch('/api/push/key')).json();
+    const s2 = sub || await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
+    const r = await fetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s2.toJSON()) });
+    toast(r.ok ? 'Notifications on.' : 'Couldn’t turn them on.');
+  }
+  paintPush();
+}
+async function paintPush() { const b = $('#pushBtn'); if (!b || !swReg) return; const sub = await swReg.pushManager?.getSubscription().catch(() => null); b.textContent = sub && Notification.permission === 'granted' ? 'Turn off' : 'Turn on'; }
+
+// ---------- drawing ----------
+function render() {
+  const m = $('#main'); if (!S.me) return;
+  const focus = document.activeElement && document.activeElement.id && m.contains(document.activeElement) ? document.activeElement.id : null;
+  m.innerHTML = S.tab === 'today' ? viewToday() : S.tab === 'log' ? viewLog() : S.tab === 'money' ? viewMoney() : S.tab === 'car' ? viewCar() : viewMore();
+  document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === S.tab ? 'page' : 'false'));
+  const hd = m.querySelector('header.top');
+  if (hd) hd.insertAdjacentHTML('beforeend', S.tab === 'more' ? `<button class="icon-btn" data-act="back" aria-label="Close settings">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button>` : `<button class="icon-btn me noprint" data-act="more" aria-label="Settings"><span class="av">${esc((S.me.name || '?')[0].toUpperCase())}</span></button>`);
+  if (S.tab === 'more') { paintPush(); m.querySelectorAll('[data-s]').forEach(i => i.addEventListener('change', () => saveSetting(i))); }
+  if (focus && document.getElementById(focus)) document.getElementById(focus).focus();
+  dotify(m);
+  if (window.AppLinks && AppLinks.refresh) AppLinks.refresh();
+}
+let renderQueued = false;
+const later = () => { if (renderQueued) return; renderQueued = true; requestAnimationFrame(() => { renderQueued = false; if (!(S.tab === 'more' && document.activeElement && document.activeElement.matches('input,select'))) render(); }); };
+setInterval(() => { const t = $('#timer'), sh = openShift(); if (t && sh) t.textContent = dur((Date.now() - sh.start) / 3600e3); }, 15000);
+
+document.addEventListener('click', e => {
+  const lk = e.target.closest('button[data-look]'); if (lk) return setLook(lk.dataset.look);
+  const fd = e.target.closest('[data-found]'); if (fd) { fd.disabled = true; return markFound(fd.dataset.found, fd.dataset.work === '1'); }
+  const mk = e.target.closest('[data-mark],[data-mark-day],[data-pay]');
+  if (mk && !mk.closest('.sheet')) {
+    if (mk.dataset.pay) return paySheet(S.pay.find(x => x.id === mk.dataset.pay));
+    if (mk.dataset.markDay) return markDrives(toSort().filter(g => D.dayOf(g.start) === mk.dataset.markDay).flatMap(g => g.drives.filter(d => WP().kinds[d.id] === 'unsorted')), 'business');
+    const g = groupOf(mk.dataset.id); if (g) markDrives(g.drives, mk.dataset.mark); return;
+  }
+  const t = e.target.closest('[data-tab],[data-act],[data-log],[data-year],[data-shift],[data-trip],[data-odo],[data-cost],[data-edit-batch],[data-drive]'); if (!t || t.closest('.sheet')) return;
+  if (t.dataset.tab) { if (t.dataset.tab !== 'more') S.from = t.dataset.tab; S.tab = t.dataset.tab; render(); scrollTo(0, 0); if ((S.tab === 'car') && S.me.homeLinked && !S.car) readCar(false); return; }
+  if (t.dataset.log) { S.logView = t.dataset.log; return render(); }
+  if (t.dataset.year) { S.year = +t.dataset.year; return render(); }
+  if (t.dataset.shift) return shiftSheet(WP().periods.find(x => x.id === t.dataset.shift));
+  if (t.dataset.drive) return driveSheet(S.drives.find(x => x.id === t.dataset.drive));
+  if (t.dataset.trip) return tripSheet(S.trips.find(x => x.id === t.dataset.trip));
+  if (t.dataset.odo) return odoSheet(S.odo.find(x => x.id === t.dataset.odo));
+  if (t.dataset.cost) return costSheet(S.costs.find(x => x.id === t.dataset.cost));
+  if (t.dataset.editBatch) return batchSheet(S.batches.find(x => x.id === t.dataset.editBatch));
+  const a = t.dataset.act;
+  if (a === 'add') return addSheet();
+  if (a === 'more') { S.tab = 'more'; render(); return scrollTo(0, 0); }
+  if (a === 'back') { S.tab = S.from || 'today'; render(); return scrollTo(0, 0); }
+  if (a === 'batch') return batchSheet(null, null);
+  if (a === 'pay') return paySheet();
+  if (a === 'paysync') { t.disabled = true; return fetch('/api/pay/from-budget', { method: 'POST' }).then(r => r.json()).then(async r => { if (r.error) return toast(r.error); S.me.paySync = Date.now(); const f = await fetch('/api/found').then(x => x.json()).catch(() => null); if (f && f.found) S.me.found = f.found;
+    const n = (r.added || []).length, c = ((r.costs || {}).added || []).length; toast(n || c ? [n ? `${n} deposit${n === 1 ? '' : 's'}` : '', c ? `${c} fill-up${c === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ') + ' added.' : 'Nothing new.'); render(); }).catch(() => toast('Budget it didn’t answer.')); }
+  if (a === 'day') { const p = WP().periods.filter(x => D.dayOf(x.start) === today()).pop(); return p ? workSheet(p) : null; }
+  if (a === 'check') return checkSheet();
+  if (a === 'gas') return costSheet(null, 'gas');
+  if (a === 'cost') return costPick();
+  if (a === 'costs') { S.tab = 'car'; render(); return scrollTo(0, 0); }
+  if (a && a.startsWith('kind:')) return costSheet(null, a.slice(5));
+  if (a && a.startsWith('bill:')) return addBill(a.slice(5));
+  if (a === 'trip') return tripSheet();
+  if (a === 'odo') return odoSheet();
+  if (a === 'drives') { S.tab = 'log'; S.logView = 'drives'; render(); return scrollTo(0, 0); }
+  if (a === 'week') { S.tab = 'log'; S.logView = 'shifts'; return render(); }
+  if (a === 'settings') { S.tab = 'more'; render(); const e = document.getElementById('cv'); if (e) e.scrollIntoView({ block: 'center' }); return; }
+  if (a === 'readcar') return readCar(true).then(c => { if (S.tab === 'more') toast(c && c.km ? `The car says ${km(c.km)}.` : (c && c.error) || 'The car didn’t answer.'); });
+  if (a === 'push') return pushToggle();
+  if (a === 'hook') return hookSheet();
+  if (a === 'assistants') return showAssistants();
+  if (a === 'print') return window.print();
+  if (a && a.startsWith('care:')) return careDone(a.slice(5));
+  if (a && a.startsWith('tab:')) { S.tab = a.slice(4); return render(); }
+});
+
+// ---------- start ----------
+(async () => {
+  try {
+    const user = await claude.use('user'); S.db = await claude.use('db');
+    const id = await user.id(); const me = await fetch('/api/me').then(r => r.json()).catch(() => ({ uid: id, name: '', version: '' }));
+    S.me = { uid: id, name: me.name || '', version: me.version || '', homeLinked: !!me.homeLinked, isOwner: !!me.isOwner, driveHook: !!me.driveHook, budgetLinked: !!me.budgetLinked, paySync: me.paySync || null, found: Array.isArray(me.found) ? me.found : [] };
+  } catch (e) { $('#main').innerHTML = `<div class="loading">Couldn’t open Drive it. ${esc(e.message || '')}<br><a href="/login">Sign in</a></div>`; return; }
+  const need = ['shifts', 'batches', 'costs', 'trips', 'odo', 'drives', 'pay'];
+  for (const name of need) S.db.collection(name).onSnapshot(snap => { S[name] = snap.docs.map(d => ({ ...d.data(), id: d.id })); S.loaded.add(name); if (S.loaded.size >= need.length) later(); });
+  S.db.doc('settings/' + S.me.uid).onSnapshot(snap => { S.settings = snap.exists ? snap.data() : {}; S.loaded.add('settings'); later(); });
+  if (S.me.homeLinked) readCar(false);
+  const q = new URLSearchParams(location.search).get('do');
+  if (q) { history.replaceState(null, '', '/'); const go = () => { if (S.loaded.size < 7) return setTimeout(go, 200); if (q === 'batch') batchSheet(null, null); if (q === 'gas') costSheet(null, 'gas'); if (q === 'check') checkSheet(); }; go(); }
+  if ('serviceWorker' in navigator) try { swReg = await navigator.serviceWorker.register('/sw.js'); } catch {}
+  addEventListener('hs-offline', () => { const p = $('#netpill'); p.hidden = false; p.textContent = 'Offline: changes are kept and sent when the laptop answers'; });
+  addEventListener('hs-online', () => { $('#netpill').hidden = true; });
+})();
+</script>
+</body>
+</html>
