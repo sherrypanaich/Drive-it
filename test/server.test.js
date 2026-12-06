@@ -401,6 +401,16 @@ test('the same add sent twice by an assistant is saved once', async () => {
   r = await tool(key, 'add_cost', { kind: 'gas', amount: 50, date: '2027-04-31' }); assert.ok(r.isError);
   r = await tool(key, 'add_cost', { kind: 'gas', amount: 50, date: '2027-04-31' }); assert.ok(r.isError, 'still the date error, not "already added"');
 });
+test('the year for taxes, asked in a new year with nothing in it yet, points at last year', async () => {
+  assert.match(cli(['add-user', 'Yara'], 'yara-password\n'), /Added/);
+  const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Yara']))[1], y = new Date().getFullYear();
+  let r = await tool(key, 'year_summary'); assert.doesNotMatch(r.text, /For last year/, 'nothing anywhere: no hint');
+  r = await tool(key, 'add_pay', { amount: 310.25, date: (y - 1) + '-12-15' }); assert.strictEqual(r.isError, false, r.text);
+  r = await tool(key, 'year_summary'); assert.match(r.text, new RegExp('Nothing is logged in ' + y + ' yet\\. For last year’s taxes, ask for ' + (y - 1) + '\\.'));
+  r = await tool(key, 'year_summary', { year: y - 1 }); assert.match(r.text, /310\.25/); assert.doesNotMatch(r.text, /For last year/);
+  r = await tool(key, 'add_pay', { amount: 50, date: y + '-01-02' }); assert.strictEqual(r.isError, false, r.text);
+  r = await tool(key, 'year_summary'); assert.doesNotMatch(r.text, /For last year/, 'this year has something now');
+});
 test('a backup file can be made on the laptop and holds the data', async () => {
   const file = path.join(DIR, 'copy.zip');
   const out = cli(['backup', file]); assert.ok(fs.existsSync(file), out); assert.ok(fs.statSync(file).size > 200);

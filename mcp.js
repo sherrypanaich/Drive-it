@@ -513,6 +513,8 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
           ...r.lines.map(l => `- ${l.name}: paid ${cad(l.paid)}, counts ${cad(l.claim)}${l.capped ? ' (capped by the CRA limit)' : ''}`),
           r.cca.claim ? `- CCA (Class ${r.cca.cls}): ${cad(r.cca.claim)}` : '- CCA: none (no car value in Settings, or the car is leased)',
           `Expenses ${cad(r.expenses)}, net income ${cad(r.net)}. CPP about ${cad(r.cpp)}, income tax set-aside ${cad(r.tax)}.`];
+        // asked with no year in the first weeks of a new year (tax time): this year is still empty, so point at the one that isn't
+        if (a.year == null && !r.income && !r.km.business) { const p = D.yearSummary(y - 1, all(uid), h.settingsFor(uid)); if (p.income || p.km.business) lines.push(`Nothing is logged in ${y} yet. For last year’s taxes, ask for ${y - 1}.`); }
         return { text: lines.join('\n'), data: r };
       } },
     { name: 'mileage_log', title: 'The CRA logbook', annotations: { readOnlyHint: true },
