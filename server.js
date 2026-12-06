@@ -26,7 +26,7 @@ const PUSH_ALLOW = (process.env.PUSH_ALLOW || '').split(',').map(x => { try { re
 const D = require('./drive');
 const { sessionKey, sessionGet, sessionDrop, migrateSessions, slideSession } = require('./accounts');
 
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const STARTED = Date.now();
 
 // Optional settings file next to this one: KEY=value per line (see drive-it.env.example).
@@ -251,7 +251,10 @@ async function cli([cmd, ...rest]) {
     const app = cmd.endsWith('home') ? 'Home it' : 'Budget it';
     if (!name) return console.log(`Usage: APP_URL=http://localhost:${app === 'Home it' ? 8100 : 8090} APP_KEY=... node server.js ${cmd} NAME`);
     const job = { cmd, name, url: process.env.APP_URL || '', key: process.env.APP_KEY || '' };
-    if (cmd.startsWith('link') && (!/^https?:\/\//.test(job.url) || !job.key)) return console.log(`Set APP_URL (${app}’s address) and APP_KEY (a key from \`node server.js mcp-key NAME\` in ${app}).`);
+    // The key can come on standard input, so it never sits on a command line that other programs on the computer
+    // could read (./apps link sends it that way). APP_KEY still works.
+    if (cmd.startsWith('link') && /^https?:\/\//.test(job.url) && !job.key) job.key = (await ask(`${app} key (from "node server.js mcp-key NAME" in ${app}): `)).trim();
+    if (cmd.startsWith('link') && (!/^https?:\/\//.test(job.url) || !job.key)) return console.log(`Set APP_URL (${app}’s address) and APP_KEY (a key from \`node server.js mcp-key NAME\` in ${app}), or type the key when asked.`);
     const answer = await askServer(job); if (answer && answer.text) return console.log(answer.text);
     const r = localCommand(job); flushDb(); return console.log(r.text);
   }
@@ -1071,14 +1074,20 @@ async function askBudget(uid, tool, args = {}) {
 // the words a deposit from each app carries on a bank statement (Instacart pays as Maplebear, its company name)
 const PAY_WORDS = { instacart: ['instacart', 'maplebear'], 'uber eats': ['uber'], uber: ['uber'], doordash: ['doordash'], skipthedishes: ['skipthedishes', 'skip the dishes'], skip: ['skipthedishes', 'skip the dishes'] };
 const payWords = app => PAY_WORDS[String(app).toLowerCase().trim()] || [String(app).toLowerCase().trim()];
-// Budget it's lines: "id | 2027-03-14 | MAPLEBEAR INC | $412.50 | Income | pending"
+// Budget it's lines: `id | 2027-03-14 | "MAPLEBEAR INC" | $412.50 | Income | pending`. The name comes in quotes (it is
+// the bank's text, written so it can't be mistaken for anything else); they come off here, so a cost's place reads
+// PETRO-CANADA 1234 and not "PETRO-CANADA 1234". A name can hold " | " itself, so the amount is found from the right:
+// it is the first field after the name that reads as money.
+const unquote = v => { const t = String(v).trim(); if (!/^".*"$/s.test(t)) return t; try { return String(JSON.parse(t)).trim(); } catch { return t.slice(1, -1).trim(); } };
 function budgetTxns(text) {
   const out = [];
   for (const line of String(text).split('\n')) {
     const f = line.split(' | '); if (f.length < 4 || !/^\d{4}-\d{2}-\d{2}$/.test(f[1])) continue;
-    const m = f[3].trim().match(/^(-?)\$([\d,]+\.\d{2})$/); if (!m) continue;
+    let at = 3, m = null;
+    for (; at < f.length; at++) { m = f[at].trim().match(/^(-?)\$([\d,]+\.\d{2})(?: \(.*\))?$/); if (m) break; }
+    if (!m) continue;
     const amount = Math.round(Number(m[2].replace(/,/g, '')) * 100) * (m[1] ? -1 : 1);
-    out.push({ id: f[0].trim(), date: f[1], name: f[2].trim(), amount, pending: f.slice(4).some(x => x.trim() === 'pending'), hidden: f.slice(4).some(x => x.startsWith('hidden')) });
+    out.push({ id: f[0].trim(), date: f[1], name: unquote(f.slice(2, at).join(' | ')), amount, pending: f.slice(at + 1).some(x => x.trim() === 'pending'), hidden: f.slice(at + 1).some(x => x.startsWith('hidden')) });
   }
   return out;
 }
@@ -1101,12 +1110,15 @@ async function payFromBudget(uid) {   // -> { added: [{ date, amount, platform }
   const costs = await costsFromBudget(uid);
   return { added, checked: found.size, costs };
 }
-// Car costs in the bank: Budget it's Transport, Home & bills and Shopping charges, matched by name (drive.js costMatch).
+// Car costs in the bank: Budget it's Transport, Home & bills and Shopping charges (and the smaller categories inside them), matched by name (drive.js costMatch).
 // A sure one (a fill-up at a gas station) is added as a cost by itself; the rest wait in "Found in your bank" for one
 // tap, Work or Not work. Each charge is looked at once. Charges from before business driving started are left alone.
 async function costsFromBudget(uid) {   // -> { added: [{ date, amount, kind }], waiting }
   const s = settingsFor(uid), from = s.car && s.car.businessStart || '', found = new Map();
-  for (const category of ['transport', 'home', 'shopping']) {
+  // Budget it files most car costs in a smaller category inside a main one (Gas, Parking and Car care inside Transport;
+  // Insurance and Phone & internet inside Home & bills), and asking for a main one doesn't always bring the smaller ones
+  // with it. So each is asked for by name; one this Budget it doesn't have is skipped.
+  for (const category of ['transport', 'gas', 'parking', 'carcare', 'home', 'insurance', 'phone', 'shopping']) {
     let text = ''; try { text = await askBudget(uid, 'list_transactions', { category, limit: 200 }); } catch (e) { if (e.code !== 'budget') throw e; continue; }
     for (const x of budgetTxns(text)) {
       if (!(x.amount < 0) || x.pending || x.hidden || (from && x.date < from) || found.has(x.id)) continue;
@@ -1175,26 +1187,56 @@ async function driveHook(req, res, token, event) {
   const uid = hookOwner(token);
   if (!uid) return send(res, 404, { error: 'not found' });
   if (event !== 'on' && event !== 'off') return send(res, 400, { error: 'Add ?event=on (joined the car) or ?event=off (left it).' });
-  const now = Date.now(), mine = recordsOf(uid), open = D.live(mine.drives).filter(d => d.end == null).sort((a, b) => b.start - a.start)[0];
+  const now = Date.now();
   const odo = async () => { if (!homeLink(uid)) return null; try { return (await carReading(uid, 0)).km; } catch { return null; } };
-  if (event === 'on') {
-    if (open && now - open.start < 12 * 3600e3) return send(res, 200, { ok: true, said: 'Already driving.' });
-    const ops = [];
-    if (open) ops.push({ op: 'update', path: 'drives/' + open.id, data: { end: open.start } });   // a drive that never heard "off"
-    const id = newId(), km = await odo(), shift = openShift(uid);
-    ops.push({ op: 'set', path: 'drives/' + id, data: { start: now, end: null, ...(km != null ? { odoStart: km } : {}), ...(shift ? { shiftId: shift.id, kind: 'business' } : {}) } });
-    const r = saveFor(uid, ops); if (r.status !== 200) return send(res, r.status, r.body);
-    return send(res, 200, { ok: true, said: shift ? 'Drive added to your shift.' : 'Drive started.' });
-  }
-  if (!open) return send(res, 200, { ok: true, said: 'No drive was running.' });
-  const km = await odo(), patch = { end: now };
-  if (km != null && (open.odoStart == null || km >= open.odoStart)) patch.odoEnd = km;
-  if (patch.odoEnd != null && open.odoStart != null) patch.km = Math.round((patch.odoEnd - open.odoStart) * 10) / 10;
-  const shift = open.shiftId ? null : openShift(uid);
-  if (shift) { patch.shiftId = shift.id; patch.kind = 'business'; }
-  const r = saveFor(uid, [{ op: 'update', path: 'drives/' + open.id, data: patch }]);
-  if (r.status !== 200) return send(res, r.status, r.body);
-  return send(res, 200, { ok: true, said: patch.km != null ? `Drive saved: ${patch.km} km.` : 'Drive saved.' });
+  // The odometer is asked of Home it, which can take seconds. A phone that calls twice in that time (a Shortcut that
+  // runs again, Bluetooth dropping and coming back) must not end up with two drives, so the drive that is running is
+  // looked up again after the answer, and one call per person is worked on at a time.
+  const running = () => D.live(recordsOf(uid).drives).filter(d => d.end == null).sort((a, b) => b.start - a.start);
+  const turn = (hookTurn.get(uid) || Promise.resolve()).catch(() => {}).then(async () => {
+    const open = running()[0];
+    if (event === 'on') {
+      if (open && now - open.start < 12 * 3600e3) return send(res, 200, { ok: true, said: 'Already driving.' });
+      const km = await odo(), still = running(), shift = openShift(uid), ops = [];
+      if (still[0] && now - still[0].start < 12 * 3600e3) return send(res, 200, { ok: true, said: 'Already driving.' });
+      for (const d of still) ops.push({ op: 'update', path: 'drives/' + d.id, data: { end: d.start } });   // a drive that never heard "off"
+      const id = newId();
+      ops.push({ op: 'set', path: 'drives/' + id, data: { start: now, end: null, ...(km != null ? { odoStart: km } : {}), ...(shift ? { shiftId: shift.id, kind: 'business' } : {}) } });
+      const r = saveFor(uid, ops); if (r.status !== 200) return send(res, r.status, r.body);
+      return send(res, 200, { ok: true, said: shift ? 'Drive added to your shift.' : 'Drive started.' });
+    }
+    if (!open) return send(res, 200, { ok: true, said: 'No drive was running.' });
+    const km = await odo(), cur = running().find(d => d.id === open.id);
+    if (!cur) return send(res, 200, { ok: true, said: 'No drive was running.' });   // ended by another call meanwhile
+    const patch = { end: now };
+    if (km != null && (cur.odoStart == null || km >= cur.odoStart)) patch.odoEnd = km;
+    if (patch.odoEnd != null && cur.odoStart != null) patch.km = Math.round((patch.odoEnd - cur.odoStart) * 10) / 10;
+    const shift = cur.shiftId ? null : openShift(uid);
+    if (shift) { patch.shiftId = shift.id; patch.kind = 'business'; }
+    const r = saveFor(uid, [{ op: 'update', path: 'drives/' + cur.id, data: patch }]);
+    if (r.status !== 200) return send(res, r.status, r.body);
+    if (homeLink(uid)) for (const wait of ODO_AGAIN) setTimeout(() => odoAgain(uid, cur.id).catch(() => {}), wait).unref();
+    return send(res, 200, { ok: true, said: patch.km != null ? `Drive saved: ${patch.km} km.` : 'Drive saved.' });
+  });
+  hookTurn.set(uid, turn); turn.finally(() => { if (hookTurn.get(uid) === turn) hookTurn.delete(uid); }).catch(() => {});
+  return turn;
+}
+const hookTurn = new Map();   // uid -> the call being worked on
+// The car tells Hyundai its odometer when it is switched off, and that can reach Home it a few minutes after the
+// phone has left the car. So the reading at the end of a drive is asked for again a little later: if it went up and
+// no other drive has started since (the car can't have moved), the drive's end reading and km are corrected.
+const ODO_AGAIN = String(process.env.ODO_AGAIN_MINUTES || '4,12').split(',').map(x => Number(x) * 60e3).filter(x => x > 0 && x <= 3600e3).slice(0, 4);
+async function odoAgain(uid, id) {
+  if (!userOf(uid) || !homeLink(uid)) return false;
+  const before = db.docs['drives/' + id]; if (!before || before.by !== uid || before.deletedAt || before.end == null) return false;
+  const later = d => d && d.by === uid && !d.deletedAt && d.start > before.start;
+  if (Object.entries(db.docs).some(([k, d]) => k.startsWith('drives/') && later(d))) return false;
+  let km; try { km = (await carReading(uid, 0)).km; } catch { return false; }
+  const d = db.docs['drives/' + id]; if (!d || d.by !== uid || d.deletedAt || d.end == null) return false;
+  if (Object.entries(db.docs).some(([k, x]) => k.startsWith('drives/') && later(x))) return false;
+  if (!(km > (d.odoEnd ?? d.odoStart ?? Infinity)) || km - (d.odoStart ?? km) > 2000) return false;   // only ever up, and never from a reading that makes no sense
+  const patch = { odoEnd: km }; if (d.odoStart != null) patch.km = Math.round((km - d.odoStart) * 10) / 10;
+  return saveFor(uid, [{ op: 'update', path: 'drives/' + id, data: patch }]).status === 200;
 }
 
 // ---------- reminders, checked every 10 minutes ----------
@@ -1213,8 +1255,9 @@ async function reminders(now = new Date()) {
     // Monday morning: how last week went
     if (now.getDay() === 1 && hour >= 9) {
       const w = D.weekSummary(all, s, D.addDays(day, -7), cpk);
-      if (w.shifts && remindedKey(uid, 'week-' + w.start)) say.push({ title: `Last week: ${cad(w.earned)}`, tag: 'week',
-        body: `${w.shifts} shift${w.shifts === 1 ? '' : 's'}, ${w.hours.toFixed(1)} h, ${w.km} km. After gas and wear ${w.perHour != null ? cad(w.perHour) + ' an hour' : cad(w.net)}. Set aside ${cad(w.setAside)} for tax.` });
+      // a week counts when anything happened in it: batches, business drives the phone logged, or pay that came in
+      if ((w.shifts || w.drives || w.earned) && remindedKey(uid, 'week-' + w.start)) say.push({ title: `Last week: ${cad(w.earned)}`, tag: 'week',
+        body: `${w.shifts ? `${w.shifts} work period${w.shifts === 1 ? '' : 's'}, ` : ''}${w.hours.toFixed(1)} h, ${w.km} km. After gas and wear ${w.perHour != null ? cad(w.perHour) + ' an hour' : cad(w.net)}. Set aside ${cad(w.setAside)} for tax.` });
     }
     // the odometer at the turn of the year: CRA asks for both readings
     if (day.slice(5) === '12-31' && hour >= 18 && remindedKey(uid, 'odo-end-' + day.slice(0, 4))) say.push({ title: 'Year-end odometer', body: 'Read the odometer tonight (or open Drive it and tap Read from car). The CRA logbook needs it.', tag: 'odo' });
@@ -1226,7 +1269,7 @@ async function reminders(now = new Date()) {
     const odo = D.latestOdo(all);
     for (const m of D.maintenance(s, odo && odo.km)) if (m.state === 'due' && remindedKey(uid, `care-${m.key}-${m.due}`)) say.push({ title: `${m.name} due`, body: `${m.name} was due at ${Math.round(m.due).toLocaleString('en-CA')} km. Log it in Drive it when it’s done.`, tag: 'care-' + m.key });
     // the GST/HST line
-    const g = D.gstWatch(D.earningsOf(all), Date.now(), s.gstRegistered);
+    const g = D.gstWatch(D.earningsOf(all, s), Date.now(), s.gstRegistered);
     if ((g.state === 'near' || g.state === 'over') && remindedKey(uid, 'gst-' + g.state + '-' + day.slice(0, 4))) say.push({ title: g.state === 'over' ? 'Over $30,000: register for GST/HST' : 'Close to $30,000 in sales',
       body: g.state === 'over' ? 'Your pay over four quarters passed $30,000. You have to register for GST/HST within 29 days. Open Drive it for what to do.' : `Your pay over four quarters is ${cad(g.total)}. At $30,000 you have to register for GST/HST.`, tag: 'gst' });
     for (const m of say) { await notify([uid], m).catch(e => console.error(e)); dirty = true; }
@@ -1509,7 +1552,7 @@ async function handle(req, res) {
   if (p === '/api/summary' && req.method === 'GET') {
     const y = +url.searchParams.get('year') || new Date().getFullYear();
     const all = recordsOf(uid), s = settingsFor(uid);
-    return send(res, 200, { year: y, summary: D.yearSummary(y, all, s), gst: D.gstWatch(D.earningsOf(all), Date.now(), s.gstRegistered) });
+    return send(res, 200, { year: y, summary: D.yearSummary(y, all, s), gst: D.gstWatch(D.earningsOf(all, s), Date.now(), s.gstRegistered) });
   }
   const csv = p.match(/^\/api\/export\/(log|costs|batches)-(\d{4})\.csv$/);
   if (csv) {

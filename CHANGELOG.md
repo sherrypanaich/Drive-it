@@ -1,5 +1,25 @@
 # What's new in Drive it
 
+## v1.0.1 · December 6, 2026
+
+**Numbers you can trust.** A pass over how Drive it counts pay, reads the bank and logs drives, with the mistakes found fixed.
+
+### Fixed
+- **Gas, insurance, parking and car care are picked up from the bank.** Budget it files these in smaller categories (Gas inside Transport, Insurance inside Home & bills), and Drive it only asked for the big ones, so almost no car cost was ever found. It now asks for each.
+- **Pay is counted once.** A batch you added and the weekly deposit that paid for it used to both count as income, which doubled the tax to set aside and could set off the $30,000 GST/HST warning early. A batch now counts only until its deposit shows up (a deposit on the batch’s day or in the 10 days after it). Deposits from your other apps always count.
+- **Names from the bank have no quote marks.** A fill-up read `"PETRO-CANADA 1234"` with the quotes; a charge with a second currency or a bar in its name is read correctly too.
+- **One drive, not two, when the phone calls twice.** If the Shortcut ran twice in the few seconds the odometer takes to answer, two drives started and one never ended.
+- **The odometer is read again after a drive.** The car reports to Hyundai when it is switched off, which can be a few minutes after your phone has left it, so a drive could be saved as 0 km. Drive it asks again 4 and 12 minutes later and corrects the end reading and the km, as long as no other drive has started.
+- **The Monday summary comes without batches.** It was only sent in weeks with batches; it now comes when there were drives or pay too.
+- **Sorting a trip again through an assistant undoes the old sort.** A drive that had been put in the logbook with a where and why kept counting as business after it was marked personal. The logbook row now goes with it, and a trip of several drives goes in the logbook whole, with all its km.
+- **A business drive keeps its km when its logbook row is deleted.** They used to drop out of the year.
+- **“What needs me” mentions the missing odometer reading** in a year with drives or pay but no batches.
+
+### Security
+- **The key to Home it or Budget it can be typed in instead of written on the command line.** `link-home` and `link-budget` ask for it when `APP_KEY` isn’t set, so it doesn’t sit where other programs on the computer could read it. Home it’s `apps link` sends it that way and now links Drive it to Budget it too.
+
+For anyone running their own: `ODO_AGAIN_MINUTES` in drive-it.env changes when the odometer is read again after a drive (default `4,12`).
+
 ## v1.0.0 · December 4, 2026
 
 **The first Drive it: a logbook that keeps itself, what a day of driving really paid, and the year's numbers for tax time.** Made for delivery driving in Ontario with your own car.
