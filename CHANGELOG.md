@@ -12,6 +12,9 @@
 - **Pop-ups on a laptop lose the drag handle.** The small bar at the top of a pop-up is for dragging it down on a phone. On a laptop it is gone, the same as in Split it and Budget it.
 - **Cost choices fill their rows.** The choices under Add a cost run edge to edge, so the last one is no longer left alone at the side.
 
+### Fixed
+- **A short window keeps every tab.** With the phone on its side, or a laptop window that is short or zoomed in, the side bar ran off the bottom and Costs and Settings could not be reached. The bar now tightens to fit, and scrolls if it still cannot.
+
 ## v1.1.0 · December 6, 2026
 
 **Settings that match your other apps, and a shorter Taxes page.**

@@ -37,3 +37,10 @@ test('a long explanation sits under its box as one line, never inside the label'
 test('a pop-up on a laptop has no drag handle, as in Split it and Budget it', () => {
   assert.match(css, /@media \(min-width:760px\)\{\.sheet \.grab\{display:none\}\}/);
 });
+
+test('a short window keeps every tab in reach: the side bar tightens, drops the logo and scrolls as a last resort', () => {
+  const short = css.slice(css.indexOf('@media (min-width:760px) and (max-height:560px){'));
+  assert.ok(short.includes("nav.tabs .in2 button.tab{flex:0 1 64px;min-height:40px;padding-block:2px}"));
+  assert.ok(short.includes('{overflow-y:auto;scrollbar-width:none}'));
+  assert.ok(short.includes("@media (min-width:760px) and (max-height:480px){nav.tabs .in2 .brand{display:none}"));
+});
