@@ -385,6 +385,22 @@ test('a day that is not on the calendar is refused, in the app and for an assist
     const r = await tool(key, name, args); assert.ok(r.isError, name); assert.match(r.text, /Dates are a real day as YYYY-MM-DD/, name);
   }
 });
+test('the same add sent twice by an assistant is saved once', async () => {
+  // an assistant that didn't get its answer sends the call again: the batch, pay, cost or trip used to be saved twice
+  const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ana']))[1];
+  const count = async col => (await ana.col(col)).data.docs.length;
+  for (const [name, col, args] of [['log_batch', 'batches', { store: 'Retry Mart', pay: 11.11, km: 3, minutes: 20 }], ['add_pay', 'pay', { amount: 222.22, date: '2027-03-02' }],
+    ['add_cost', 'costs', { kind: 'parking', amount: 4.44, date: '2027-03-03' }], ['add_trip', 'trips', { date: '2027-03-04', to: 'Depot', reason: 'Bags', km: 6 }]]) {
+    const n = await count(col);
+    let r = await tool(key, name, args); assert.strictEqual(r.isError, false, name + ': ' + r.text); assert.strictEqual(await count(col), n + 1, name);
+    r = await tool(key, name, args); assert.match(r.text, /^Already added a moment ago: .*Nothing new was added/, name); assert.strictEqual(await count(col), n + 1, name + ' again');
+    r = await tool(key, name, { ...args, again: true }); assert.doesNotMatch(r.text, /Already added/, name); assert.strictEqual(await count(col), n + 2, name + ' with again: true');
+  }
+  // something different is not a retry, and a call that failed doesn't count as added
+  let r = await tool(key, 'add_pay', { amount: 222.23, date: '2027-03-02' }); assert.doesNotMatch(r.text, /Already added/);
+  r = await tool(key, 'add_cost', { kind: 'gas', amount: 50, date: '2027-04-31' }); assert.ok(r.isError);
+  r = await tool(key, 'add_cost', { kind: 'gas', amount: 50, date: '2027-04-31' }); assert.ok(r.isError, 'still the date error, not "already added"');
+});
 test('a backup file can be made on the laptop and holds the data', async () => {
   const file = path.join(DIR, 'copy.zip');
   const out = cli(['backup', file]); assert.ok(fs.existsSync(file), out); assert.ok(fs.statSync(file).size > 200);

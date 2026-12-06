@@ -572,6 +572,19 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
   const toolList = () => tools.map(({ run, confirm, ...t }) => t);
   const promptList = () => prompts.map(({ text, ...p }) => p);
   const promptGet = name => { const p = prompts.find(x => x.name === name); return p ? { description: p.description, messages: [{ role: 'user', content: { type: 'text', text: p.text } }] } : null; };
+  // The same "add" sent again within 2 minutes is a retry, not a second one: an assistant that didn't get its answer
+  // sends the call again, and the batch, pay, cost or trip used to be saved twice (and counted twice in the week, the
+  // year and the tax lines). again: true says it really is a second one.
+  const SAME_MS = 2 * 60e3, low = v => String(v ?? '').trim().toLowerCase();
+  const SAME = {
+    log_batch: a => ({ key: [low(a.store), a.pay, a.tip ?? 0, a.km ?? '', a.minutes ?? '', a.items ?? '', low(a.time)], what: `${String(a.store || 'a batch').trim().slice(0, 80)}, $${Number(a.pay).toFixed(2)}` }),
+    add_pay: a => ({ key: [a.amount, a.tips ?? '', low(a.date), low(a.app), low(a.note)], what: `pay of $${Number(a.amount).toFixed(2)}` }),
+    add_cost: a => ({ key: [low(a.kind), a.amount, low(a.date), a.litres ?? '', a.odometer ?? '', low(a.place)], what: `${low(a.kind)} $${Number(a.amount).toFixed(2)}` }),
+    add_trip: a => ({ key: [low(a.date), low(a.to), low(a.reason), a.km], what: `${a.km} km to ${String(a.to || '').slice(0, 120)}` })
+  };
+  for (const t of tools) if (SAME[t.name]) t.inputSchema.properties.again = { type: 'boolean', description: 'Only when the person says this really is a second one, the same as one just added.' };
+  const added = new Map();   // hash of person, tool and arguments -> when
+
   // Runs one tool. -> the tools/call result (without resultType, which only the new revision has), or null for a tool that doesn't exist
   async function callTool(uid, params, caller) {
     const t = tools.find(x => x.name === params.name);
@@ -585,7 +598,10 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         if (types.includes('string') && !types.includes('object') && !types.includes('array') && !types.includes('boolean') && (typeof v === 'object' || typeof v === 'boolean')) throw new Error(`${k} has to be text.`);
         if ((types.includes('number') || types.includes('integer')) && types.length === 1 && (typeof v === 'object' || typeof v === 'boolean')) throw new Error(`${k} has to be a number.`);
       }
+      const same = SAME[t.name] && SAME[t.name](args), k = same && sha(JSON.stringify([uid, t.name, same.key])), was = k && added.get(k);
+      if (was && Date.now() - was < SAME_MS && args.again !== true) return { content: [{ type: 'text', text: `Already added a moment ago: ${same.what}. Nothing new was added. If the person really means a second one, call it again with again: true.` }] };
       const r = await t.run(uid, args, { caller }), text = typeof r === 'string' ? r : r.text;
+      if (k) { for (const [x, at] of added) if (Date.now() - at >= SAME_MS) added.delete(x); added.set(k, Date.now()); }
       return { content: [{ type: 'text', text }], ...(r && r.data ? { structuredContent: r.data } : {}) };
     }
     catch (e) { return { content: [{ type: 'text', text: e.message }], isError: true }; }

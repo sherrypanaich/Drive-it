@@ -10,6 +10,7 @@
 - **Pay per hour by store.** A batch logged without its minutes added its pay to the store's hourly figure and no time: two $20 batches, one of them timed at an hour, read as $40 an hour. Per hour and per km now use only the batches that have a time or a distance.
 - **Gas per km counts every fill-up.** A fill-up saved without its odometer reading was left out of the gas cost per km, so driving looked cheaper than it was. Its money now counts when it falls between two fill-ups that have readings.
 - **February 30 is not a day.** A trip, a cost or pay dated on a day that doesn't exist (February 30, April 31) was saved and counted in the wrong week. It is now refused, in the app and from your assistant.
+- **An assistant's retry doesn't count twice.** When an assistant sent the same batch, pay, cost or trip again within two minutes (it does that when an answer is slow), it was saved twice and counted twice in the week, the year and the tax lines. The second one is now answered with "Already added a moment ago" and nothing is added. A real second one goes through when the assistant says so.
 
 ## v1.1.0 · December 6, 2026
 
