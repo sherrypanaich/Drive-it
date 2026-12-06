@@ -11,6 +11,7 @@
 - **Found charges in two lines.** A charge found in your bank takes two lines instead of four: the name and the amount, then the day with Not work and Work beside it, the same shape as a drive to sort. More of them fit on one screen.
 - **Pictures on Add.** Each choice on the Add sheet has a small picture beside its name (a pump for gas, a car for a drive, a dial for the odometer), so you find the one you want without reading.
 - **Total km reads cleanly.** The odometer readings sit on their own small line under Total km instead of wrapping in the middle of a bracket.
+- **Laptop columns start on one line.** On Home on a laptop, "Found in your bank" on the left sat lower than "Drives to sort" on the right. Both headings now start level.
 
 ## v1.0.0 · December 4, 2026
 
