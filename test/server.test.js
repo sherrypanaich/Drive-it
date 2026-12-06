@@ -407,6 +407,9 @@ test('a cost, trip or pay in a year that can’t be meant is refused', async () 
     const r = await tool(key, name, args); assert.ok(r.isError, name + ': ' + r.text); assert.match(r.text, /The year \d{4} doesn’t look right/, name);
   }
   const r = await tool(key, 'add_cost', { kind: 'parking', amount: 4.01, date: (y + 1) + '-01-05' }); assert.strictEqual(r.isError, false, r.text);   // next year is fine
+  // yes or no is true or false: the word "false" is read as no, anything else is refused
+  const m = await tool(key, 'mark_found', { id: 'nothing', work: 'maybe' }); assert.ok(m.isError); assert.match(m.text, /work has to be true or false/);
+  const g = await tool(key, 'add_cost', { kind: 'parking', amount: 4.01, date: (y + 1) + '-01-05', again: 'false' }); assert.match(g.text, /^Already added a moment ago/);
 });
 test('the year for taxes, asked in a new year with nothing in it yet, points at last year', async () => {
   assert.match(cli(['add-user', 'Yara'], 'yara-password\n'), /Added/);

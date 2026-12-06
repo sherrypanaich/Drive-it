@@ -14,6 +14,7 @@
 - **A personal errand in the middle of work is not work km.** When one drive in a work period came in without its km, the period's km were taken from the odometer at its first and last drive. A drive in between that you had marked personal was inside that span and counted as business km in the logbook. Its km now come off. A drive you marked business is counted once, not twice.
 - **The year for taxes, asked in January.** An assistant asking for your tax year with no year named got the new, still empty year. The answer now adds that last year is the one to ask for.
 - **A year that is a slip of the finger.** A cost, a trip or pay dated in 2062 or 0206 was saved and counted in a tax year nobody opens. A date before 2020 or more than a year ahead is now refused, with "The year 2062 doesn’t look right. Check the date."
+- **"False" means no.** A yes or no sent by an assistant as a word was misread: a bank charge marked work "true" was answered "Added as a cost" and left out. The words "true" and "false" are now read as meant and anything else is refused.
 
 ## v1.1.0 · December 6, 2026
 
