@@ -132,7 +132,12 @@ label.f small{font-weight:500;color:var(--ink-muted)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid2 label.f{margin-top:10px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 .switch{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.switch span{flex:1}.switch span small{display:block;color:var(--ink-muted);font-size:14px;line-height:20px}
-.switch input{width:48px;height:28px;accent-color:var(--glow)}
+.switch input{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:32px;margin:0;border-radius:999px;border:2px solid var(--line-strong);background:var(--surface-200);position:relative;cursor:pointer;transition:background .2s,border-color .2s}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--ink-muted);transition:transform .2s,background .2s}
+.switch input:checked{background:var(--glow);border-color:var(--glow)}.switch input:checked::after{transform:translateX(20px);background:var(--on-glow)}
+.switch input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.grid2+.switch{margin-top:14px}.switch+label.f{margin-top:4px}.card>.switch:first-child{border-top:0;padding-top:0}.card>.switch:last-child{padding-bottom:0}
+.hint{font-size:14px;line-height:20px;color:var(--ink-muted);margin:6px 0 0;text-wrap:pretty}
 .note{font-size:14px;line-height:20px;color:var(--ink-muted);margin:8px 0 0}
 .result{margin-top:14px;border-radius:16px;padding:14px;background:var(--surface-000)}
 .result .big{font-size:36px;line-height:40px}
@@ -952,9 +957,9 @@ function viewMore() {
   <div class="sec-h">Reminders</div><section class="card"><p style="margin:0" id="pushText">Your week on Monday, the odometer at New Year, car care and the GST/HST line.</p><div class="btns"><button class="btn" id="pushBtn" data-act="push">Turn on</button></div></section>
   <div class="sec-h">Your car</div><section class="card">
     <label class="f" for="cn">Name</label><input class="in" id="cn" data-s="car.name" value="${esc(s.car.name)}" maxlength="60">
-    <label class="f" for="bs">Business driving starts <small>your first shift, or the day you register</small></label><input class="in" id="bs" type="date" data-s="car.businessStart" value="${esc(s.car.businessStart)}">
+    <label class="f" for="bs">Business driving starts</label><input class="in" id="bs" type="date" data-s="car.businessStart" value="${esc(s.car.businessStart)}" aria-describedby="bsH"><p class="hint" id="bsH">Your first shift, or the day you register</p>
     <label class="f" for="cp">The car is</label><select class="in" id="cp" data-s="car.paid"><option value="owned" ${s.car.paid === 'owned' ? 'selected' : ''}>Paid off</option><option value="loan" ${s.car.paid === 'loan' ? 'selected' : ''}>On a loan (add interest as a cost)</option><option value="lease" ${s.car.paid === 'lease' ? 'selected' : ''}>Leased (add lease payments as a cost)</option></select>
-    <label class="f" for="cv">Value when business driving starts ($) <small>for depreciation; the lower of what you paid and what it’s worth then</small></label><input class="in" id="cv" inputmode="decimal" data-s="car.value" data-money value="${esc(dollars(s.car.value || null))}">
+    <label class="f" for="cv">Value when business driving starts ($)</label><input class="in" id="cv" inputmode="decimal" data-s="car.value" data-money value="${esc(dollars(s.car.value || null))}" aria-describedby="cvH"><p class="hint" id="cvH">For depreciation. The lower of what you paid and what it’s worth then</p>
   </section>
   <div class="sec-h">Real pay</div><section class="card">
     <div class="grid2"><div><label class="f" for="lp">Litres / 100 km</label><input class="in" id="lp" inputmode="decimal" data-s="lPer100" data-num value="${esc(s.lPer100)}"></div><div><label class="f" for="gp">Gas price (¢/L)</label><input class="in" id="gp" inputmode="decimal" data-s="gasPrice" data-num value="${esc(s.gasPrice)}"></div></div>
@@ -968,8 +973,8 @@ function viewMore() {
   <div class="sec-h">Tax</div><section class="card">
     <div class="grid2"><div><label class="f" for="sa">Set aside for income tax (%)</label><input class="in" id="sa" inputmode="numeric" data-s="setAsidePct" data-num value="${esc(s.setAsidePct)}"></div><div><label class="f" for="ji">Job pay this year ($) <small>for CPP</small></label><input class="in" id="ji" inputmode="decimal" data-s="jobIncome" data-money value="${esc(dollars(s.jobIncome || null))}"></div></div>
     <label class="switch"><span>Registered for GST/HST<small>Turn on once you have a number</small></span><input type="checkbox" data-s="gstRegistered" ${s.gstRegistered ? 'checked' : ''}></label>
-    <label class="f" for="pf">Apps you drive for <small>with commas, like Instacart, Uber Eats, DoorDash</small></label><input class="in" id="pf" data-s="apps" data-list value="${esc((s.apps && s.apps.length ? s.apps : [s.platform]).join(', '))}" maxlength="160">
-    <label class="f" for="jm">One trip when a stop is up to (minutes) <small>drives closer together than this show as one trip</small></label><input class="in" id="jm" inputmode="numeric" data-s="joinMinutes" data-num value="${esc(s.joinMinutes)}">
+    <label class="f" for="pf">Apps you drive for</label><input class="in" id="pf" data-s="apps" data-list value="${esc((s.apps && s.apps.length ? s.apps : [s.platform]).join(', '))}" maxlength="160" aria-describedby="pfH"><p class="hint" id="pfH">With commas, like Instacart, Uber Eats, DoorDash</p>
+    <label class="f" for="jm">One trip when a stop is up to (minutes)</label><input class="in" id="jm" inputmode="numeric" data-s="joinMinutes" data-num value="${esc(s.joinMinutes)}" aria-describedby="jmH"><p class="hint" id="jmH">Drives closer together than this show as one trip</p>
   </section>
   <div class="sec-h">Car care every (km)</div><section class="card"><div class="grid2">
     ${[['oilEvery', 'Oil change'], ['rotateEvery', 'Tire rotation'], ['cabinEvery', 'Cabin filter'], ['brakesEvery', 'Brake check']].map(([k, n]) => `<div><label class="f" for="m${k}">${n}</label><input class="in" id="m${k}" inputmode="numeric" data-s="maint.${k}" data-num value="${esc(s.maint[k])}"></div>`).join('')}

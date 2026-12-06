@@ -22,3 +22,14 @@ test('Home shows every found charge when there are one or two more than fit, ins
 test('each row of cost choices runs edge to edge', () => {
   assert.match(css, /\.chipgrid button\{flex:1 1 auto\}/);
 });
+
+test('Settings on/off choices are sliding switches, as in Home it and Split it', () => {
+  assert.match(css, /\.switch input\{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:32px;/);
+  assert.match(css, /\.switch input:checked\{background:var\(--glow\);border-color:var\(--glow\)\}/);
+  assert.match(css, /\.card>\.switch:first-child\{border-top:0;padding-top:0\}/);
+});
+
+test('a long explanation sits under its box as one line, never inside the label', () => {
+  for (const id of ['bs', 'cv', 'pf', 'jm']) assert.match(PAGE, new RegExp(`id="${id}"[^>]*aria-describedby="${id}H"><p class="hint" id="${id}H">`), id);
+  assert.doesNotMatch(PAGE, /<label class="f" for="(bs|cv|pf|jm)">[^<]*<small>/);
+});

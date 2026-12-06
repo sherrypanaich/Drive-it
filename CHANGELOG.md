@@ -7,6 +7,8 @@
 ### Improved
 - **The main card leads the left column on a laptop.** Tax saved used to stretch across the whole page above both columns. It now sits at the top of the left column with Drives to sort level beside it, the same layout as Budget it and Split it, so more shows without scrolling.
 - **Every found charge on Home.** When the bank found only one or two more charges than Home had room for, you had to tap "See all" to answer them. Home now shows them all; the button only appears for a longer list.
+- **Switches that look like switches.** In Settings, "Driving between batches", "Getting to the first store and home" and "Registered for GST/HST" were square tick boxes. They are now the same sliding switches as in Home it and Split it.
+- **Settings you can read in one go.** The small grey explanations sat inside the labels and broke over two or three lines. Each one is now a single line under its box.
 - **Cost choices fill their rows.** The choices under Add a cost run edge to edge, so the last one is no longer left alone at the side.
 
 ## v1.1.0 · December 6, 2026
