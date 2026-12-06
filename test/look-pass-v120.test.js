@@ -62,3 +62,14 @@ test('with a mouse a button answers when the pointer is over it, and only where 
   assert.ok(hov.includes(".btn.primary:not(:disabled):hover{filter:brightness(1.08)}"));
   assert.ok(hov.includes(".btn.danger:not(:disabled):hover{background:var(--alert-soft)}"));
 });
+
+test('the join page carries the same tab icon and the same logo as the sign-in page', () => {
+  const rd = f => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8');
+  const join = rd('join.html'), login = rd('login.html');
+  const icons = s => s.split('\n').filter(l => /<link rel="(icon|apple-touch-icon)"/.test(l)).join('\n');
+  assert.ok(icons(login).length > 0);
+  assert.equal(icons(join), icons(login));
+  const mark = s => { const a = s.indexOf('<svg class="appmark"'); return s.slice(a, s.indexOf('</svg>', a) + 6); };
+  assert.ok(mark(login).length > 100);
+  assert.equal(mark(join), mark(login));
+});

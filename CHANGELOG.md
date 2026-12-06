@@ -15,6 +15,7 @@
 - **Buttons answer the mouse.** On a laptop, a button changes shade when the pointer is over it, so you can tell what a click will hit. Touch screens are unchanged.
 
 ### Fixed
+- **The join page shows Drive it's own logo.** A friend opening an invite link saw the Split it logo beside the name Drive it, and a blank icon in the browser tab. Both are Drive it's now.
 - **Details under a title start level.** In a trip's pop-up and on the car line, the small line of details (time, km, odometer) started a little further in than the text around it. It now lines up.
 - **A short window keeps every tab.** With the phone on its side, or a laptop window that is short or zoomed in, the side bar ran off the bottom and Costs and Settings could not be reached. The bar now tightens to fit, and scrolls if it still cannot.
 
