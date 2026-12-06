@@ -342,7 +342,8 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
   const cad = h.cad, D = require('./drive');
   const toCents = (v, what) => { const n = Number(v); if (v == null || v === '') return 0; if (!Number.isFinite(n) || n < 0 || n > 100000) throw new Error(`${what} has to be an amount in dollars, like 12.50.`); return Math.round(n * 100); };
   const toKm = (v, what, max = 1000) => { if (v == null || v === '') return null; const n = Number(v); if (!Number.isFinite(n) || n < 0 || n > max) throw new Error(`${what} has to be a number of km under ${max}.`); return Math.round(n * 10) / 10; };
-  const isoDay = v => { const d = String(v || '').trim(); if (!d) return h.localDay(); if (!/^\d{4}-\d\d-\d\d$/.test(d) || isNaN(new Date(d + 'T12:00:00'))) throw new Error('Dates are YYYY-MM-DD, like 2027-03-14.'); return d; };
+  const isoDay = v => { const d = String(v || '').trim(); if (!d) return h.localDay(); const t = /^\d{4}-\d\d-\d\d$/.test(d) ? Date.parse(d + 'T12:00:00Z') : NaN;
+    if (isNaN(t) || new Date(t).toISOString().slice(0, 10) !== d) throw new Error('Dates are a real day as YYYY-MM-DD, like 2027-03-14.'); return d; };
   const timeOf = v => { if (v == null || v === '') return Date.now(); const t = new Date(String(v)).getTime(); if (!Number.isFinite(t)) throw new Error('Times are like 2027-03-14T18:30.'); if (t > Date.now() + 3600e3) throw new Error('That time is in the future.'); return t; };
   const clock = ms => new Date(ms).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
   const saved = r => { if (r.status !== 200) throw new Error(r.body?.error || 'The laptop refused it.'); };

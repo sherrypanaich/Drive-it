@@ -374,6 +374,17 @@ test('"download everything" holds your records and nobody else’s', async () =>
   const r = await ana.get('/api/me/export'); assert.strictEqual(r.status, 200);
   assert.match(r.text, /Loblaws/); assert.match(r.text, /Insulated bags/); assert.doesNotMatch(r.text, new RegExp(ben.uid));
 });
+test('a day that is not on the calendar is refused, in the app and for an assistant (v1.1.1)', async () => {
+  for (const date of ['2027-02-30', '2027-04-31', '2027-02-29', '2027-13-01', '2027-00-10'])
+    for (const [p, data] of [['trips/nd1', { date, to: 'Depot', reason: 'Bags', km: 4 }], ['costs/nd1', { date, kind: 'gas', amount: 5000 }], ['pay/nd1', { date, amount: 5000 }]])
+      assert.strictEqual((await ana.set(p, data)).status, 422, p + ' on ' + date);
+  assert.strictEqual((await ana.set('trips/nd2', { date: '2028-02-29', to: 'Depot', reason: 'Bags', km: 4 })).status, 200, 'a leap day is a day');
+  await ana.del('trips/nd2');
+  const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ana']))[1];
+  for (const [name, args] of [['add_trip', { date: '2027-02-30', to: 'Depot', reason: 'Bags', km: 4 }], ['add_cost', { kind: 'gas', amount: 50, date: '2027-04-31' }], ['add_pay', { amount: 50, date: '2027-06-31' }], ['week_summary', { week_of: '2027-02-30' }]]) {
+    const r = await tool(key, name, args); assert.ok(r.isError, name); assert.match(r.text, /Dates are a real day as YYYY-MM-DD/, name);
+  }
+});
 test('a backup file can be made on the laptop and holds the data', async () => {
   const file = path.join(DIR, 'copy.zip');
   const out = cli(['backup', file]); assert.ok(fs.existsSync(file), out); assert.ok(fs.statSync(file).size > 200);

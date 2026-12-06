@@ -327,8 +327,10 @@ test('a batch and the deposit that paid for it count once; a batch with no depos
   assert.strictEqual(y.income, 15000, 'January’s batch + the Instacart deposit + the Uber Eats deposit; March’s batch is in the deposit');
   assert.strictEqual(y.countedOnce, true); assert.strictEqual(y.incomeTips, 1000);
   assert.strictEqual(D.gstWatch(D.earningsOf(all, set), now).total, 14000, 'the $30,000 line sees each dollar once, without tips');
-  assert.strictEqual(D.weekSummary(all, set, '2027-03-10').earned, 8000, 'the week the deposits came in');
-  assert.strictEqual(D.weekSummary(all, set, '2027-03-02').earned, 0, 'the week of the batch: its money shows in the week it was paid');
+  // a week shows the work done in it (v1.1.1): the batch in its own week, and in the week the deposits came only the
+  // other app's pay, because the Instacart deposit is the March batch's money
+  assert.strictEqual(D.weekSummary(all, set, '2027-03-10').earned, 2000, 'the week the deposits came in: only the pay no batch stands for');
+  assert.strictEqual(D.weekSummary(all, set, '2027-03-02').earned, 6000, 'the week of the batch keeps its money once it is paid');
   assert.strictEqual(D.weekSummary(all, set, '2027-01-10').earned, 7000);
   // a deposit from another app pays for none of the main app's batches
   const other = { ...all, pay: [all.pay[1]] };
@@ -347,4 +349,35 @@ test('a business drive keeps counting when the logbook trip made from it is dele
   const gone = { ...base, trips: [] };
   assert.strictEqual(D.workPeriods(gone, {}).kinds.d, 'business'); assert.strictEqual(D.yearSummary(2027, gone, {}).km.business, 12, 'still business km, as it was marked');
   assert.strictEqual(D.yearSummary(2027, { ...base, trips: [{ ...withTrip.trips[0], deletedAt: 1 }] }, {}).km.business, 12);
+});
+
+// ---------- v1.1.1: a week shows the work done in it ----------
+test('with pay every Wednesday, each week shows what was earned in it, on any day you look', () => {
+  const set = D.settingsOf({ apps: ['Instacart', 'Uber Eats'] }), L = iso => new Date(iso).getTime();
+  const all = { shifts: [], costs: [], trips: [], odo: [], drives: [], batches: [], pay: [] };
+  // four weeks from Monday March 1, 2027: Monday to Saturday, two batches a day ($40 + $10 tip each = $600 a week), paid the Wednesday after
+  let n = 0;
+  for (let w = 0; w < 4; w++) {
+    for (let d = 0; d < 6; d++) for (const hh of ['12:30', '16:00']) all.batches.push({ id: 'b' + (++n), at: L(D.addDays('2027-03-01', w * 7 + d) + 'T' + hh + ':00'), pay: 4000, tip: 1000, km: 20, minutes: 150 });
+    all.pay.push({ id: 'p' + w, date: D.addDays('2027-03-01', w * 7 + 9), amount: 60000, tips: 12000, platform: 'Instacart' });
+  }
+  const seenOn = day => ({ ...all, pay: all.pay.filter(p => p.date <= day), batches: all.batches.filter(b => D.dayOf(b.at) <= day) });
+  // Monday morning's "Last week": it read $900 (last week's Thursday to Saturday on top of the deposit for the week before)
+  assert.strictEqual(D.weekSummary(seenOn('2027-03-15'), set, '2027-03-08').earned, 60000);
+  assert.strictEqual(D.weekSummary(seenOn('2027-03-22'), set, '2027-03-15').earned, 60000);
+  // the same week later on, once it has been paid: still its own $600 (and its tips), not $0
+  const later = D.weekSummary(seenOn('2027-04-10'), set, '2027-03-15');
+  assert.strictEqual(later.earned, 60000); assert.strictEqual(later.tip, 12000);
+  // part-way through a week: what has been earned so far, without the deposit for the week before
+  assert.strictEqual(D.weekSummary(seenOn('2027-03-18'), set, '2027-03-15').earned, 40000);
+  // every week comes to the same per hour and set-aside, because every week was the same work
+  const weeks = ['2027-03-01', '2027-03-08', '2027-03-15', '2027-03-22'].map(d => D.weekSummary(seenOn('2027-04-10'), set, d));
+  assert.strictEqual(new Set(weeks.map(w => w.perHour)).size, 1); assert.strictEqual(new Set(weeks.map(w => w.setAside)).size, 1);
+  // the year still counts each dollar once: the four deposits, not the batches they paid for
+  assert.strictEqual(D.yearSummary(2027, all, set, L('2027-04-10T12:00:00')).income, 240000);
+  // pay in one sum with no batch logged for it still shows in the week it came, and so does another app's pay
+  const sums = { ...all, batches: [], pay: [{ id: 'q1', date: '2027-03-10', amount: 55000, platform: 'Instacart' }] };
+  assert.strictEqual(D.weekSummary(sums, set, '2027-03-10').earned, 55000);
+  const two = { ...all, pay: [...all.pay, { id: 'u1', date: '2027-03-10', amount: 9000, platform: 'Uber Eats' }] };
+  assert.strictEqual(D.weekSummary(two, set, '2027-03-08').earned, 69000);
 });

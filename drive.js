@@ -535,13 +535,11 @@
     const start = weekStart(day), end = addDays(start, 7);
     const shifts = workPeriods(all, settings).periods.filter(sh => { const d = dayOf(num(sh.start)); return d >= start && d < end; });
     const t = { start, end: addDays(start, 6), shifts: shifts.length, batches: 0, hours: 0, earned: 0, tip: 0, gas: 0, wear: 0, net: 0, km: 0, businessKm: 0, setAside: 0, short: 0 };
-    const pctAside = num(settingsOf(settings).setAsidePct, 25) / 100, covered = coveredBy(all.pay, settings);
+    const set_ = settingsOf(settings), pctAside = num(set_.setAsidePct, 25) / 100;
     for (const sh of shifts) {
       const x = shiftSummary(sh, sh.batches, settings, cpk);
       t.batches += x.batches; t.hours += x.hours; t.earned += x.earned; t.tip += x.tip; t.gas += x.gas; t.wear += x.wear; t.net += x.net; t.km += x.km.total; t.businessKm += x.businessKm; t.setAside += x.setAside;
       for (const b of sh.batches) t.short += shortOf(b);
-      // a batch whose deposit has come in is counted by the deposit (see payParts), not twice
-      for (const b of live(sh.batches)) if (covered(b)) { const e = cents(b.pay) + cents(b.tip); t.earned -= e; t.tip -= cents(b.tip); t.net -= e; t.setAside -= Math.round(e * pctAside); }
     }
     const c = cpk || costPerKm(all.costs || [], settings);
     for (const d of businessDrives(all, settings)) {
@@ -550,7 +548,15 @@
       t.km += k; t.businessKm += k; t.drives = (t.drives || 0) + 1; t.gas += gas; t.wear += wear; t.net -= gas + wear; t.setAside -= Math.round(gas * pctAside);
       t.hours += Math.max(0, (num(d.end) || num(d.start)) - num(d.start)) / 3600e3;
     }
-    for (const o of live(all.pay || [])) if (o.date >= start && o.date < end) { t.earned += cents(o.amount); t.tip += tipsIn(o); t.net += cents(o.amount); t.setAside += Math.round(cents(o.amount) * pctAside); }
+    // A week shows the work done in it: its batches, whether or not their deposit has come in. Pay added in one sum counts
+    // in the week it came only when no batch stands for it: another app's pay, or a deposit with no batch logged in the
+    // days it pays for. (A deposit used to count in the week it landed, on top of that week's batches it had not reached
+    // yet, and the batches it paid for dropped out of their own week: with pay every Wednesday, "Last week" on Monday
+    // morning read half as much again as was earned, and a week went to $0 once it was paid. The year still counts the
+    // deposit and not its batches, see payParts.)
+    const batchDays = live(all.batches || []).map(b => dayOf(num(b.at)));
+    const paysForBatches = o => isMainPay(o, set_) && batchDays.some(d => o.date >= d && o.date <= addDays(d, COVER_DAYS));
+    for (const o of live(all.pay || [])) if (o.date >= start && o.date < end && !paysForBatches(o)) { t.earned += cents(o.amount); t.tip += tipsIn(o); t.net += cents(o.amount); t.setAside += Math.round(cents(o.amount) * pctAside); }
     t.setAside = Math.max(0, t.setAside);
     t.hours = Math.round(t.hours * 100) / 100; t.km = km1(t.km); t.businessKm = km1(t.businessKm);
     t.perHour = t.hours > 0.05 ? Math.round(t.net / t.hours) : null;

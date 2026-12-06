@@ -478,7 +478,9 @@ function canWrite(uid, p, after) {
 
 // ---------- what a record may hold, checked on every save ----------
 // The page already keeps to these. Checking here too means nothing odd gets into the logbook by talking to the server directly.
-const isDay = v => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !isNaN(new Date(v + 'T12:00:00'));
+// A real day on the calendar. February 30 used to pass: the date maths quietly reads it as March 2, so a trip or a cost
+// saved on it was listed on a day that doesn't exist and counted in the wrong week.
+const isDay = v => { if (typeof v !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(v)) return false; const t = Date.parse(v + 'T12:00:00Z'); return !isNaN(t) && new Date(t).toISOString().slice(0, 10) === v; };
 const isTime = v => Number.isFinite(v) && v > 1.5e12 && v < 4.2e12;   // 2017 to 2103
 const within = (v, lo, hi) => Number.isFinite(v) && v >= lo && v <= hi;
 const isCents = (v, hi) => Number.isSafeInteger(v) && v >= 0 && v <= hi;
