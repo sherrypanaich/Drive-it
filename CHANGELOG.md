@@ -8,6 +8,8 @@
 - **Look is one switch.** In Settings, Auto, Day and Night are one switch with three parts, the same as in Split it, Budget it and Home it.
 - **The same names for the same things.** The Settings groups are called Reminders and Your other apps and assistants, as they are in your other apps.
 - **Kilometres without the zeros.** On Taxes, the lines that make up your business kilometres only show when they have something in them, so "On batches 0 km" no longer takes a row.
+- **Found charges in two lines.** A charge found in your bank takes two lines instead of four: the name and the amount, then the day with Not work and Work beside it, the same shape as a drive to sort. More of them fit on one screen.
+- **Total km reads cleanly.** The odometer readings sit on their own small line under Total km instead of wrapping in the middle of a bracket.
 
 ## v1.0.0 · December 4, 2026
 

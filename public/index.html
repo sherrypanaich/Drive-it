@@ -164,7 +164,7 @@ nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2
 .netpill{position:fixed;top:calc(8px + env(safe-area-inset-top,0));left:50%;transform:translateX(-50%);z-index:30;background:var(--surface-100);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px;box-shadow:var(--shadow-lift)}
 .loading{padding:80px 0;text-align:center;color:var(--ink-muted)}
 .kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}.kv:first-child{border-top:0}
-.kv b{font-weight:600}
+.kv b{font-weight:600}.kvs{display:block;font-size:13px;line-height:18px;color:var(--ink-muted)}
 code.addr{display:block;word-break:break-all;background:var(--surface-000);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:8px}
 @media print{nav.tabs,header.top .icon-btn,.noprint,.btns{display:none!important}body{background:#fff;color:#000;padding:0}.card{border:1px solid #ccc;break-inside:avoid}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -280,11 +280,18 @@ nav.tabs .addlbl,nav.tabs .railonly{display:none}
 .dots.dots.dots{display:flex;flex-wrap:wrap;align-items:center;margin-left:-.9em;clip-path:inset(0 0 0 .9em)}
 .dots.dots>span{position:relative;padding-left:.9em;min-width:0;display:block}
 .dots>span::before{content:'·';position:absolute;left:.3em}
-@media (min-width:1100px){
-  /* two columns are too narrow for the two answers beside a found charge: they go under it, as on a phone */
-  .found{display:block}
-  .found__keys{margin-top:10px;grid-template-columns:1fr 1fr}
+/* v1.1.0: a found charge is two lines, like a drive to sort: the name and the amount, then the day and the two answers beside it.
+   (Between 760px and 1100px the card is wide enough for one line, set above.) */
+@media (max-width:759.98px),(min-width:1100px){
+  .found{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:4px;align-items:center}
+  .found__top,.found__top .t{display:contents}
+  .found__top .t b{grid-column:1;grid-row:1}
+  .found__amt{grid-column:2;grid-row:1;justify-self:end}
+  .found__top .t span{grid-column:1;grid-row:2}
+  .found__keys{grid-column:2;grid-row:2;margin-top:0;grid-template-columns:auto auto}
+  .found__keys .btn{padding:0 12px;font-size:14px}
 }
+@media (max-width:359px){.found__top .t span{grid-column:1/-1}.found__keys{grid-column:1/-1;grid-row:3;grid-template-columns:1fr 1fr}}
 </style>
 <script>try{var l=localStorage.getItem("di-look");if(l==="light"||l==="dark")document.documentElement.dataset.look=l}catch(e){}</script>
 <script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
@@ -861,7 +868,7 @@ function viewMoney() {
     <div class="stat"><small>Business use</small><b>${r.usePctText}</b></div><div class="stat"><small>Set aside</small><b>${money(r.setAside)}</b></div></div>
     <p class="note">Set aside = CPP about ${money(r.cpp)} (both halves, as self-employed) + ${s.setAsidePct}% income tax ${money(r.tax)}. Change the % in Settings.${y === new Date().getFullYear() && SAVER().saved > 0 ? ` <b>Your write-offs saved about ${money(SAVER().saved)} of it.</b>` : ''}</p></section>`;
   if (r.readings.missingStart || r.readings.missingEnd) h += alertBox('', 'The logbook is missing an odometer reading', `${r.readings.missingStart ? 'Start of the year. ' : ''}${r.readings.missingEnd ? 'End of the year. ' : ''}The business-use % needs both.`, 'odo', 'Add');
-  h += `<div class="sec-h">Kilometres</div><section class="card"><div class="kv"><span>Business km</span><b>${km(r.km.business)}</b></div><div class="kv"><span>Total km (odometer ${r.readings.first ? km(r.readings.first.km) + ' → ' + km(r.readings.last.km) : 'not read yet'})</span><b>${km(r.km.total)}</b></div>
+  h += `<div class="sec-h">Kilometres</div><section class="card"><div class="kv"><span>Business km</span><b>${km(r.km.business)}</b></div><div class="kv"><span>Total km<small class="kvs">Odometer ${r.readings.first ? km(r.readings.first.km).replace(/ km$/, '') + ' to ' + km(r.readings.last.km) : 'not read yet'}</small></span><b>${km(r.km.total)}</b></div>
     ${[['On batches', r.km.batch], ['Between batches' + (s.claimBetween ? '' : ' (not counted)'), r.km.between], ['Getting there and home' + (s.claimCommute ? '' : ' (not counted)'), r.km.commute], ['Drives you marked business', r.km.drives], ['Other trips', r.km.trips]]
       .filter(([, v]) => v > 0).map(([n, v]) => `<div class="kv"><span class="muted">${n}</span><span>${km(v)}</span></div>`).join('')}</section>`;
   const pays = live(S.pay).filter(o => D.yearOf(o.date) === y).sort((a1, b1) => b1.date.localeCompare(a1.date));
