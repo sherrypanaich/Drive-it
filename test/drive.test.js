@@ -381,3 +381,22 @@ test('with pay every Wednesday, each week shows what was earned in it, on any da
   const two = { ...all, pay: [...all.pay, { id: 'u1', date: '2027-03-10', amount: 9000, platform: 'Uber Eats' }] };
   assert.strictEqual(D.weekSummary(two, set, '2027-03-08').earned, 69000);
 });
+test('pay added in one sum has no hours behind it, so it stays out of the hourly figure', () => {
+  // v1.1.1: a 2-hour shift that earned $50 and $300 from another app the same week used to read as about $175 an hour
+  const set = { apps: ['Instacart', 'Uber Eats'], claimCommute: false }, now = T('2027-03-20T12:00:00');
+  const sh = { id: 's', start: T('2027-03-02T16:00:00'), end: T('2027-03-02T18:00:00') };
+  const base = { shifts: [sh], costs: [], trips: [], odo: [], drives: [], batches: [{ id: 'b', shiftId: 's', at: T('2027-03-02T17:00:00'), pay: 4000, tip: 1000, minutes: 60 }], pay: [] };
+  const plain = D.weekSummary(base, set, '2027-03-02');
+  assert.strictEqual(plain.earned, 5000); assert.strictEqual(plain.lump, 0); assert.strictEqual(plain.perHour, 2500);
+  const other = { ...base, pay: [{ id: 'p', date: '2027-03-03', amount: 30000, platform: 'Uber Eats' }] };
+  const w = D.weekSummary(other, set, '2027-03-02');
+  assert.strictEqual(w.earned, 35000, 'the money counts'); assert.strictEqual(w.lump, 30000); assert.strictEqual(w.net, 35000);
+  assert.strictEqual(w.perHour, 2500, 'the hourly figure is for the hours that were logged');
+  // the year: the same
+  const y0 = D.yearSummary(2027, base, set, now), y = D.yearSummary(2027, other, set, now);
+  assert.strictEqual(y.income, 35000); assert.strictEqual(y.lump, 30000); assert.strictEqual(y.perHour, y0.perHour); assert.strictEqual(y0.perHour, 2500);
+  // a main-app deposit that pays for the batch is not "one sum with no hours": the week and its hourly figure don't change
+  const paid = { ...base, pay: [{ id: 'p', date: '2027-03-10', amount: 5000, tips: 1000, platform: 'Instacart' }] };
+  assert.strictEqual(D.weekSummary(paid, set, '2027-03-02').perHour, 2500); assert.strictEqual(D.weekSummary(paid, set, '2027-03-10').earned, 0);
+  assert.strictEqual(D.yearSummary(2027, paid, set, now).perHour, 2500); assert.strictEqual(D.yearSummary(2027, paid, set, now).lump, 0);
+});

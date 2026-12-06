@@ -369,7 +369,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         if (driving) lines.push('Driving now, since ' + clock(driving.start) + '.');
         lines.push(todays.length ? 'Today: ' + todays.map(p => shiftLine(p, D.shiftSummary(p, p.batches, s, cpk))).join('; ') : 'No batches today yet.');
         if (unsorted) lines.push(`${unsorted} drive${unsorted === 1 ? '' : 's'} to sort as business or personal (drives_to_sort).`);
-        lines.push(`This week (from ${w.start}): ${w.shifts} shifts, ${w.batches} batches, ${w.hours.toFixed(1)} h, ${cad(w.earned)} earned, ${w.km} km, after gas and wear ${cad(w.net)}${w.perHour != null ? ' (' + cad(w.perHour) + '/h)' : ''}. Set aside ${cad(w.setAside)}.`);
+        lines.push(`This week (from ${w.start}): ${w.shifts} work period${w.shifts === 1 ? '' : 's'}, ${w.batches} batch${w.batches === 1 ? '' : 'es'}, ${w.hours.toFixed(1)} h, ${cad(w.earned)} earned${w.lump ? ' (' + cad(w.lump) + ' of it added in one sum, which the hourly figure leaves out)' : ''}, ${w.km} km, after gas and wear ${cad(w.net)}${w.perHour != null ? ' (' + cad(w.perHour) + '/h)' : ''}. Set aside ${cad(w.setAside)}.`);
         if (w.short) lines.push(`Paid under Ontario’s minimum for time on batches this week by ${cad(w.short)} in total.`);
         lines.push(g.registered ? 'Registered for GST/HST.' : `GST/HST: ${cad(g.total)} over the last four quarters (${g.state === 'over' ? 'over the $30,000 line: register within 29 days' : g.state === 'near' ? 'close to the $30,000 line' : cad(g.left) + ' below the $30,000 line'}).`);
         for (const m of care) lines.push(`${m.name}: ${m.state === 'due' ? 'due now' : 'due in ' + m.left + ' km'}.`);
@@ -499,7 +499,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       run(uid, a) {
         const day = isoDay(a.week_of), a1 = all(uid), s = h.settingsFor(uid), cpk = D.costPerKm(a1.costs, s), w = D.weekSummary(a1, s, day, cpk);
         const shifts = D.workPeriods(a1, s).periods.filter(x => { const d = D.dayOf(x.start); return d >= w.start && d <= w.end; }).sort((x, y) => x.start - y.start);
-        return { text: [`Week of ${w.start}: ${cad(w.earned)} earned, ${w.hours.toFixed(1)} h, ${w.km} km (${w.businessKm} for business), gas ${cad(w.gas)}, wear ${cad(w.wear)}, after car costs ${cad(w.net)}${w.perHour != null ? ' = ' + cad(w.perHour) + '/h' : ''}. Set aside ${cad(w.setAside)}.`,
+        return { text: [`Week of ${w.start}: ${cad(w.earned)} earned${w.lump ? ' (' + cad(w.lump) + ' of it added in one sum, which the hourly figure leaves out)' : ''}, ${w.hours.toFixed(1)} h, ${w.km} km (${w.businessKm} for business), gas ${cad(w.gas)}, wear ${cad(w.wear)}, after car costs ${cad(w.net)}${w.perHour != null ? ' = ' + cad(w.perHour) + '/h' : ''}. Set aside ${cad(w.setAside)}.`,
           ...shifts.map(x => '- ' + shiftLine(x, D.shiftSummary(x, x.batches, s, cpk)))].join('\n'), data: w };
       } },
     { name: 'year_summary', title: 'The year for taxes', annotations: { readOnlyHint: true },

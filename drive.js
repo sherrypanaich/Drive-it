@@ -210,6 +210,12 @@
     const s = settingsOf(settings), days = live(pays || []).filter(o => isMainPay(o, s) && cents(o.amount) > 0).map(o => String(o.date)).sort();
     return b => { const d = dayOf(num(b.at)), until = addDays(d, COVER_DAYS); return days.some(x => x >= d && x <= until); };
   }
+  // -> a test for one pay added in one sum: is there no logged batch behind it? Another app's pay, or a main-app deposit
+  // with no batch in the days it pays for. Such pay has no hours, so it counts as money but not in an hourly figure.
+  function payWithNoTime(all, settings) {
+    const s = settingsOf(settings), batchDays = live(all.batches || []).map(b => dayOf(num(b.at)));
+    return o => !(isMainPay(o, s) && batchDays.some(d => o.date >= d && o.date <= addDays(d, COVER_DAYS)));
+  }
   // batches and pays: the ones to add up (a year's, a week's); cover: every deposit there is (a batch on December 28
   // can be paid on January 5). -> { total (pay and tips that count), tips, sales (total without tips), batchPay,
   // batchTip (every batch), deposits, both: some batches were left out for their deposits }
@@ -329,6 +335,7 @@
     const missingEnd = yearOver && (!last || dayOf(last.at) < `${year}-12-17`);
     const pay = cents(sum(batches, b => b.pay)), tip = cents(sum(batches, b => b.tip)), paid = live(all.pay || []).filter(o => yearOf(o.date) === year),
       parts = payParts(batches, paid, s, all.pay), income = parts.total;   // a batch and the deposit that paid for it count once
+    const lump = cents(sum(paid.filter(payWithNoTime(all, s)), o => o.amount));   // pay with no logged hours behind it: income, but not in the hourly figure
     // costs, line by line
     const lim = limitsFor(yearOf(s.car.businessStart) || year), months = monthsOfBusiness(year, s);
     const lines = {};
@@ -357,7 +364,7 @@
       drives: bizDrives.length, deposits: cents(sum(paid, o => o.amount)), incomeTips: parts.tips, countedOnce: parts.both,
       usePct, usePctText: pct(usePct) + '%', readings: { first: first || null, last: last || null, count: readings.length, missingStart, missingEnd },
       lines: Object.values(lines).sort((a, b) => b.claim - a.claim), cca, expenses, net, cpp, tax, setAside: Math.max(0, cpp + tax),
-      perHour: hours > 0 ? Math.round((income - sum(Object.values(lines).filter(l => l.kind === 'gas'), l => l.paid)) / hours) : null };
+      lump, perHour: hours > 0 ? Math.round((income - lump - sum(Object.values(lines).filter(l => l.kind === 'gas'), l => l.paid)) / hours) : null };
   }
   // ---------- car costs found in the bank (through Budget it) ----------
   // A charge's name -> which cost it is. sure: it is the car's for certain (a gas station, over $15), so it is added by
@@ -534,7 +541,7 @@
   function weekSummary(all, settings, day = dayOf(), cpk) {
     const start = weekStart(day), end = addDays(start, 7);
     const shifts = workPeriods(all, settings).periods.filter(sh => { const d = dayOf(num(sh.start)); return d >= start && d < end; });
-    const t = { start, end: addDays(start, 6), shifts: shifts.length, batches: 0, hours: 0, earned: 0, tip: 0, gas: 0, wear: 0, net: 0, km: 0, businessKm: 0, setAside: 0, short: 0 };
+    const t = { start, end: addDays(start, 6), shifts: shifts.length, batches: 0, hours: 0, earned: 0, lump: 0, tip: 0, gas: 0, wear: 0, net: 0, km: 0, businessKm: 0, setAside: 0, short: 0 };
     const set_ = settingsOf(settings), pctAside = num(set_.setAsidePct, 25) / 100;
     for (const sh of shifts) {
       const x = shiftSummary(sh, sh.batches, settings, cpk);
@@ -554,12 +561,13 @@
     // yet, and the batches it paid for dropped out of their own week: with pay every Wednesday, "Last week" on Monday
     // morning read half as much again as was earned, and a week went to $0 once it was paid. The year still counts the
     // deposit and not its batches, see payParts.)
-    const batchDays = live(all.batches || []).map(b => dayOf(num(b.at)));
-    const paysForBatches = o => isMainPay(o, set_) && batchDays.some(d => o.date >= d && o.date <= addDays(d, COVER_DAYS));
-    for (const o of live(all.pay || [])) if (o.date >= start && o.date < end && !paysForBatches(o)) { t.earned += cents(o.amount); t.tip += tipsIn(o); t.net += cents(o.amount); t.setAside += Math.round(cents(o.amount) * pctAside); }
+    const noTime = payWithNoTime(all, set_);
+    for (const o of live(all.pay || [])) if (o.date >= start && o.date < end && noTime(o)) { t.earned += cents(o.amount); t.lump += cents(o.amount); t.tip += tipsIn(o); t.net += cents(o.amount); t.setAside += Math.round(cents(o.amount) * pctAside); }
     t.setAside = Math.max(0, t.setAside);
     t.hours = Math.round(t.hours * 100) / 100; t.km = km1(t.km); t.businessKm = km1(t.businessKm);
-    t.perHour = t.hours > 0.05 ? Math.round(t.net / t.hours) : null;
+    // An hour's pay is for the hours that were logged. Pay added in one sum has no hours behind it, so it stays out
+    // (0.8 h of batches and $300 from another app used to read as $393 an hour).
+    t.perHour = t.hours > 0.05 ? Math.round((t.net - t.lump) / t.hours) : null;
     return t;
   }
 

@@ -6,6 +6,7 @@
 
 ### Fixed
 - **A week is the work done in that week.** A deposit used to count in the week it landed, on top of that week's own batches it had not reached yet, while the batches it paid for dropped out of their own week. With pay every Wednesday, Monday morning's "Last week" could read $900 for a $600 week, with the hourly rate and the tax set-aside too high to match, and an older week fell to $0 once its deposit came in. A week now shows its own batches, paid or not. Pay added in one sum still shows in the week it came when no batch stands for it (another app's pay, or a week you didn't log batch by batch). The year, the tax numbers and the GST line are unchanged: they still count each dollar once.
+- **Pay per hour is for the hours you logged.** Pay added in one sum (another app's pay, or a deposit with no batches logged behind it) has no hours, but it was divided by the week's hours anyway: 50 minutes of batches and $300 from another app read as $393 an hour. That pay still counts as money earned, and stays out of the hourly figure, for the week, the weekly notice and the year.
 - **February 30 is not a day.** A trip, a cost or pay dated on a day that doesn't exist (February 30, April 31) was saved and counted in the wrong week. It is now refused, in the app and from your assistant.
 
 ## v1.1.0 · December 6, 2026
