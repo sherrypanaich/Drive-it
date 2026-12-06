@@ -378,7 +378,7 @@ test('a day that is not on the calendar is refused, in the app and for an assist
   for (const date of ['2027-02-30', '2027-04-31', '2027-02-29', '2027-13-01', '2027-00-10'])
     for (const [p, data] of [['trips/nd1', { date, to: 'Depot', reason: 'Bags', km: 4 }], ['costs/nd1', { date, kind: 'gas', amount: 5000 }], ['pay/nd1', { date, amount: 5000 }]])
       assert.strictEqual((await ana.set(p, data)).status, 422, p + ' on ' + date);
-  assert.strictEqual((await ana.set('trips/nd2', { date: '2028-02-29', to: 'Depot', reason: 'Bags', km: 4 })).status, 200, 'a leap day is a day');
+  assert.strictEqual((await ana.set('trips/nd2', { date: '2024-02-29', to: 'Depot', reason: 'Bags', km: 4 })).status, 200, 'a leap day is a day');
   await ana.del('trips/nd2');
   const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ana']))[1];
   for (const [name, args] of [['add_trip', { date: '2027-02-30', to: 'Depot', reason: 'Bags', km: 4 }], ['add_cost', { kind: 'gas', amount: 50, date: '2027-04-31' }], ['add_pay', { amount: 50, date: '2027-06-31' }], ['week_summary', { week_of: '2027-02-30' }]]) {
@@ -400,6 +400,13 @@ test('the same add sent twice by an assistant is saved once', async () => {
   let r = await tool(key, 'add_pay', { amount: 222.23, date: '2027-03-02' }); assert.doesNotMatch(r.text, /Already added/);
   r = await tool(key, 'add_cost', { kind: 'gas', amount: 50, date: '2027-04-31' }); assert.ok(r.isError);
   r = await tool(key, 'add_cost', { kind: 'gas', amount: 50, date: '2027-04-31' }); assert.ok(r.isError, 'still the date error, not "already added"');
+});
+test('a cost, trip or pay in a year that can’t be meant is refused', async () => {
+  const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ana']))[1], y = new Date().getFullYear();
+  for (const [name, args] of [['add_cost', { kind: 'parking', amount: 4, date: '2062-12-06' }], ['add_pay', { amount: 40, date: '0206-12-06' }], ['add_trip', { date: (y + 2) + '-01-05', to: 'Depot', reason: 'Bags', km: 5 }]]) {
+    const r = await tool(key, name, args); assert.ok(r.isError, name + ': ' + r.text); assert.match(r.text, /The year \d{4} doesn’t look right/, name);
+  }
+  const r = await tool(key, 'add_cost', { kind: 'parking', amount: 4.01, date: (y + 1) + '-01-05' }); assert.strictEqual(r.isError, false, r.text);   // next year is fine
 });
 test('the year for taxes, asked in a new year with nothing in it yet, points at last year', async () => {
   assert.match(cli(['add-user', 'Yara'], 'yara-password\n'), /Added/);
