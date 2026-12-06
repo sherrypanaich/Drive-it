@@ -384,6 +384,12 @@ test('a day that is not on the calendar is refused, in the app and for an assist
   for (const [name, args] of [['add_trip', { date: '2027-02-30', to: 'Depot', reason: 'Bags', km: 4 }], ['add_cost', { kind: 'gas', amount: 50, date: '2027-04-31' }], ['add_pay', { amount: 50, date: '2027-06-31' }], ['week_summary', { week_of: '2027-02-30' }]]) {
     const r = await tool(key, name, args); assert.ok(r.isError, name); assert.match(r.text, /Dates are a real day as YYYY-MM-DD/, name);
   }
+  // "today" and "yesterday" are worked out by the app (an assistant doesn't always know the date)
+  const tor = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }), yd = new Date(Date.parse(tor + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);   // the server runs on Toronto time
+  let w = await tool(key, 'add_trip', { date: 'Yesterday', to: 'Yesterdays depot', reason: 'Bags for the week', km: 3.3 }); assert.strictEqual(w.isError, false, w.text);
+  assert.match((await tool(key, 'mileage_log', { year: +yd.slice(0, 4), limit: 200 })).text, new RegExp('- ' + yd + ': Yesterdays depot'), 'saved on yesterday’s date');
+  w = await tool(key, 'week_summary', { week_of: 'last week' }); assert.strictEqual(w.isError, false, w.text);
+  w = await tool(key, 'add_cost', { kind: 'parking', amount: 3, date: 'the other day' }); assert.ok(w.isError); assert.match(w.text, /or “today” or “yesterday”/);
 });
 test('the same add sent twice by an assistant is saved once', async () => {
   // an assistant that didn't get its answer sends the call again: the batch, pay, cost or trip used to be saved twice

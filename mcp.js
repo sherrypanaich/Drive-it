@@ -342,8 +342,11 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
   const cad = h.cad, D = require('./drive');
   const toCents = (v, what) => { const n = Number(v); if (v == null || v === '') return 0; if (!Number.isFinite(n) || n < 0 || n > 100000) throw new Error(`${what} has to be an amount in dollars, like 12.50.`); return Math.round(n * 100); };
   const toKm = (v, what, max = 1000) => { if (v == null || v === '') return null; const n = Number(v); if (!Number.isFinite(n) || n < 0 || n > max) throw new Error(`${what} has to be a number of km under ${max}.`); return Math.round(n * 10) / 10; };
-  const isoDay = v => { const d = String(v || '').trim(); if (!d) return h.localDay(); const t = /^\d{4}-\d\d-\d\d$/.test(d) ? Date.parse(d + 'T12:00:00Z') : NaN;
-    if (isNaN(t) || new Date(t).toISOString().slice(0, 10) !== d) throw new Error('Dates are a real day as YYYY-MM-DD, like 2027-03-14.'); return d; };
+  // "today" and "yesterday" are worked out here: an assistant often doesn't know the date, and was told to send one
+  const isoDay = v => { const d = String(v || '').trim(), w = d.toLowerCase(), ago = n => { const x = new Date(); x.setDate(x.getDate() - n); return h.localDay(x); };
+    if (!d || w === 'today' || w === 'this week') return h.localDay(); if (w === 'yesterday') return ago(1); if (w === 'last week') return ago(7);
+    const t = /^\d{4}-\d\d-\d\d$/.test(d) ? Date.parse(d + 'T12:00:00Z') : NaN;
+    if (isNaN(t) || new Date(t).toISOString().slice(0, 10) !== d) throw new Error('Dates are a real day as YYYY-MM-DD, like 2027-03-14, or “today” or “yesterday”.'); return d; };
   const timeOf = v => { if (v == null || v === '') return Date.now(); const t = new Date(String(v)).getTime(); if (!Number.isFinite(t)) throw new Error('Times are like 2027-03-14T18:30.'); if (t > Date.now() + 3600e3) throw new Error('That time is in the future.'); return t; };
   const clock = ms => new Date(ms).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
   const saved = r => { if (r.status !== 200) throw new Error(r.body?.error || 'The laptop refused it.'); };
@@ -434,7 +437,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       } },
     { name: 'add_pay', title: 'Add pay from a delivery app',
       description: 'Records pay from a delivery app in one sum, like the weekly deposit or a cash-out, when batches aren’t logged one by one. amount in dollars (pay and tips together), tips in dollars if known (tips don’t count toward the GST/HST line), date YYYY-MM-DD (default today), app like Instacart or Uber Eats. With Budget it linked, deposits come in by themselves (get_from_budget_it).',
-      inputSchema: { type: 'object', properties: { amount: { type: 'number' }, tips: { type: 'number' }, date: { type: 'string' }, app: { type: 'string' }, note: { type: 'string' } }, required: ['amount'] },
+      inputSchema: { type: 'object', properties: { amount: { type: 'number' }, tips: { type: 'number' }, date: { type: 'string', description: 'YYYY-MM-DD, or “today” or “yesterday”. Default today.' }, app: { type: 'string' }, note: { type: 'string' } }, required: ['amount'] },
       run(uid, a) {
         const p = { date: isoDay(a.date), amount: toCents(a.amount, 'amount') }; if (!(p.amount > 0)) throw new Error('amount has to be more than $0.');
         if (a.tips != null) p.tips = toCents(a.tips, 'tips'); if (a.note) p.note = String(a.note).slice(0, 120); if (a.app) p.platform = String(a.app).trim().slice(0, 40);
@@ -476,7 +479,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       } },
     { name: 'add_cost', title: 'Add a car cost',
       description: 'Records a car or work cost: kind is one of gas, maintenance, repair, tires, insurance, registration, interest, lease, carwash, parking, tolls, supplies, phone, other. amount in dollars. For gas, litres and the odometer make the gas-per-km number exact. Check with the person first.',
-      inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: Object.keys(D.KINDS) }, amount: { type: 'number' }, date: { type: 'string' }, litres: { type: 'number' }, odometer: { type: 'number' }, place: { type: 'string' }, note: { type: 'string' } }, required: ['kind', 'amount'] },
+      inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: Object.keys(D.KINDS) }, amount: { type: 'number' }, date: { type: 'string', description: 'YYYY-MM-DD, or “today” or “yesterday”. Default today.' }, litres: { type: 'number' }, odometer: { type: 'number' }, place: { type: 'string' }, note: { type: 'string' } }, required: ['kind', 'amount'] },
       run(uid, a) {
         if (!Object.hasOwn(D.KINDS, a.kind)) throw new Error('kind is one of: ' + Object.keys(D.KINDS).join(', ') + '.');
         const c = { kind: a.kind, amount: toCents(a.amount, 'amount'), date: isoDay(a.date) };
@@ -487,7 +490,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       } },
     { name: 'add_trip', title: 'Log a business trip',
       description: 'A business drive that isn’t part of a work period (buying insulated bags, a trip to the Instacart office), for the CRA logbook: date, where to, why, and km.',
-      inputSchema: { type: 'object', properties: { date: { type: 'string' }, to: { type: 'string' }, reason: { type: 'string' }, km: { type: 'number' } }, required: ['to', 'reason', 'km'] },
+      inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD, or “today” or “yesterday”. Default today.' }, to: { type: 'string' }, reason: { type: 'string' }, km: { type: 'number' } }, required: ['to', 'reason', 'km'] },
       run(uid, a) {
         const t = { date: isoDay(a.date), to: String(a.to || '').slice(0, 120), reason: String(a.reason || '').slice(0, 120), km: toKm(a.km, 'km', 2000) };
         saved(h.saveFor(uid, [{ op: 'set', path: 'trips/' + h.newId(), data: t }]));
@@ -495,7 +498,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       } },
     { name: 'week_summary', title: 'A week of driving', annotations: { readOnlyHint: true },
       description: 'One week (Monday to Sunday), work period by work period (first batch to last, with the drives around them): pay, tips, km, gas and wear, real pay per hour, and what to set aside. week_of: any day in the week (default this week).',
-      inputSchema: { type: 'object', properties: { week_of: { type: 'string' } } },
+      inputSchema: { type: 'object', properties: { week_of: { type: 'string', description: 'Any day in the week, as YYYY-MM-DD, or “this week” or “last week”. Default this week.' } } },
       run(uid, a) {
         const day = isoDay(a.week_of), a1 = all(uid), s = h.settingsFor(uid), cpk = D.costPerKm(a1.costs, s), w = D.weekSummary(a1, s, day, cpk);
         const shifts = D.workPeriods(a1, s).periods.filter(x => { const d = D.dayOf(x.start); return d >= w.start && d <= w.end; }).sort((x, y) => x.start - y.start);
