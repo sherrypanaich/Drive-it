@@ -1,6 +1,6 @@
 # What's new in Drive it
 
-## v1.2.0 · December 6, 2026
+## v1.2.0 · December 8, 2026
 
 **A laptop page that matches your other apps, and fewer taps on Home.**
 
