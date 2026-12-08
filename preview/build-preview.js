@@ -80,7 +80,7 @@ const fake = `<script>
   var reply = function (body) { return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })); };
   window.fetch = function (url, opt) {
     url = String(url); var m = (opt && opt.method) || 'GET';
-    if (url === '/api/me') return reply({ uid: uid, name: 'Sherry', version: '1.1.0', homeLinked: true, budgetLinked: true, paySync: now - 2 * H, found: state.found || [], isOwner: true, driveHook: true });
+    if (url === '/api/me') return reply({ uid: uid, name: 'Sherry', version: '1.2.0', homeLinked: true, budgetLinked: true, paySync: now - 2 * H, found: state.found || [], isOwner: true, driveHook: true });
     if (url === '/api/found' && m === 'GET') return reply({ found: state.found || [] });
     if (url === '/api/found') { var b = JSON.parse(opt.body || '{}'), x = (state.found || []).filter(function (f) { return f.h === b.h; })[0];
       if (!x) return reply({ error: 'That charge isn’t waiting any more.' });

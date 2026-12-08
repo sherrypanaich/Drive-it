@@ -108,6 +108,7 @@ header.top small{display:block;font:500 14px/20px var(--font-sans);color:var(--i
 .find .g.do{background:var(--glow);color:var(--on-glow)}
 .find .g.plain{background:var(--surface-200);color:var(--ink-muted);font:600 14px/20px var(--font-sans)}
 .chipgrid{display:flex;flex-wrap:wrap;gap:8px}
+.chipgrid button{flex:1 1 auto}   /* each row of choices runs edge to edge, so the last one is never left alone at the side */
 .chipgrid button{min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface-100);font:600 15px/20px var(--font-sans);cursor:pointer}
 .alert{display:flex;gap:12px;align-items:flex-start;background:var(--glow-soft);border-radius:16px;padding:12px 14px;margin-top:10px;font-size:15px;line-height:21px}
 .alert.bad{background:var(--alert-soft)} .alert.info{background:var(--cool-soft)}
@@ -131,7 +132,12 @@ label.f small{font-weight:500;color:var(--ink-muted)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid2 label.f{margin-top:10px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 .switch{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.switch span{flex:1}.switch span small{display:block;color:var(--ink-muted);font-size:14px;line-height:20px}
-.switch input{width:48px;height:28px;accent-color:var(--glow)}
+.switch input{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:32px;margin:0;border-radius:999px;border:2px solid var(--line-strong);background:var(--surface-200);position:relative;cursor:pointer;transition:background .2s,border-color .2s}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--ink-muted);transition:transform .2s,background .2s}
+.switch input:checked{background:var(--glow);border-color:var(--glow)}.switch input:checked::after{transform:translateX(20px);background:var(--on-glow)}
+.switch input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.grid2+.switch{margin-top:14px}.switch+label.f{margin-top:4px}.card>.switch:first-child{border-top:0;padding-top:0}.card>.switch:last-child{padding-bottom:0}
+.hint{font-size:14px;line-height:20px;color:var(--ink-muted);margin:6px 0 0;text-wrap:pretty}
 .note{font-size:14px;line-height:20px;color:var(--ink-muted);margin:8px 0 0}
 .result{margin-top:14px;border-radius:16px;padding:14px;background:var(--surface-000)}
 .result .big{font-size:36px;line-height:40px}
@@ -155,6 +161,8 @@ nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2
 .sheet{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 @media (min-width:760px){.sheet{left:50%;bottom:auto;top:50%;transform:translate(-50%,-50%);width:520px;border-radius:32px;max-height:88vh}}
 .sheet .grab{width:40px;height:5px;border-radius:9px;background:var(--line-strong);margin:4px auto 8px}
+/* a pop-up in the middle of a laptop screen cannot be dragged down, so it has no handle, the same as Split it and Budget it */
+@media (min-width:760px){.sheet .grab{display:none}}
 .sheet h3{margin:6px 0 2px;font:600 22px/28px var(--font-display);letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
 .sheet h3 span{flex:1}
 .sheet .foot{display:flex;gap:10px;margin-top:18px}.sheet .foot .btn{flex:1}
@@ -225,13 +233,14 @@ nav.tabs .brand{display:none}
   nav.tabs .brand .word{display:block;font:600 22px/28px var(--font-display);letter-spacing:-.01em;color:var(--ink)}
   nav.tabs .brand .word small{display:block;font:500 12px/16px var(--font-sans);letter-spacing:0;color:var(--ink-muted)}
   nav.tabs button{flex-direction:row;justify-content:flex-start;gap:14px;min-height:52px;padding:0 16px;border-radius:16px;font:600 17px/24px var(--font-sans)}
-  /* two columns: the header and the glowing card run across the top, cards never break in two */
+  /* two columns: the header runs across the top; the glowing card leads the left column, as in Budget it and Split it; cards never break in two */
   main#main{column-count:2;column-gap:32px}
-  main#main>header.top,main#main>.hero,main#main>.quick{column-span:all}
+  main#main>header.top{column-span:all}
   main#main>.quick{margin-bottom:16px}
   main#main>.quick+.sec-h,main#main>.hero+.sec-h,main#main>header.top+.sec-h{margin-top:0}   /* the top of the second column drops its heading's top margin, so the first column does too: both headings start on one line */
   main#main>.card,main#main>section,main#main>.btns,main#main>.alert,main#main>.empty,main#main>div:not(.sec-h){break-inside:avoid}
   main#main>.sec-h{break-after:avoid;break-inside:avoid}
+  main#main>.empty,main#main>.empty+.btns,main#main>p.note+.btns,main#main>.seg+p.note{break-before:avoid}main#main>p.note{break-inside:avoid}   /* a lone "nothing yet" note stays under the picker instead of starting the second column by itself */
   main#main>.sec-h+p{break-before:avoid;break-after:avoid}
   .quick button{min-height:64px;flex-direction:row;gap:10px}
   .toast{left:calc(50% + 146px)}
@@ -284,7 +293,7 @@ nav.tabs .addlbl,nav.tabs .railonly{display:none}
 .sec-h a,.sec-h button{padding:12px 10px;margin:-12px -10px}
 .toast button{padding:10px 12px;margin:-10px -8px -10px 0;min-height:44px}
 .note,.hero p,.t span,.find .t span,table.lines td,.switch span,.empty{text-wrap:pretty}
-.dots.dots.dots{display:flex;flex-wrap:wrap;align-items:center;margin-left:-.9em;clip-path:inset(0 0 0 .9em)}
+.dots.dots.dots{display:flex;flex-wrap:wrap;align-items:center;margin-left:-.9em!important;clip-path:inset(0 0 0 .9em)}
 .dots.dots>span{position:relative;padding-left:.9em;min-width:0;display:block}
 .dots>span::before{content:'·';position:absolute;left:.3em}
 /* v1.1.0: a found charge is two lines, like a drive to sort: the name and the amount, then the day and the two answers beside it.
@@ -299,6 +308,12 @@ nav.tabs .addlbl,nav.tabs .railonly{display:none}
   .found__keys .btn{padding:0 12px;font-size:14px}
 }
 @media (max-width:359px){.found__top .t span{grid-column:1/-1}.found__keys{grid-column:1/-1;grid-row:3;grid-template-columns:1fr 1fr}}
+/* A short window (a phone on its side, a zoomed-in laptop): the side bar tightens so every tab stays in reach. */
+@media (min-width:760px) and (max-height:560px){nav.tabs .in2{overflow-y:auto;scrollbar-width:none}nav.tabs .in2::-webkit-scrollbar{display:none}nav.tabs .in2 .add{flex:0 0 auto}nav.tabs .in2 button.tab{flex:0 1 64px;min-height:40px;padding-block:2px}}
+@media (min-width:1100px) and (max-height:560px){nav.tabs .in2 button.tab{flex-basis:52px}}
+@media (min-width:760px) and (max-height:480px){nav.tabs .in2 .brand{display:none}nav.tabs .in2 .add{margin-bottom:8px}}
+/* With a mouse, a button answers when the pointer is over it. Touch screens are left alone. */
+@media (hover:hover){.btn:not(.primary):not(.danger):not(:disabled):hover{background:var(--surface-200)}.btn.primary:not(:disabled):hover{filter:brightness(1.08)}.btn.danger:not(:disabled):hover{background:var(--alert-soft)}.icon-btn:hover{filter:brightness(1.15)}button.row:hover,button.find:hover{background:color-mix(in srgb,var(--surface-200) 40%,transparent)}}
 </style>
 <script>try{var l=localStorage.getItem("di-look");if(l==="light"||l==="dark")document.documentElement.dataset.look=l}catch(e){}</script>
 <script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
@@ -394,6 +409,15 @@ function sheet(html, onMount) {
 }
 function closeSheet() { $('#layer').innerHTML = ''; sheetOpen = null; }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOpen) closeSheet(); });
+// On a laptop, Enter in a pop-up's box presses its main button, the way a form does: type the amount, press Enter, done.
+// A button marked data-enter wins; one marked data-noenter is never pressed this way. Phones are left alone: there the return key puts the keyboard away.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !matchMedia('(pointer:fine)').matches) return;
+  const t = e.target, sh = t instanceof HTMLInputElement && !/^(checkbox|radio|file|button|submit|range|color)$/.test(t.type) && t.closest('.sheet'); if (!sh) return;
+  const seen = [...sh.querySelectorAll('button')].filter(b => b.offsetParent !== null), main = seen.filter(b => b.classList.contains('primary'));
+  const go = seen.find(b => 'enter' in b.dataset) || (main.length === 1 && !('noenter' in main[0].dataset) ? main[0] : null);
+  if (go) setTimeout(() => { if (go.isConnected && !go.disabled && go.offsetParent !== null) go.click(); }, 0);   // after the box has taken the key, so what was typed is in
+});
 const sheetHead = (title, sub) => `<h3><span>${esc(title)}</span><button class="icon-btn" data-close aria-label="Close">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button></h3>${sub ? `<p class="note" style="margin:0 0 4px">${sub}</p>` : ''}`;
 const errBox = el => el.querySelector('.err');
 
@@ -436,7 +460,8 @@ function foundRow(f) {
 }
 const foundBlock = (max) => {
   const f = S.me.found || []; if (!f.length) return '';
-  return `<div class="sec-h">Found in your bank (${f.length})</div><p class="muted small" style="margin:-4px 2px 8px">These look like car costs. Work adds them to your write-offs. Gas fill-ups are added by themselves.</p><section class="card" style="padding:4px 16px">${f.slice(0, max).map(foundRow).join('')}</section>${f.length > max ? `<div class="btns"><button class="btn block" data-act="costs">See all ${f.length}</button></div>` : ''}`;
+  const cut = f.length <= max + 2 ? f.length : max;   // one or two more than fits: show them, a "See all" button for one row is a wasted tap
+  return `<div class="sec-h">Found in your bank (${f.length})</div><p class="muted small" style="margin:-4px 2px 8px">These look like car costs. Work adds them to your write-offs. Gas fill-ups are added by themselves.</p><section class="card" style="padding:4px 16px">${f.slice(0, cut).map(foundRow).join('')}</section>${f.length > cut ? `<div class="btns"><button class="btn block" data-act="costs">See all ${f.length}</button></div>` : ''}`;
 };
 async function markFound(h, work) {
   const x = (S.me.found || []).find(f => f.h === h); if (!x) return;
@@ -531,7 +556,7 @@ function checkSheet() {
     <div class="grid2"><div><label class="f" for="pay">Pay ($)</label><input class="in" id="pay" inputmode="decimal"></div><div><label class="f" for="tip">Tip ($)</label><input class="in" id="tip" inputmode="decimal"></div></div>
     <div class="grid2"><div><label class="f" for="km">Km</label><input class="in" id="km" inputmode="decimal"></div><div><label class="f" for="mn">Minutes <small>about</small></label><input class="in" id="mn" inputmode="numeric"></div></div>
     <div class="result" id="res"><span class="muted small">Your goal is ${money(set().goalPerHour)}/h after car costs (Settings).</span></div>
-    <div class="foot"><button class="btn" data-close>Close</button><button class="btn primary" id="took">Took it</button></div>`, el => {
+    <div class="foot"><button class="btn" data-close>Close</button><button class="btn primary" id="took" data-noenter>Took it</button></div>`, el => {
     const v = id => el.querySelector('#' + id).value;
     const show = () => {
       const pay = cents(v('pay')), tip = cents(v('tip') || 0), k = numOrNull(v('km')), mn = numOrNull(v('mn'));
@@ -626,7 +651,7 @@ function viewLog() {
     <div class="seg" role="group" aria-label="Show">${[['drives', 'Drives'], ['shifts', 'Days'], ['trips', 'Other'], ['odo', 'Odometer']].map(([k, n]) => `<button data-log="${k}" aria-pressed="${v === k}">${n}</button>`).join('')}</div>`;
   if (v === 'shifts') {
     const list = WP().periods.slice().sort((a, b) => b.start - a.start);
-    if (!list.length) return h + `<div class="empty" style="margin-top:14px">No batches yet. Days show here once you add batches; your drives count without them.</div>`;
+    if (!list.length) return h + `<div class="empty" style="margin-top:14px">No batches yet. Days show here once you add batches; your drives count without them.</div><div class="btns"><button class="btn block" data-act="batch">Add a batch</button></div>`;
     const s = set(), c = cpk(); let wk = null;
     for (const sh of list.slice(0, 120)) {
       const ws = D.weekStart(D.dayOf(sh.start));
@@ -651,13 +676,15 @@ function viewLog() {
   if (v === 'trips') {
     const list = live(S.trips).sort((a, b) => b.date.localeCompare(a.date));
     h += `<p class="note">Business drives away from your batches: buying bags, a trip to an Instacart site, the car to the garage.</p><div class="btns"><button class="btn primary block" data-act="trip">Add a trip</button></div>`;
-    return h + (list.length ? `<div class="card" style="margin-top:14px">${list.map(t => `<button class="row" data-trip="${esc(t.id)}"><div class="t"><b>${esc(t.to)}</b><span>${dayName(t.date)} · ${esc(t.reason)}</span></div><div class="r"><b>${km(t.km)}</b></div></button>`).join('')}</div>` : `<div class="empty" style="margin-top:14px">No other trips yet.</div>`);
+    return h + (list.length ? `<div class="sec-h">Trips you added <span class="small" style="text-transform:none;letter-spacing:0">${list.length} trip${list.length === 1 ? '' : 's'} · ${km(list.reduce((n, t) => n + (+t.km || 0), 0))}</span></div><div class="card">${list.map(t => `<button class="row" data-trip="${esc(t.id)}"><div class="t"><b>${esc(t.to)}</b><span>${dayName(t.date)} · ${esc(t.reason)}</span></div><div class="r"><b>${km(t.km)}</b></div></button>`).join('')}</div>` : `<div class="empty" style="margin-top:14px">No other trips yet.</div>`);
   }
   const rd = D.readingsIn(S.year, all()).reverse();
   h += `<p class="note">The CRA asks for the odometer at the start and the end of each year. Readings from the car at each drive count too.</p><div class="btns"><button class="btn primary block" data-act="odo">Add a reading</button></div>`;
   const typed = live(S.odo).sort((a, b) => b.at - a.at);
   h += typed.length ? `<div class="sec-h">Readings you added</div><div class="card">${typed.map(r => `<button class="row" data-odo="${esc(r.id)}"><div class="t"><b>${km(r.km)}</b><span>${dayName(D.dayOf(r.at))} · ${esc(r.why || 'reading')}</span></div></button>`).join('')}</div>` : '';
-  h += rd.length ? `<div class="sec-h">All readings in ${S.year}</div><div class="card">${rd.slice(0, 60).map(r => `<div class="kv"><span>${dayName(D.dayOf(r.at))} <span class="muted small">${esc(r.why)}</span></span><b>${km(r.km)}</b></div>`).join('')}</div>` : '';
+  // One line a day: where the odometer started and ended that day. Every single reading (two a drive) made a list nobody could scan.
+  const days = []; for (const r of rd) { const d = D.dayOf(r.at), g = days[days.length - 1]; if (g && g.day === d) { g.lo = Math.min(g.lo, r.km); g.hi = Math.max(g.hi, r.km); g.n++; } else days.push({ day: d, lo: r.km, hi: r.km, n: 1, why: r.why }); }
+  h += days.length ? `<div class="sec-h">Each day in ${S.year}</div><div class="card">${days.slice(0, 60).map(g => `<div class="kv"><span>${dayName(g.day)} <span class="muted small" style="display:block">${g.hi > g.lo ? km(g.hi - g.lo) + ' that day' : esc(g.why)}</span></span><b>${g.hi > g.lo ? km(g.lo).replace(' km', '') + ' to ' + km(g.hi) : km(g.hi)}</b></div>`).join('')}</div>${days.length > 60 ? '<p class="note">The newest 60 days are shown.</p>' : ''}` : '';
   return h;
 }
 function workSheet(p) {
@@ -758,13 +785,13 @@ function driveSheet(d) {
   const odoA = g.drives[0].odoStart, odoZ = g.drives[g.drives.length - 1].odoEnd;
   sheet(`${sheetHead((many ? 'Trip on ' : 'Drive on ') + dayName(day), `${clock(g.start)}${g.end ? ' to ' + clock(g.end) : ', still going'}${k > 0 ? ' · ' + km(k) : ''}${odoA != null ? ` · odometer ${Math.round(odoA)}${odoZ != null ? '–' + Math.round(odoZ) : ''}` : ''}`)}
     <p class="muted small" style="margin:8px 0 0">${what}</p>
-    <div class="foot"><button class="btn" id="pers">Personal</button><button class="btn primary" id="biz">Business</button></div>
+    <div class="foot"><button class="btn" id="pers">Personal</button><button class="btn primary" id="biz" data-noenter>Business</button></div>
     ${many ? `<div class="sec-h">${g.drives.length} drives, joined by short stops</div><div class="card" style="padding:4px 14px">${g.drives.map((x, i) => `<div class="row" style="cursor:default;min-height:48px;padding:8px 0"><div class="t"><span style="color:var(--ink)">${clock(x.start)}${x.end ? '–' + clock(x.end) : ''}</span></div><div style="display:flex;align-items:center;gap:12px;margin-left:auto;flex:none"><b style="font-size:16px">${driveKm(x) != null ? km(driveKm(x)) : '–'}</b>${i ? `<button class="btn sm" data-split="${esc(x.id)}" style="padding:0 10px">Split here</button>` : ''}</div></div>`).join('')}</div>` : ''}
     ${prev || next ? `<div class="btns">${prev ? `<button class="btn sm" id="joinPrev">Join with ${clock(prev.start)}</button>` : ''}${next ? `<button class="btn sm" id="joinNext">Join with ${clock(next.start)}</button>` : ''}</div>` : ''}
     <details style="margin-top:14px"${trip ? ' open' : ''}><summary class="small"><b>Not a delivery drive?</b> Say where and why (buying bags, the garage)</summary>
       <label class="f" for="to">Where to</label><input class="in" id="to" maxlength="120" value="${esc(trip ? trip.to : '')}">
       <label class="f" for="why">Why</label><input class="in" id="why" maxlength="120" value="${esc(trip ? trip.reason : '')}" placeholder="Bought insulated bags">
-      <p class="err" role="alert"></p><div class="btns"><button class="btn" id="trip">Save as a business trip</button></div></details>
+      <p class="err" role="alert"></p><div class="btns"><button class="btn" id="trip" data-enter>Save as a business trip</button></div></details>
     <div class="btns"><button class="btn sm danger" id="del">Delete ${many ? 'these ' + g.drives.length + ' drives' : 'drive'}</button></div>`, el => {
     const q = s => el.querySelector(s);
     const join = async (x, v, msg) => { const back = [{ op: 'set', path: 'drives/' + x.id, data: strip(x) }]; if (await saveMany([{ op: 'update', path: 'drives/' + x.id, data: { joinPrev: v } }])) { closeSheet(); toast(msg, () => saveMany(back)); } };
@@ -950,9 +977,9 @@ function viewMore() {
   <div class="sec-h">Reminders</div><section class="card"><p style="margin:0" id="pushText">Your week on Monday, the odometer at New Year, car care and the GST/HST line.</p><div class="btns"><button class="btn" id="pushBtn" data-act="push">Turn on</button></div></section>
   <div class="sec-h">Your car</div><section class="card">
     <label class="f" for="cn">Name</label><input class="in" id="cn" data-s="car.name" value="${esc(s.car.name)}" maxlength="60">
-    <label class="f" for="bs">Business driving starts <small>your first shift, or the day you register</small></label><input class="in" id="bs" type="date" data-s="car.businessStart" value="${esc(s.car.businessStart)}">
+    <label class="f" for="bs">Business driving starts</label><input class="in" id="bs" type="date" data-s="car.businessStart" value="${esc(s.car.businessStart)}" aria-describedby="bsH"><p class="hint" id="bsH">Your first shift, or the day you register</p>
     <label class="f" for="cp">The car is</label><select class="in" id="cp" data-s="car.paid"><option value="owned" ${s.car.paid === 'owned' ? 'selected' : ''}>Paid off</option><option value="loan" ${s.car.paid === 'loan' ? 'selected' : ''}>On a loan (add interest as a cost)</option><option value="lease" ${s.car.paid === 'lease' ? 'selected' : ''}>Leased (add lease payments as a cost)</option></select>
-    <label class="f" for="cv">Value when business driving starts ($) <small>for depreciation; the lower of what you paid and what it’s worth then</small></label><input class="in" id="cv" inputmode="decimal" data-s="car.value" data-money value="${esc(dollars(s.car.value || null))}">
+    <label class="f" for="cv">Value when business driving starts ($)</label><input class="in" id="cv" inputmode="decimal" data-s="car.value" data-money value="${esc(dollars(s.car.value || null))}" aria-describedby="cvH"><p class="hint" id="cvH">For depreciation. The lower of what you paid and what it’s worth then</p>
   </section>
   <div class="sec-h">Real pay</div><section class="card">
     <div class="grid2"><div><label class="f" for="lp">Litres / 100 km</label><input class="in" id="lp" inputmode="decimal" data-s="lPer100" data-num value="${esc(s.lPer100)}"></div><div><label class="f" for="gp">Gas price (¢/L)</label><input class="in" id="gp" inputmode="decimal" data-s="gasPrice" data-num value="${esc(s.gasPrice)}"></div></div>
@@ -966,8 +993,8 @@ function viewMore() {
   <div class="sec-h">Tax</div><section class="card">
     <div class="grid2"><div><label class="f" for="sa">Set aside for income tax (%)</label><input class="in" id="sa" inputmode="numeric" data-s="setAsidePct" data-num value="${esc(s.setAsidePct)}"></div><div><label class="f" for="ji">Job pay this year ($) <small>for CPP</small></label><input class="in" id="ji" inputmode="decimal" data-s="jobIncome" data-money value="${esc(dollars(s.jobIncome || null))}"></div></div>
     <label class="switch"><span>Registered for GST/HST<small>Turn on once you have a number</small></span><input type="checkbox" data-s="gstRegistered" ${s.gstRegistered ? 'checked' : ''}></label>
-    <label class="f" for="pf">Apps you drive for <small>with commas, like Instacart, Uber Eats, DoorDash</small></label><input class="in" id="pf" data-s="apps" data-list value="${esc((s.apps && s.apps.length ? s.apps : [s.platform]).join(', '))}" maxlength="160">
-    <label class="f" for="jm">One trip when a stop is up to (minutes) <small>drives closer together than this show as one trip</small></label><input class="in" id="jm" inputmode="numeric" data-s="joinMinutes" data-num value="${esc(s.joinMinutes)}">
+    <label class="f" for="pf">Apps you drive for</label><input class="in" id="pf" data-s="apps" data-list value="${esc((s.apps && s.apps.length ? s.apps : [s.platform]).join(', '))}" maxlength="160" aria-describedby="pfH"><p class="hint" id="pfH">With commas, like Instacart, Uber Eats, DoorDash</p>
+    <label class="f" for="jm">One trip when a stop is up to (minutes)</label><input class="in" id="jm" inputmode="numeric" data-s="joinMinutes" data-num value="${esc(s.joinMinutes)}" aria-describedby="jmH"><p class="hint" id="jmH">Drives closer together than this show as one trip</p>
   </section>
   <div class="sec-h">Car care every (km)</div><section class="card"><div class="grid2">
     ${[['oilEvery', 'Oil change'], ['rotateEvery', 'Tire rotation'], ['cabinEvery', 'Cabin filter'], ['brakesEvery', 'Brake check']].map(([k, n]) => `<div><label class="f" for="m${k}">${n}</label><input class="in" id="m${k}" inputmode="numeric" data-s="maint.${k}" data-num value="${esc(s.maint[k])}"></div>`).join('')}
