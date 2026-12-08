@@ -1,6 +1,6 @@
 # What's new in Drive it
 
-## v1.3.0 · Draft
+## v1.3.0 · December 8, 2026
 
 **Know if an offer is worth taking before you tap Accept, in any app.**
 
