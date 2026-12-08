@@ -478,8 +478,13 @@ function canWrite(uid, p, after) {
 
 // ---------- what a record may hold, checked on every save ----------
 // The page already keeps to these. Checking here too means nothing odd gets into the logbook by talking to the server directly.
-const isDay = v => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !isNaN(new Date(v + 'T12:00:00'));
+// A real day on the calendar. February 30 used to pass: the date maths quietly reads it as March 2, so a trip or a cost
+// saved on it was listed on a day that doesn't exist and counted in the wrong week.
+const isDay = v => { if (typeof v !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(v)) return false; const t = Date.parse(v + 'T12:00:00Z'); return !isNaN(t) && new Date(t).toISOString().slice(0, 10) === v; };
 const isTime = v => Number.isFinite(v) && v > 1.5e12 && v < 4.2e12;   // 2017 to 2103
+// A year that can be meant. 2062 or 0206 for 2026 is a slip of the finger (or an assistant's): the cost was saved and
+// then counted in a tax year nobody will ever open.
+const oddYear = v => +v.slice(0, 4) < 2020 || +v.slice(0, 4) > new Date().getFullYear() + 1 ? `The year ${v.slice(0, 4)} doesn’t look right. Check the date.` : '';
 const within = (v, lo, hi) => Number.isFinite(v) && v >= lo && v <= hi;
 const isCents = (v, hi) => Number.isSafeInteger(v) && v >= 0 && v <= hi;
 const shortText = (v, n) => v == null || (typeof v === 'string' && v.length <= n);
@@ -513,6 +518,7 @@ function recordProblem(uid, p, after) {   // -> what's wrong in plain words, or 
       return null;
     case 'costs':
       if (!isDay(after.date)) return 'A cost needs a date.';
+      if (oddYear(after.date) && (db.docs[p] == null || db.docs[p].date !== after.date)) return oddYear(after.date);
       if (!Object.hasOwn(D.KINDS, after.kind)) return 'Pick what the cost was for.';
       if (!isCents(after.amount, 10000000) || after.amount <= 0) return 'The amount has to be more than $0 and under $100,000.';
       if (!optional(after.litres, v => within(v, 0, 300))) return 'Litres is a number under 300.';
@@ -524,6 +530,7 @@ function recordProblem(uid, p, after) {   // -> what's wrong in plain words, or 
       return null;
     case 'trips':
       if (!isDay(after.date)) return 'A trip needs a date.';
+      if (oddYear(after.date) && (db.docs[p] == null || db.docs[p].date !== after.date)) return oddYear(after.date);
       if (!within(after.km, 0.1, 2000)) return 'A trip is between 0.1 and 2,000 km.';
       if (!shortText(after.to, 120) || !shortText(after.reason, 120)) return 'Keep where and why under 120 characters.';
       if (!after.to || !after.reason) return 'The logbook needs where you went and why.';
@@ -541,6 +548,7 @@ function recordProblem(uid, p, after) {   // -> what's wrong in plain words, or 
       return null;
     case 'pay':   // pay from the app in one sum, like a weekly deposit
       if (!isDay(after.date)) return 'Pay needs a date.';
+      if (oddYear(after.date) && (db.docs[p] == null || db.docs[p].date !== after.date)) return oddYear(after.date);
       if (!isCents(after.amount, 10000000) || after.amount <= 0) return 'The amount has to be more than $0 and under $100,000.';
       if (!optional(after.tips, v => isCents(v, 10000000) && v <= after.amount)) return 'Tips are part of the amount, so they can’t be more than it.';
       if (!shortText(after.platform, 40) || !shortText(after.note, 120) || !shortText(after.txn, 80)) return 'Keep the app name and note short.';

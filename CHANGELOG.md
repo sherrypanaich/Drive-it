@@ -14,7 +14,7 @@
 ### Improved
 - Reads miles as km, "Deliver by 6:45 PM" as minutes, French Canadian amounts like 24,50 $, and adds the way to the pickup to the trip when an app shows them apart. Today's or the week's earnings on the same screen are left out.
 
-## v1.2.0 · December 6, 2026
+## v1.2.0 · December 8, 2026
 
 **A laptop page that matches your other apps, and fewer taps on Home.**
 
@@ -36,6 +36,24 @@
 - **An empty list reads top to bottom on a laptop.** With nothing to show yet, the explanation, its button and the "nothing yet" note were spread over both columns, and a sentence could break from one column into the other. They now run down the left column in order.
 - **Details under a title start level.** In a trip's pop-up and on the car line, the small line of details (time, km, odometer) started a little further in than the text around it. It now lines up.
 - **A short window keeps every tab.** With the phone on its side, or a laptop window that is short or zoomed in, the side bar ran off the bottom and Costs and Settings could not be reached. The bar now tightens to fit, and scrolls if it still cannot.
+
+## v1.1.1 · December 8, 2026
+
+**Each week shows what you earned in it.** With pay arriving the week after the work, a week's number could be half as much again as you earned, or drop to $0 once it was paid.
+
+### Fixed
+- **A week is the work done in that week.** A deposit used to count in the week it landed, on top of that week's own batches it had not reached yet, while the batches it paid for dropped out of their own week. With pay every Wednesday, Monday morning's "Last week" could read $900 for a $600 week, with the hourly rate and the tax set-aside too high to match, and an older week fell to $0 once its deposit came in. A week now shows its own batches, paid or not. Pay added in one sum still shows in the week it came when no batch stands for it (another app's pay, or a week you didn't log batch by batch). The year, the tax numbers and the GST line are unchanged: they still count each dollar once.
+- **Pay per hour is for the hours you logged.** Pay added in one sum (another app's pay, or a deposit with no batches logged behind it) has no hours, but it was divided by the week's hours anyway: 50 minutes of batches and $300 from another app read as $393 an hour. That pay still counts as money earned, and stays out of the hourly figure, for the week, the weekly notice and the year.
+- **Pay per hour by store.** A batch logged without its minutes added its pay to the store's hourly figure and no time: two $20 batches, one of them timed at an hour, read as $40 an hour. Per hour and per km now use only the batches that have a time or a distance.
+- **Gas per km counts every fill-up.** A fill-up saved without its odometer reading was left out of the gas cost per km, so driving looked cheaper than it was. Its money now counts when it falls between two fill-ups that have readings.
+- **February 30 is not a day.** A trip, a cost or pay dated on a day that doesn't exist (February 30, April 31) was saved and counted in the wrong week. It is now refused, in the app and from your assistant.
+- **An assistant's retry doesn't count twice.** When an assistant sent the same batch, pay, cost or trip again within two minutes (it does that when an answer is slow), it was saved twice and counted twice in the week, the year and the tax lines. The second one is now answered with "Already added a moment ago" and nothing is added. A real second one goes through when the assistant says so.
+- **A personal errand in the middle of work is not work km.** When one drive in a work period came in without its km, the period's km were taken from the odometer at its first and last drive. A drive in between that you had marked personal was inside that span and counted as business km in the logbook. Its km now come off. A drive you marked business is counted once, not twice.
+- **The year for taxes, asked in January.** An assistant asking for your tax year with no year named got the new, still empty year. The answer now adds that last year is the one to ask for.
+- **A year that is a slip of the finger.** A cost, a trip or pay dated in 2062 or 0206 was saved and counted in a tax year nobody opens. A date before 2020 or more than a year ahead is now refused, with "The year 2062 doesn’t look right. Check the date."
+- **"False" means no.** A yes or no sent by an assistant as a word was misread: a bank charge marked work "true" was answered "Added as a cost" and left out. The words "true" and "false" are now read as meant and anything else is refused.
+- **"0% business use" with no odometer.** Before the year's odometer readings are in, the year for taxes told an assistant "84 business of 0 total = 0% business use", as if none of the driving was for work. It now says the total isn't known yet and that gas and the other car costs count $0 until it is.
+- **"Yesterday" is a day.** An assistant logging gas "yesterday" or a trip "today" was told to send a date like 2027-03-14, which it doesn't always know. Drive it now works out today and yesterday itself, and "last week" for the week summary.
 
 ## v1.1.0 · December 6, 2026
 

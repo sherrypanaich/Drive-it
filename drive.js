@@ -98,7 +98,11 @@
     if (fills.length >= 3) {
       const span = num(fills[fills.length - 1].odo) - num(fills[0].odo);
       // a full tank at the start covers the km after it, so the first fill-up's money is left out
-      const spent = sum(fills.slice(1), f => cents(f.amount));
+      // (a fill-up in between that was saved without its odometer reading still burned on those km: its money counts,
+      // or the cost per km comes out too low)
+      const first = fills[0], last = fills[fills.length - 1];
+      const blind = live(costs).filter(c => c.kind === 'gas' && !(num(c.odo) > 0) && cents(c.amount) > 0 && String(c.date) > String(first.date) && String(c.date) <= String(last.date));
+      const spent = sum(fills.slice(1), f => cents(f.amount)) + sum(blind, f => cents(f.amount));
       if (span >= 300 && spent > 0) { gas = spent / span; from = 'fill-ups'; }
     }
     const wear = num(s.wearPerKm, 10);
@@ -115,7 +119,8 @@
     const commute = km1(Math.max(0, num(shift.commuteKm)));
     const fromDrives = !!shift.fromDrives && num(shift.driveKm) > 0;
     const hasOdo = fromDrives || (num(shift.odoStart) > 0 && num(shift.odoEnd) >= num(shift.odoStart));
-    const total = fromDrives ? km1(num(shift.driveKm)) : hasOdo ? km1(num(shift.odoEnd) - num(shift.odoStart)) : km1(batch + commute);
+    // (markedKm: drives inside the period that the person marked by hand, which the odometer span would count again)
+    const total = fromDrives ? km1(num(shift.driveKm)) : hasOdo ? km1(Math.max(0, num(shift.odoEnd) - num(shift.odoStart) - num(shift.markedKm))) : km1(batch + commute);
     const between = km1(Math.max(0, total - batch - commute));
     return { total, batch, commute, between, fromOdo: hasOdo, short: hasOdo && batch + commute > total + 0.5 };
   }
@@ -138,12 +143,12 @@
       cur.batches.push(b); cur.start = Math.min(cur.start, batchStart(b)); cur.end = Math.max(cur.end, num(b.at));
     }
     const kinds = {}, drives = live(all.drives || []).filter(d => num(d.start) > 0).sort((a, b) => num(a.start) - num(b.start));
-    const work = periods.filter(p => p.derived), tripIds = new Set(live(all.trips || []).map(t => t.id));
+    const work = periods.filter(p => p.derived), tripIds = new Set(live(all.trips || []).map(t => t.id)), marked = [];
     for (const d of drives) {
       const a = num(d.start), z = num(d.end) || a;
       // your tap wins. A drive turned into a logbook trip is counted by that trip, as long as the trip is still there:
       // with the trip deleted the drive counts as what it was marked, so its km don't vanish from the year.
-      if (d.kind === 'business' || d.kind === 'personal') { kinds[d.id] = d.tripId && tripIds.has(d.tripId) ? 'trip' : d.kind; continue; }
+      if (d.kind === 'business' || d.kind === 'personal') { kinds[d.id] = d.tripId && tripIds.has(d.tripId) ? 'trip' : d.kind; marked.push(d); continue; }
       const sh = periods.find(p => !p.derived && (d.shiftId === p.id || (a < (num(p.end) || Date.now()) && z > num(p.start))));
       if (sh) { kinds[d.id] = 'shift'; sh.drives.push(d); continue; }
       const w = work.find(p => a < p.end && z > p.start);
@@ -163,6 +168,13 @@
       p.fromDrives = ds.length > 0 && ds.every(d => driveKmOf(d) > 0);
       const odoS = ds.map(d => num(d.odoStart)).filter(v => v > 0), odoE = ds.map(d => num(d.odoEnd)).filter(v => v > 0);
       p.odoStart = odoS.length ? Math.min(...odoS) : null; p.odoEnd = odoE.length ? Math.max(...odoE) : null;
+      // When a drive in the period has no km, the period's km come from the odometer at its first and last drive. A
+      // drive in between that the person marked personal (or business, or a logbook trip, which are counted on their
+      // own) is inside that span: its km come off, or a personal errand in the middle of work counted as work km.
+      if (!p.fromDrives && p.odoStart != null && p.odoEnd != null) {
+        const from = Math.min(...ds.map(d => num(d.start))), to = Math.max(...ds.map(d => num(d.end) || num(d.start)));
+        p.markedKm = km1(sum(marked.filter(m => num(m.start) >= from && (num(m.end) || num(m.start)) <= to), driveKmOf));
+      }
       if (ds.length) { p.start = Math.min(p.start, ...ds.map(d => num(d.start))); p.end = Math.max(p.end, ...ds.map(d => num(d.end) || num(d.start))); }
     }
     return { periods: periods.sort((a, b) => num(a.start) - num(b.start)), kinds };
@@ -209,6 +221,12 @@
   function coveredBy(pays, settings) {
     const s = settingsOf(settings), days = live(pays || []).filter(o => isMainPay(o, s) && cents(o.amount) > 0).map(o => String(o.date)).sort();
     return b => { const d = dayOf(num(b.at)), until = addDays(d, COVER_DAYS); return days.some(x => x >= d && x <= until); };
+  }
+  // -> a test for one pay added in one sum: is there no logged batch behind it? Another app's pay, or a main-app deposit
+  // with no batch in the days it pays for. Such pay has no hours, so it counts as money but not in an hourly figure.
+  function payWithNoTime(all, settings) {
+    const s = settingsOf(settings), batchDays = live(all.batches || []).map(b => dayOf(num(b.at)));
+    return o => !(isMainPay(o, s) && batchDays.some(d => o.date >= d && o.date <= addDays(d, COVER_DAYS)));
   }
   // batches and pays: the ones to add up (a year's, a week's); cover: every deposit there is (a batch on December 28
   // can be paid on January 5). -> { total (pay and tips that count), tips, sales (total without tips), batchPay,
@@ -396,6 +414,7 @@
     const missingEnd = yearOver && (!last || dayOf(last.at) < `${year}-12-17`);
     const pay = cents(sum(batches, b => b.pay)), tip = cents(sum(batches, b => b.tip)), paid = live(all.pay || []).filter(o => yearOf(o.date) === year),
       parts = payParts(batches, paid, s, all.pay), income = parts.total;   // a batch and the deposit that paid for it count once
+    const lump = cents(sum(paid.filter(payWithNoTime(all, s)), o => o.amount));   // pay with no logged hours behind it: income, but not in the hourly figure
     // costs, line by line
     const lim = limitsFor(yearOf(s.car.businessStart) || year), months = monthsOfBusiness(year, s);
     const lines = {};
@@ -424,7 +443,7 @@
       drives: bizDrives.length, deposits: cents(sum(paid, o => o.amount)), incomeTips: parts.tips, countedOnce: parts.both,
       usePct, usePctText: pct(usePct) + '%', readings: { first: first || null, last: last || null, count: readings.length, missingStart, missingEnd },
       lines: Object.values(lines).sort((a, b) => b.claim - a.claim), cca, expenses, net, cpp, tax, setAside: Math.max(0, cpp + tax),
-      perHour: hours > 0 ? Math.round((income - sum(Object.values(lines).filter(l => l.kind === 'gas'), l => l.paid)) / hours) : null };
+      lump, perHour: hours > 0 ? Math.round((income - lump - sum(Object.values(lines).filter(l => l.kind === 'gas'), l => l.paid)) / hours) : null };
   }
   // ---------- car costs found in the bank (through Budget it) ----------
   // A charge's name -> which cost it is. sure: it is the car's for certain (a gas station, over $15), so it is added by
@@ -563,11 +582,17 @@
   function byStore(batches) {
     const m = {};
     for (const b of live(batches)) {
-      const k = String(b.store || 'Unknown').trim() || 'Unknown', x = m[k] = m[k] || { store: k, n: 0, pay: 0, tip: 0, km: 0, minutes: 0 };
+      const k = String(b.store || 'Unknown').trim() || 'Unknown', x = m[k] = m[k] || { store: k, n: 0, pay: 0, tip: 0, km: 0, minutes: 0, timed: 0, driven: 0 };
+      const got = cents(b.pay) + cents(b.tip);
       x.n++; x.pay += cents(b.pay); x.tip += cents(b.tip); x.km += num(b.km); x.minutes += num(b.minutes);
+      // per hour and per km are worked out from the batches that have a time or a distance: a batch logged without
+      // its minutes used to add its pay to the hourly figure and no time (two $20 batches, one of them timed at an
+      // hour, read as $40 an hour)
+      if (num(b.minutes) > 0) x.timed += got;
+      if (num(b.km) > 0) x.driven += got;
     }
-    return Object.values(m).map(x => ({ ...x, km: km1(x.km), avg: Math.round((x.pay + x.tip) / x.n), perKm: x.km > 0 ? Math.round((x.pay + x.tip) / x.km) : null,
-      perHour: x.minutes > 0 ? Math.round((x.pay + x.tip) * 60 / x.minutes) : null })).sort((a, b) => (b.perHour ?? -1) - (a.perHour ?? -1) || b.avg - a.avg);
+    return Object.values(m).map(({ timed, driven, ...x }) => ({ ...x, km: km1(x.km), avg: Math.round((x.pay + x.tip) / x.n), perKm: x.km > 0 ? Math.round(driven / x.km) : null,
+      perHour: x.minutes > 0 ? Math.round(timed * 60 / x.minutes) : null })).sort((a, b) => (b.perHour ?? -1) - (a.perHour ?? -1) || b.avg - a.avg);
   }
 
   // ---------- the CRA logbook ----------
@@ -601,14 +626,12 @@
   function weekSummary(all, settings, day = dayOf(), cpk) {
     const start = weekStart(day), end = addDays(start, 7);
     const shifts = workPeriods(all, settings).periods.filter(sh => { const d = dayOf(num(sh.start)); return d >= start && d < end; });
-    const t = { start, end: addDays(start, 6), shifts: shifts.length, batches: 0, hours: 0, earned: 0, tip: 0, gas: 0, wear: 0, net: 0, km: 0, businessKm: 0, setAside: 0, short: 0 };
-    const pctAside = num(settingsOf(settings).setAsidePct, 25) / 100, covered = coveredBy(all.pay, settings);
+    const t = { start, end: addDays(start, 6), shifts: shifts.length, batches: 0, hours: 0, earned: 0, lump: 0, tip: 0, gas: 0, wear: 0, net: 0, km: 0, businessKm: 0, setAside: 0, short: 0 };
+    const set_ = settingsOf(settings), pctAside = num(set_.setAsidePct, 25) / 100;
     for (const sh of shifts) {
       const x = shiftSummary(sh, sh.batches, settings, cpk);
       t.batches += x.batches; t.hours += x.hours; t.earned += x.earned; t.tip += x.tip; t.gas += x.gas; t.wear += x.wear; t.net += x.net; t.km += x.km.total; t.businessKm += x.businessKm; t.setAside += x.setAside;
       for (const b of sh.batches) t.short += shortOf(b);
-      // a batch whose deposit has come in is counted by the deposit (see payParts), not twice
-      for (const b of live(sh.batches)) if (covered(b)) { const e = cents(b.pay) + cents(b.tip); t.earned -= e; t.tip -= cents(b.tip); t.net -= e; t.setAside -= Math.round(e * pctAside); }
     }
     const c = cpk || costPerKm(all.costs || [], settings);
     for (const d of businessDrives(all, settings)) {
@@ -617,10 +640,19 @@
       t.km += k; t.businessKm += k; t.drives = (t.drives || 0) + 1; t.gas += gas; t.wear += wear; t.net -= gas + wear; t.setAside -= Math.round(gas * pctAside);
       t.hours += Math.max(0, (num(d.end) || num(d.start)) - num(d.start)) / 3600e3;
     }
-    for (const o of live(all.pay || [])) if (o.date >= start && o.date < end) { t.earned += cents(o.amount); t.tip += tipsIn(o); t.net += cents(o.amount); t.setAside += Math.round(cents(o.amount) * pctAside); }
+    // A week shows the work done in it: its batches, whether or not their deposit has come in. Pay added in one sum counts
+    // in the week it came only when no batch stands for it: another app's pay, or a deposit with no batch logged in the
+    // days it pays for. (A deposit used to count in the week it landed, on top of that week's batches it had not reached
+    // yet, and the batches it paid for dropped out of their own week: with pay every Wednesday, "Last week" on Monday
+    // morning read half as much again as was earned, and a week went to $0 once it was paid. The year still counts the
+    // deposit and not its batches, see payParts.)
+    const noTime = payWithNoTime(all, set_);
+    for (const o of live(all.pay || [])) if (o.date >= start && o.date < end && noTime(o)) { t.earned += cents(o.amount); t.lump += cents(o.amount); t.tip += tipsIn(o); t.net += cents(o.amount); t.setAside += Math.round(cents(o.amount) * pctAside); }
     t.setAside = Math.max(0, t.setAside);
     t.hours = Math.round(t.hours * 100) / 100; t.km = km1(t.km); t.businessKm = km1(t.businessKm);
-    t.perHour = t.hours > 0.05 ? Math.round(t.net / t.hours) : null;
+    // An hour's pay is for the hours that were logged. Pay added in one sum has no hours behind it, so it stays out
+    // (0.8 h of batches and $300 from another app used to read as $393 an hour).
+    t.perHour = t.hours > 0.05 ? Math.round((t.net - t.lump) / t.hours) : null;
     return t;
   }
 
