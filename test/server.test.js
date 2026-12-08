@@ -374,6 +374,61 @@ test('"download everything" holds your records and nobody else’s', async () =>
   const r = await ana.get('/api/me/export'); assert.strictEqual(r.status, 200);
   assert.match(r.text, /Loblaws/); assert.match(r.text, /Insulated bags/); assert.doesNotMatch(r.text, new RegExp(ben.uid));
 });
+test('a day that is not on the calendar is refused, in the app and for an assistant (v1.1.1)', async () => {
+  for (const date of ['2027-02-30', '2027-04-31', '2027-02-29', '2027-13-01', '2027-00-10'])
+    for (const [p, data] of [['trips/nd1', { date, to: 'Depot', reason: 'Bags', km: 4 }], ['costs/nd1', { date, kind: 'gas', amount: 5000 }], ['pay/nd1', { date, amount: 5000 }]])
+      assert.strictEqual((await ana.set(p, data)).status, 422, p + ' on ' + date);
+  assert.strictEqual((await ana.set('trips/nd2', { date: '2024-02-29', to: 'Depot', reason: 'Bags', km: 4 })).status, 200, 'a leap day is a day');
+  await ana.del('trips/nd2');
+  const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ana']))[1];
+  for (const [name, args] of [['add_trip', { date: '2027-02-30', to: 'Depot', reason: 'Bags', km: 4 }], ['add_cost', { kind: 'gas', amount: 50, date: '2027-04-31' }], ['add_pay', { amount: 50, date: '2027-06-31' }], ['week_summary', { week_of: '2027-02-30' }]]) {
+    const r = await tool(key, name, args); assert.ok(r.isError, name); assert.match(r.text, /Dates are a real day as YYYY-MM-DD/, name);
+  }
+  // "today" and "yesterday" are worked out by the app (an assistant doesn't always know the date)
+  const tor = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }), yd = new Date(Date.parse(tor + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);   // the server runs on Toronto time
+  let w = await tool(key, 'add_trip', { date: 'Yesterday', to: 'Yesterdays depot', reason: 'Bags for the week', km: 3.3 }); assert.strictEqual(w.isError, false, w.text);
+  assert.match((await tool(key, 'mileage_log', { year: +yd.slice(0, 4), limit: 200 })).text, new RegExp('- ' + yd + ': Yesterdays depot'), 'saved on yesterday’s date');
+  w = await tool(key, 'week_summary', { week_of: 'last week' }); assert.strictEqual(w.isError, false, w.text);
+  w = await tool(key, 'add_cost', { kind: 'parking', amount: 3, date: 'the other day' }); assert.ok(w.isError); assert.match(w.text, /or “today” or “yesterday”/);
+});
+test('the same add sent twice by an assistant is saved once', async () => {
+  // an assistant that didn't get its answer sends the call again: the batch, pay, cost or trip used to be saved twice
+  const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ana']))[1];
+  const count = async col => (await ana.col(col)).data.docs.length;
+  for (const [name, col, args] of [['log_batch', 'batches', { store: 'Retry Mart', pay: 11.11, km: 3, minutes: 20 }], ['add_pay', 'pay', { amount: 222.22, date: '2027-03-02' }],
+    ['add_cost', 'costs', { kind: 'parking', amount: 4.44, date: '2027-03-03' }], ['add_trip', 'trips', { date: '2027-03-04', to: 'Depot', reason: 'Bags', km: 6 }]]) {
+    const n = await count(col);
+    let r = await tool(key, name, args); assert.strictEqual(r.isError, false, name + ': ' + r.text); assert.strictEqual(await count(col), n + 1, name);
+    r = await tool(key, name, args); assert.match(r.text, /^Already added a moment ago: .*Nothing new was added/, name); assert.strictEqual(await count(col), n + 1, name + ' again');
+    r = await tool(key, name, { ...args, again: true }); assert.doesNotMatch(r.text, /Already added/, name); assert.strictEqual(await count(col), n + 2, name + ' with again: true');
+  }
+  // something different is not a retry, and a call that failed doesn't count as added
+  let r = await tool(key, 'add_pay', { amount: 222.23, date: '2027-03-02' }); assert.doesNotMatch(r.text, /Already added/);
+  r = await tool(key, 'add_cost', { kind: 'gas', amount: 50, date: '2027-04-31' }); assert.ok(r.isError);
+  r = await tool(key, 'add_cost', { kind: 'gas', amount: 50, date: '2027-04-31' }); assert.ok(r.isError, 'still the date error, not "already added"');
+});
+test('a cost, trip or pay in a year that can’t be meant is refused', async () => {
+  const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ana']))[1], y = new Date().getFullYear();
+  for (const [name, args] of [['add_cost', { kind: 'parking', amount: 4, date: '2062-12-06' }], ['add_pay', { amount: 40, date: '0206-12-06' }], ['add_trip', { date: (y + 2) + '-01-05', to: 'Depot', reason: 'Bags', km: 5 }]]) {
+    const r = await tool(key, name, args); assert.ok(r.isError, name + ': ' + r.text); assert.match(r.text, /The year \d{4} doesn’t look right/, name);
+  }
+  const r = await tool(key, 'add_cost', { kind: 'parking', amount: 4.01, date: (y + 1) + '-01-05' }); assert.strictEqual(r.isError, false, r.text);   // next year is fine
+  // yes or no is true or false: the word "false" is read as no, anything else is refused
+  const m = await tool(key, 'mark_found', { id: 'nothing', work: 'maybe' }); assert.ok(m.isError); assert.match(m.text, /work has to be true or false/);
+  const g = await tool(key, 'add_cost', { kind: 'parking', amount: 4.01, date: (y + 1) + '-01-05', again: 'false' }); assert.match(g.text, /^Already added a moment ago/);
+});
+test('the year for taxes, asked in a new year with nothing in it yet, points at last year', async () => {
+  assert.match(cli(['add-user', 'Yara'], 'yara-password\n'), /Added/);
+  const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Yara']))[1], y = new Date().getFullYear();
+  let r = await tool(key, 'year_summary'); assert.doesNotMatch(r.text, /For last year/, 'nothing anywhere: no hint');
+  r = await tool(key, 'add_pay', { amount: 310.25, date: (y - 1) + '-12-15' }); assert.strictEqual(r.isError, false, r.text);
+  r = await tool(key, 'year_summary'); assert.match(r.text, new RegExp('Nothing is logged in ' + y + ' yet\\. For last year’s taxes, ask for ' + (y - 1) + '\\.'));
+  r = await tool(key, 'year_summary', { year: y - 1 }); assert.match(r.text, /310\.25/); assert.doesNotMatch(r.text, /For last year/);
+  r = await tool(key, 'add_pay', { amount: 50, date: y + '-01-02' }); assert.strictEqual(r.isError, false, r.text);
+  r = await tool(key, 'year_summary'); assert.doesNotMatch(r.text, /For last year/, 'this year has something now');
+  // with no odometer total yet it doesn't say "0% business use", as if none of the driving was for work
+  assert.match(r.text, /The total for the year isn’t known yet \(it comes from the odometer\)/); assert.doesNotMatch(r.text, /0% business use/);
+});
 test('a backup file can be made on the laptop and holds the data', async () => {
   const file = path.join(DIR, 'copy.zip');
   const out = cli(['backup', file]); assert.ok(fs.existsSync(file), out); assert.ok(fs.statSync(file).size > 200);
