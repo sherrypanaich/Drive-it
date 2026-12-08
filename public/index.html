@@ -491,7 +491,7 @@ function viewToday() {
     <p class="note">${S.me.budgetLinked ? 'Pay and gas come in from the bank by themselves.' : 'Add pay once a week, or link Budget it.'} Gas ${c.gas}¢/km${c.from === 'fill-ups' ? ' from your fill-ups' : ' (estimate)'}, wear ${c.wear}¢/km.</p></section>`;
   const al = alerts();
   if (al.length) h += `<div class="sec-h">Also</div>` + al.join('');
-  h += `<div class="btns" style="margin-top:22px"><button class="btn sm" data-act="check">Is a batch worth it?</button><button class="btn sm" data-act="batch">Add a batch</button></div>`;
+  h += `<div class="btns" style="margin-top:22px"><button class="btn sm" data-act="check">Is an offer worth it?</button><button class="btn sm" data-act="batch">Add a batch</button></div>`;
   return h;
 }
 function alerts() {
@@ -552,23 +552,72 @@ function batchSheet(b, shiftId, prefill) {
   });
 }
 function checkSheet() {
-  sheet(`${sheetHead('Is this batch worth it?', 'Type the offer. Drive it takes off what the km cost you in gas and wear.')}
-    <div class="grid2"><div><label class="f" for="pay">Pay ($)</label><input class="in" id="pay" inputmode="decimal"></div><div><label class="f" for="tip">Tip ($)</label><input class="in" id="tip" inputmode="decimal"></div></div>
-    <div class="grid2"><div><label class="f" for="km">Km</label><input class="in" id="km" inputmode="decimal"></div><div><label class="f" for="mn">Minutes <small>about</small></label><input class="in" id="mn" inputmode="numeric"></div></div>
+  const todays = (S.offers || []).filter(o => !o.deletedAt && D.dayOf(o.at) === today()).sort((a, b) => b.at - a.at).slice(0, 6);
+  const word = { good: 'Take it', ok: 'Maybe', low: 'Skip it' };
+  sheet(`${sheetHead('Is this offer worth it?', 'Paste or type the offer from any app. Drive it takes off what the km cost you in gas and wear.')}
+    <div class="btns" style="margin-top:0"><button class="btn sm" type="button" id="paste">Paste the offer</button>${S.me.offerHook ? '' : '<button class="btn sm" type="button" data-act="offerhook">Check with a double tap</button>'}</div>
+    <label class="f" for="otext">The offer’s words <small>optional</small></label><textarea class="in" id="otext" rows="2" maxlength="4000" placeholder="$24.83 · 7.4 km · 18 items" style="min-height:52px;resize:vertical"></textarea>
+    <div class="grid2"><div><label class="f" for="pay">Pay with tip ($)</label><input class="in" id="pay" inputmode="decimal"></div><div><label class="f" for="tip">Extra tip ($)</label><input class="in" id="tip" inputmode="decimal"></div></div>
+    <div class="grid3"><div><label class="f" for="km">Km</label><input class="in" id="km" inputmode="decimal"></div><div><label class="f" for="mn">Minutes</label><input class="in" id="mn" inputmode="numeric"></div><div><label class="f" for="it">Items</label><input class="in" id="it" inputmode="numeric"></div></div>
     <div class="result" id="res"><span class="muted small">Your goal is ${money(set().goalPerHour)}/h after car costs (Settings).</span></div>
+    ${todays.length ? `<div class="sec-h">Checked today</div><div class="card">${todays.map(o => `<button class="row" data-offer="${esc(o.id)}"><div class="t"><b>${esc(o.app || 'Offer')} · ${money(o.pay)}</b><span>${clock(o.at)} · ${km(o.km)} · ${o.guessed ? 'about ' : ''}${o.minutes} min</span></div><div class="r"><b class="verdict-${esc(o.verdict)}">${o.perHour != null ? money(o.perHour) + '/h' : ''}</b><span>${word[o.verdict] || ''}</span></div></button>`).join('')}</div><p class="note">Tap one you took to add it as a batch.</p>` : ''}
     <div class="foot"><button class="btn" data-close>Close</button><button class="btn primary" id="took" data-noenter>Took it</button></div>`, el => {
-    const v = id => el.querySelector('#' + id).value;
+    const v = id => el.querySelector('#' + id).value, mnIn = el.querySelector('#mn');
     const show = () => {
-      const pay = cents(v('pay')), tip = cents(v('tip') || 0), k = numOrNull(v('km')), mn = numOrNull(v('mn'));
+      const pay = cents(v('pay')), tip = cents(v('tip') || 0), k = numOrNull(v('km')), mn = numOrNull(v('mn')), items = numOrNull(v('it'));
+      const guess = k != null && !Number.isNaN(k) ? D.guessMinutes({ km: k, items: Number.isNaN(items) ? 0 : items }) : null;
+      mnIn.placeholder = guess ? 'about ' + guess : '';
       if (pay == null || k == null || Number.isNaN(k)) return;
-      const r = D.batchCheck({ pay, tip: tip || 0, km: k, minutes: Number.isNaN(mn) ? 0 : mn || 0 }, set(), cpk());
-      const words = { good: 'Worth it', ok: 'Okay, under your goal', low: 'Low: under minimum wage after car costs', unknown: '' }[r.verdict];
+      const minutes = mn && !Number.isNaN(mn) ? mn : guess;
+      const r = D.batchCheck({ pay, tip: tip || 0, km: k, minutes }, set(), cpk());
+      const words = { good: 'Take it: at or over your goal', ok: 'Maybe: under your goal', low: 'Skip it: under minimum wage after car costs', unknown: '' }[r.verdict];
       el.querySelector('#res').innerHTML = `<div class="big num verdict-${r.verdict}">${r.perHour != null ? money(r.perHour) + '/h' : money(r.net)}</div><p style="margin:4px 0 0"><b class="verdict-${r.verdict}">${words}</b></p>
-        <p class="note">${money(r.earned)} in, about ${money(r.car)} of gas and wear for ${km(k)}, ${money(r.net)} left${r.perKm != null ? ` · ${money(r.perKm)} a km` : ''}.</p>`;
+        <p class="note">${money(r.earned)} in, about ${money(r.car)} of gas and wear for ${km(k)}, ${money(r.net)} left${r.perKm != null ? ` · ${money(r.perKm)} a km` : ''}.${mn ? '' : ` The minutes are a guess (${minutes}): type them if the offer shows them.`}</p>`;
+    };
+    // the offer's words, pasted (Live Text on a screenshot, or Copy in the app) or typed: fill in what can be read
+    const fill = text => {
+      const o = D.parseOffer(text);
+      if (!o.pay && o.km == null) { el.querySelector('#res').innerHTML = '<span class="muted small">Couldn’t find a pay or km in that. Type them below.</span>'; return; }
+      const put = (id, val) => { if (val != null) el.querySelector('#' + id).value = val; };
+      put('pay', o.pay ? dollars(o.pay) : null); put('km', o.km); put('mn', o.minutes); put('it', o.units || o.items);
+      show();
+    };
+    const ot = el.querySelector('#otext'); ot.addEventListener('input', () => fill(ot.value));
+    el.querySelector('#paste').onclick = async () => {
+      try { const t = await navigator.clipboard.readText(); if (!t.trim()) throw 0; ot.value = t; fill(t); }
+      catch { ot.focus(); toast('Press and hold in the box, then Paste.'); }
     };
     el.querySelectorAll('input').forEach(i => i.addEventListener('input', show));
+    el.querySelectorAll('[data-offer]').forEach(b => b.onclick = () => { const o = (S.offers || []).find(x => x.id === b.dataset.offer); if (!o) return;
+      batchSheet(null, null, { pay: o.pay, tip: 0, km: o.km, minutes: o.guessed ? undefined : o.minutes, items: o.items ?? undefined, at: o.at + o.minutes * 60e3 }); });
     const took = el.querySelector('#took');
-    if (took) took.onclick = () => { const pre = { pay: cents(v('pay')) ?? undefined, tip: cents(v('tip') || 0) ?? 0, km: numOrNull(v('km')) ?? undefined, minutes: numOrNull(v('mn')) ?? undefined, at: Date.now() + (numOrNull(v('mn')) || 0) * 60e3 }; toast('Add it here when it’s done.'); batchSheet(null, null, pre); };
+    if (took) took.onclick = () => { const mn = numOrNull(v('mn')), it = numOrNull(v('it')), pre = { pay: cents(v('pay')) ?? undefined, tip: cents(v('tip') || 0) ?? 0, km: numOrNull(v('km')) ?? undefined, minutes: mn ?? undefined, items: it ?? undefined, at: Date.now() + (mn || 0) * 60e3 }; toast('Add it here when it’s done.'); batchSheet(null, null, pre); };
+  });
+}
+// The iPhone Shortcut that checks an offer with a double tap on the back of the phone (or "Hey Siri, check offer").
+function offerHookSheet() {
+  sheet(`${sheetHead('Check offers with a double tap', 'When an offer pops up in Instacart, Uber Eats, DoorDash or any app, double-tap the back of your iPhone. It reads the offer on the phone and tells you take it, maybe or skip it, after gas and wear.')}
+    <p class="note">Only the offer’s words are sent to Drive it, never the picture. ${S.me.offerHook ? 'You already have an address. Making a new one stops the old one.' : 'The address is private, like a password.'}</p>
+    <div id="hookOut"></div><p class="err" role="alert"></p>
+    <div class="foot"><button class="btn" data-close>Close</button><button class="btn primary" id="mk">${S.me.offerHook ? 'Make a new address' : 'Make my address'}</button></div>
+    ${S.me.offerHook ? '<div class="btns"><button class="btn sm" id="off">Turn it off</button></div>' : ''}`, el => {
+    el.querySelector('#mk').onclick = async () => {
+      const r = await fetch('/api/offer-hook', { method: 'POST' }).then(x => x.json()).catch(() => null);
+      if (!r || !r.url) return errBox(el).textContent = 'Couldn’t make it. Try again.';
+      S.me.offerHook = true;
+      el.querySelector('#hookOut').innerHTML = `<ol class="small" style="padding-left:20px;margin:10px 0">
+        <li>Open <b>Shortcuts</b>, tap <b>+</b> and name it <b>Check offer</b>.</li>
+        <li>Add <b>Take Screenshot</b>, then <b>Extract Text from Image</b>.</li>
+        <li>Add <b>Get Contents of URL</b>, paste the address below, set Method to <b>POST</b>, Request Body to <b>JSON</b>, and add a Text field named <b>text</b> set to <b>Text from Image</b>.</li>
+        <li>Add <b>Show Notification</b> with <b>Contents of URL</b>. In the car, use <b>Speak Text</b> instead to hear it.</li>
+        <li>Open <b>Settings › Accessibility › Touch › Back Tap › Double Tap</b> and pick <b>Check offer</b>.</li></ol>
+        <label class="f">Address</label><code class="addr">${esc(r.url)}</code><button class="btn sm" data-copy="${esc(r.url)}" style="margin-top:6px">Copy</button>
+        <p class="note">The phone has to reach the laptop from the car, so use your public address (PUBLIC_URL). You can also say “Hey Siri, Check offer”.</p>`;
+      el.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.copy).then(() => toast('Copied.'), () => toast('Press and hold the address to copy it.')));
+      el.querySelector('#mk').textContent = 'Make a new address';
+    };
+    const off = el.querySelector('#off');
+    if (off) off.onclick = async () => { await fetch('/api/offer-hook', { method: 'DELETE' }); S.me.offerHook = false; closeSheet(); toast('Offer checks from the phone are off.'); };
   });
 }
 
@@ -1003,6 +1052,7 @@ function viewMore() {
   <div class="sec-h">The car’s odometer</div><section class="card">${S.me.homeLinked ? '<p style="margin:0">Home it is linked: shifts read the odometer from the car.</p><div class="btns"><button class="btn" data-act="readcar">Try it now</button></div>' :
     `<p style="margin:0">Home it already holds your car’s Bluelink sign-in. Link the two once and Drive it reads the odometer from the car at the start and end of each shift.</p>
     <p class="note">On the laptop: <code>./apps link YOURNAME</code> in Home it’s all-apps folder (it makes the key and links Drive it too).</p>`}</section>
+  <div class="sec-h">Offers from your iPhone</div><section class="card"><p style="margin:0">${S.me.offerHook ? 'On: double-tap the back of your iPhone on an offer and it says take it, maybe or skip it.' : 'Double-tap the back of your iPhone when an offer pops up in any app, and it tells you if it’s worth it after gas and wear.'}</p><div class="btns"><button class="btn" data-act="offerhook">${S.me.offerHook ? 'Show how' : 'Set it up'}</button></div></section>
   <div class="sec-h">Drives from your iPhone</div><section class="card"><p style="margin:0">${S.me.driveHook ? 'On: your phone logs each drive when it joins and leaves the car’s Bluetooth.' : 'Your phone can log every drive by itself, from joining the car’s Bluetooth to leaving it. Drives outside a shift wait in the Logbook to be marked business or personal.'}</p><div class="btns"><button class="btn" data-act="hook">${S.me.driveHook ? 'Show how' : 'Set it up'}</button></div></section>
   <div class="sec-h">Your other apps and assistants</div><section class="card" id="asst"><p style="margin:0">Connect Claude, Muse or another assistant to log batches and ask about your week. Nothing in Drive it uses AI by itself.</p><div class="btns"><button class="btn" data-act="assistants">Show the address</button></div></section>
   ${S.me.isOwner ? `<div class="sec-h">Backup</div><section class="card"><p style="margin:0">One file with every record and receipt photo. Keep a copy off the laptop.</p><div class="btns"><a class="btn" href="/api/admin/backup">Download a backup</a></div></section>` : ''}
@@ -1105,6 +1155,7 @@ document.addEventListener('click', e => {
   if (a === 'readcar') return readCar(true).then(c => { if (S.tab === 'more') toast(c && c.km ? `The car says ${km(c.km)}.` : (c && c.error) || 'The car didn’t answer.'); });
   if (a === 'push') return pushToggle();
   if (a === 'hook') return hookSheet();
+  if (a === 'offerhook') return offerHookSheet();
   if (a === 'assistants') return showAssistants();
   if (a === 'print') return window.print();
   if (a && a.startsWith('care:')) return careDone(a.slice(5));
@@ -1116,14 +1167,14 @@ document.addEventListener('click', e => {
   try {
     const user = await claude.use('user'); S.db = await claude.use('db');
     const id = await user.id(); const me = await fetch('/api/me').then(r => r.json()).catch(() => ({ uid: id, name: '', version: '' }));
-    S.me = { uid: id, name: me.name || '', version: me.version || '', homeLinked: !!me.homeLinked, isOwner: !!me.isOwner, driveHook: !!me.driveHook, budgetLinked: !!me.budgetLinked, paySync: me.paySync || null, found: Array.isArray(me.found) ? me.found : [] };
+    S.me = { uid: id, name: me.name || '', version: me.version || '', homeLinked: !!me.homeLinked, isOwner: !!me.isOwner, driveHook: !!me.driveHook, offerHook: !!me.offerHook, budgetLinked: !!me.budgetLinked, paySync: me.paySync || null, found: Array.isArray(me.found) ? me.found : [] };
   } catch (e) { $('#main').innerHTML = `<div class="loading">Couldn’t open Drive it. ${esc(e.message || '')}<br><a href="/login">Sign in</a></div>`; return; }
-  const need = ['shifts', 'batches', 'costs', 'trips', 'odo', 'drives', 'pay'];
+  const need = ['shifts', 'batches', 'costs', 'trips', 'odo', 'drives', 'pay', 'offers'];
   for (const name of need) S.db.collection(name).onSnapshot(snap => { S[name] = snap.docs.map(d => ({ ...d.data(), id: d.id })); S.loaded.add(name); if (S.loaded.size >= need.length) later(); });
   S.db.doc('settings/' + S.me.uid).onSnapshot(snap => { S.settings = snap.exists ? snap.data() : {}; S.loaded.add('settings'); later(); });
   if (S.me.homeLinked) readCar(false);
   const q = new URLSearchParams(location.search).get('do');
-  if (q) { history.replaceState(null, '', '/'); const go = () => { if (S.loaded.size < 7) return setTimeout(go, 200); if (q === 'batch') batchSheet(null, null); if (q === 'gas') costSheet(null, 'gas'); if (q === 'check') checkSheet(); }; go(); }
+  if (q) { history.replaceState(null, '', '/'); const go = () => { if (S.loaded.size < 9) return setTimeout(go, 200); if (q === 'batch') batchSheet(null, null); if (q === 'gas') costSheet(null, 'gas'); if (q === 'check') checkSheet(); }; go(); }
   if ('serviceWorker' in navigator) try { swReg = await navigator.serviceWorker.register('/sw.js'); } catch {}
   addEventListener('hs-offline', () => { const p = $('#netpill'); p.hidden = false; p.textContent = 'Offline: changes are kept and sent when the laptop answers'; });
   addEventListener('hs-online', () => { $('#netpill').hidden = true; });

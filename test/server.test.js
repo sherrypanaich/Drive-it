@@ -433,3 +433,33 @@ test('a backup file can be made on the laptop and holds the data', async () => {
   const file = path.join(DIR, 'copy.zip');
   const out = cli(['backup', file]); assert.ok(fs.existsSync(file), out); assert.ok(fs.statSync(file).size > 200);
 });
+
+// ---------- is this offer worth it? from the phone ----------
+test('the offer address reads a Shortcut’s screenshot text and answers in one sentence, for its owner only', async () => {
+  const mk = await ben.post('/api/offer-hook'); assert.strictEqual(mk.status, 200);
+  assert.match(mk.data.url, /\/hook\/offer\/[A-Za-z0-9_-]{30,}$/);
+  assert.strictEqual((await ben.get('/api/me')).data.offerHook, true);
+  const url = `http://127.0.0.1:${PORT}` + new URL(mk.data.url).pathname;
+  const send = (body, type = 'application/json', u = url) => fetch(u, { method: 'POST', headers: { 'Content-Type': type, 'X-Forwarded-For': '10.77.0.1' }, body }).then(async r => ({ status: r.status, text: await r.text(), type: r.headers.get('content-type') }));
+  const a = await send(JSON.stringify({ text: 'Instacart\n$24.83\n18 items\n7.4 km' }));
+  assert.strictEqual(a.status, 200); assert.match(a.type, /text\/plain/); assert.match(a.text, /^(Take it|Maybe|Skip it): \$\d+ an hour after gas and wear/);
+  assert.match((await send('$9.50\n23 min (6.2 km) total', 'text/plain')).text, /in 23 min/, 'plain words work too');
+  assert.match((await send(JSON.stringify({ text: 'nothing here' }))).text, /Couldn’t find the pay/);
+  const kept = (await ben.col('offers')).data.docs.map(d => d.data);
+  assert.strictEqual(kept.length, 2, 'only offers that could be read are kept'); assert.ok(kept.every(o => o.by === ben.uid && ['good', 'ok', 'low'].includes(o.verdict)));
+  assert.strictEqual(kept.find(o => o.items === 18).app, 'Instacart');
+  assert.strictEqual((await ana.col('offers')).data.docs.length, 0, 'Ana sees none of it');
+  assert.strictEqual((await send('{}', 'application/json', url.replace(/offer\/.+$/, 'offer/' + 'y'.repeat(32)))).status, 404);
+  assert.strictEqual((await ana.set('offers/bad', { at: Date.now(), pay: 500, km: 3, minutes: 20, verdict: 'great' })).status, 422, 'record rules apply');
+  // the assistant reads the same words
+  const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ben']))[1];
+  const t = await tool(key, 'check_batch', { text: '$20.00 · 6 km · 30 min' });
+  assert.strictEqual(t.isError, false); assert.match(t.text, /^Take it: \$37 an hour/); assert.strictEqual(t.data.km, 6);
+  assert.strictEqual((await tool(key, 'check_batch', { text: '' })).isError, true);
+  assert.strictEqual((await tool(key, 'check_batch', {})).isError, true);
+  // a new address stops the old one; off stops it all
+  const again = await ben.post('/api/offer-hook'); assert.notStrictEqual(again.data.url, mk.data.url);
+  assert.strictEqual((await send('$5 2 km')).status, 404);
+  const del = await fetch(`http://127.0.0.1:${PORT}/api/offer-hook`, { method: 'DELETE', headers: { Cookie: '' } });
+  assert.notStrictEqual(del.status, 200, 'turning it off needs a sign-in');
+});

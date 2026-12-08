@@ -12,7 +12,7 @@ Drive it is part of the **Budget it** family, next to [Split it](https://github.
 - **Every drive, logged by your phone.** An iPhone Shortcut on the car's Bluetooth logs each drive with its times and odometer. Drives with only a short stop between them show as one trip; tap Business or Personal, and join or split trips yourself.
 - **Pay and car costs from the bank.** With Budget it linked, the deposits from Instacart, Uber Eats, DoorDash and the other apps you name come in by themselves, and so do gas fill-ups. Insurance, parking, tolls, repairs and your phone plan wait for one tap: Work or Not work. Or add pay in one sum each week.
 - **Batches.** Store, pay, tip, km and minutes, from the app's pay details.
-- **Is it worth it?** An offer's real pay per hour after gas and wear, before you accept it.
+- **Is it worth it?** An offer’s real pay per hour after gas and wear, before you accept it. Double-tap the back of your iPhone on an offer in Instacart, Uber Eats, DoorDash or any app and it says take it, maybe or skip it.
 - **Real pay.** Every day and week after what the km cost you. Gas per km is learned from your own fill-ups.
 - **The CRA logbook.** Date, destination, reason and km for every business trip, the odometer at the start and end of the year, and CSV files for an accountant.
 - **Car costs with receipts.** Gas, insurance, maintenance, tires, interest or lease, parking, phone and more, each with an optional photo.
@@ -65,6 +65,8 @@ Copy `drive-it.env.example` to `drive-it.env`, fill in what you use, and restart
 ## Reach it from your phone
 
 Drive it is most useful on your phone, in the car. Put the laptop behind something that gives it a private or https address, such as [Tailscale](https://tailscale.com) or a Cloudflare tunnel, set `PUBLIC_URL` to that address, then open it on your phone and add it to your home screen. Long-press the icon for Is it worth it?, Add batch and Add gas.
+
+**Check offers with a double tap (iPhone).** iPhones don't let one app read another's screen, so Drive it uses a Shortcut: Take Screenshot, Extract Text from Image (done on the phone), then Get Contents of URL sends only the words to your private offer address, and Show Notification or Speak Text gives the answer. Put the Shortcut on Settings, Accessibility, Touch, Back Tap. Make the address in Drive it, Settings, Offers from your iPhone; the steps are shown there. The address answers in plain text, one sentence, and keeps the check in your list for the day.
 
 ## The odometer from the car
 

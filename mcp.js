@@ -470,9 +470,16 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         return a.work ? 'Added as a cost.' : 'Left out: not a work cost.';
       } },
     { name: 'check_batch', title: 'Is this batch worth it?', annotations: { readOnlyHint: true },
-      description: 'Before accepting an offer: what it pays after gas and wear, per hour and per km, using the person’s own car costs. pay and tip in dollars, km of the trip, minutes it will take.',
-      inputSchema: { type: 'object', properties: { pay: { type: 'number' }, tip: { type: 'number' }, km: { type: 'number' }, minutes: { type: 'number' } }, required: ['pay', 'km'] },
+      description: 'Before accepting an offer: what it pays after gas and wear, per hour and per km, using the person’s own car costs. Either text (the offer’s words as on the screen, from any delivery app; it is read for pay, km or miles, minutes, items and kept in the person’s offer list) or pay and tip in dollars, km of the trip and minutes it will take.',
+      inputSchema: { type: 'object', properties: { text: { type: 'string', description: 'The offer’s words, like "$24.83 · 7.4 km · 18 items".' }, pay: { type: 'number' }, tip: { type: 'number' }, km: { type: 'number' }, minutes: { type: 'number' } } },
       run(uid, a) {
+        if (a.text != null && a.pay == null) {
+          if (typeof a.text !== 'string' || !a.text.trim()) throw new Error('text has to be the offer’s words.');
+          const o = h.checkOfferText(uid, a.text);
+          if (!o.ok) throw new Error(o.say);
+          return { text: o.say + (o.guessed ? ' The minutes are a guess: the offer didn’t show them.' : ''), data: { app: o.app, pay: o.pay, km: o.km, minutes: o.minutes, guessed: o.guessed, earned: o.earned, car: o.car, net: o.net, perHour: o.perHour, perKm: o.perKm, verdict: o.verdict } };
+        }
+        if (a.pay == null || a.km == null) throw new Error('Give the offer’s text, or its pay and km.');
         const s = h.settingsFor(uid), cpk = D.costPerKm(all(uid).costs, s);
         const r = D.batchCheck({ pay: toCents(a.pay, 'pay'), tip: toCents(a.tip, 'tip'), km: toKm(a.km, 'km') || 0, minutes: Number(a.minutes) || 0 }, s, cpk);
         return { text: `${cad(r.earned)} in, about ${cad(r.car)} of gas and wear, ${cad(r.net)} left${r.perHour != null ? ' = ' + cad(r.perHour) + ' an hour' : ''}${r.perKm != null ? ', ' + cad(r.perKm) + ' a km' : ''}. ${r.verdict === 'good' ? 'Worth it.' : r.verdict === 'ok' ? 'Okay, under your goal.' : r.verdict === 'low' ? 'Low: under minimum wage after car costs.' : ''}`.trim(), data: r };

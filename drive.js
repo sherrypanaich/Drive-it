@@ -265,6 +265,73 @@
     return { earned, car, net, perHour, perKm: num(km) > 0 ? Math.round(earned / num(km)) : null, verdict };
   }
 
+  // ---------- an offer on the phone's screen ----------
+  // The words of an offer card (Instacart, Uber Eats, DoorDash, Skip and the like), as an iPhone reads them from a
+  // screenshot (Shortcuts "Extract Text from Image") or as pasted: pay, km, minutes, items, how many orders.
+  // Read the way the apps lay their cards out in Canada: the biggest dollar amount is the offer (lines about today's
+  // or the week's earnings are left out), distances add up (to the store + the trip) unless one says "total", miles
+  // become km, and "Deliver by 7:40 PM" gives the minutes when no minutes are shown.
+  const OFFER_APPS = [['instacart', 'Instacart'], ['doordash', 'DoorDash'], ['dasher', 'DoorDash'], ['uber', 'Uber Eats'], ['skip', 'Skip'], ['spark', 'Spark'], ['amazon flex', 'Amazon Flex']];
+  const NOT_OFFER = /\b(today|tonight|this week|last week|weekly|balance|wallet|cash ?out|so far|earned|goal|quest|challenge)\b/i;
+  const numIn = s => parseFloat(String(s).replace(',', '.'));
+  function parseOffer(text, now = Date.now()) {
+    const t = String(text == null ? '' : text).slice(0, 8000).replace(/[  ]/g, ' ');
+    const lines = t.split(/\r?\n|\s{3,}/).map(l => l.trim()).filter(Boolean), low = t.toLowerCase();
+    let app = null; for (const [w, n] of OFFER_APPS) if (low.includes(w)) { app = n; break; }
+    const amounts = [];
+    for (const l of lines) {
+      if (NOT_OFFER.test(l)) continue;
+      for (const m of l.matchAll(/(\+\s*)?(?:CA\$|C\$|\$)\s?(\d{1,4}(?:[.,]\d{2})?)(?!\d)|(?<![\d.,])(\d{1,4}[.,]\d{2})\s?\$/g)) {
+        const v = Math.round(numIn(m[2] || m[3]) * 100);
+        if (v > 0 && v < 100000) amounts.push({ v, plus: !!m[1] });
+      }
+    }
+    const mains = amounts.filter(a => !a.plus), pay = (mains.length ? mains : amounts).reduce((a, x) => Math.max(a, x.v), 0) || null;
+    // distances and minutes: a line that says "total" wins, otherwise they add up (to the pickup + the trip)
+    const pick = (re, val) => {
+      const found = []; for (const l of lines) for (const m of l.matchAll(re)) { const v = val(m); if (v > 0) found.push({ v, total: /total/i.test(l) }); }
+      if (!found.length) return null;
+      const tot = found.find(f => f.total); return tot ? tot.v : found.reduce((a, f) => a + f.v, 0);
+    };
+    let km = pick(/(\d{1,3}(?:[.,]\d{1,2})?)\s?(km|kilomet(?:er|re)s?|mi|miles?)\b/gi, m => numIn(m[1]) * (/^mi/i.test(m[2]) ? 1.609 : 1));
+    if (km != null) km = km1(km);
+    let minutes = pick(/(?:(\d{1,2})\s?(?:h|hr|hrs|hours?)\.?\s*)?(\d{1,3})\s?(?:min|mins|minutes)\b|(\d{1,2})\s?(?:h|hr|hrs|hours?)\b(?!\s*\d)/gi,
+      m => m[3] ? +m[3] * 60 : (+(m[1] || 0)) * 60 + +m[2]);
+    let by = null;
+    const bm = t.match(/(?:deliver|drop[- ]?off|arrive)\w*\s+by\s+(\d{1,2}):(\d{2})\s?([ap])?\.?m?\.?/i);
+    if (bm) {
+      let h = +bm[1] % 12; if (bm[3] && /p/i.test(bm[3])) h += 12; if (!bm[3] && +bm[1] === 12) h = 12;
+      const d = new Date(now); d.setHours(h, +bm[2], 0, 0);
+      let at = d.getTime(); while (at <= now) at += bm[3] ? 24 * 3600e3 : 12 * 3600e3;
+      by = at; if (minutes == null && at - now <= 4 * 3600e3) minutes = Math.round((at - now) / 60e3);
+    }
+    if (minutes != null && (minutes <= 0 || minutes > 600)) minutes = null;
+    const im = low.match(/(\d{1,3})\s?(?:items?|articles?)\b/), um = low.match(/(\d{1,3})\s?units?\b/), om = low.match(/(\d)\s?(?:orders|deliveries|stops|drop-?offs|customers|commandes|livraisons)\b/);
+    return { app, pay, km, minutes, items: im ? +im[1] : null, units: um ? +um[1] : null, orders: om ? +om[1] : null,
+      shop: !!(im || um) && !/delivery only|deliver only/i.test(t), deliverBy: by };
+  }
+  // When the card shows no minutes: about 2 minutes a km in town (30 km/h), plus the shop (8 minutes to start and
+  // check out and about a minute an item, units when shown) or 5 minutes waiting at a restaurant, plus 4 a drop-off.
+  function guessMinutes(o) {
+    const orders = Math.max(1, num(o.orders, 1) || 1), items = num(o.units, 0) || num(o.items, 0);
+    return Math.round(num(o.km) * 2 + (o.shop || items ? 8 + items : 5) + orders * 4);
+  }
+  // offerCheck: the offer's words (or what parseOffer read, maybe corrected) -> the batchCheck numbers and one sentence
+  // short enough for an iPhone notification or Siri to say. ok false when the pay or the km couldn't be read.
+  function offerCheck(input, settings, cpk, now = Date.now()) {
+    const o = typeof input === 'object' && input ? { ...input } : parseOffer(input, now), s = settingsOf(settings);
+    const whole = c => (c < 0 ? '-$' : '$') + Math.abs(Math.round(c / 100));
+    if (!o.pay) return { ...o, ok: false, say: 'Couldn’t find the pay. Try again with the offer on the screen.' };
+    if (o.km == null || !(o.km > 0)) return { ...o, ok: false, say: `Found ${money(o.pay)} but not the km. Try again with the whole offer on the screen.` };
+    const guessed = !(o.minutes > 0), minutes = guessed ? guessMinutes(o) : o.minutes;
+    const r = batchCheck({ pay: o.pay, km: o.km, minutes }, s, cpk);
+    const how = `${whole(r.net)} left for ${o.km} km${guessed ? `, about ${minutes} min` : ` in ${minutes} min`}`;
+    const say = r.verdict === 'good' ? `Take it: ${whole(r.perHour)} an hour after gas and wear. ${how}.`
+      : r.verdict === 'ok' ? `Maybe: ${whole(r.perHour)} an hour after gas and wear, under your ${whole(s.goalPerHour)} goal. ${how}.`
+      : `Skip it: ${whole(r.perHour)} an hour after gas and wear, under minimum wage. ${how}.`;
+    return { ...o, ok: true, minutes, guessed, ...r, say };
+  }
+
   // ---------- Ontario minimum pay for time on an assignment ----------
   function minWageFor(day) { let w = MIN_WAGE[0]; for (const m of MIN_WAGE) if (String(day) >= m.from) w = m; return w; }
   // How far a batch's pay (tips left out, as the law says) fell under the minimum for its minutes. 0 when it didn't.
@@ -661,7 +728,7 @@
     return niceCase(s) || src;
   }
 
-  return { LIMITS, CPP, MIN_WAGE, GST_LINE, KINDS, DEFAULTS, limitsFor, cppFor, settingsOf, costPerKm, shiftKm, shiftSummary, workPeriods, driveGroups, reasonOf, taxSaver, costMatch, COST_RULES, driveKmOf, businessDrives, earningsOf, batchCheck, minWageFor, shortOf,
+  return { LIMITS, CPP, MIN_WAGE, GST_LINE, KINDS, DEFAULTS, limitsFor, cppFor, settingsOf, costPerKm, shiftKm, shiftSummary, workPeriods, driveGroups, reasonOf, taxSaver, costMatch, COST_RULES, driveKmOf, businessDrives, earningsOf, batchCheck, parseOffer, guessMinutes, offerCheck, minWageFor, shortOf,
     yearSummary, payParts, ccaFor, cppOn, gstWatch, maintenance, latestOdo, bestTimes, byStore, logRows, toCsv, weekSummary, weekStart, readingsIn, groupBatches,
     dayOf, yearOf, addDays, money, pct, live, nice, niceAcct };
 });
