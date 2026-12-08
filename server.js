@@ -26,7 +26,7 @@ const PUSH_ALLOW = (process.env.PUSH_ALLOW || '').split(',').map(x => { try { re
 const D = require('./drive');
 const { sessionKey, sessionGet, sessionDrop, migrateSessions, slideSession } = require('./accounts');
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const STARTED = Date.now();
 
 // Optional settings file next to this one: KEY=value per line (see drive-it.env.example).
@@ -455,7 +455,7 @@ const validPath = p => /^[A-Za-z0-9_\-.~:@+]+(\/[A-Za-z0-9_\-.~:@+]+)*$/.test(p)
 // Everything in Drive it is private: each record carries `by`, the person it belongs to, and only they can see or
 // change it. Settings live at settings/{your id}. Only these collections exist, so the data folder can't be used as a
 // dumping ground.
-const COLLECTIONS = new Set(['shifts', 'batches', 'costs', 'trips', 'odo', 'drives', 'pay']);
+const COLLECTIONS = new Set(['shifts', 'batches', 'costs', 'trips', 'odo', 'drives', 'pay', 'offers']);
 function knownPath(p) {
   const s = segs(p);
   if (s[0] === 'settings') return s.length <= 2;
@@ -544,6 +544,15 @@ function recordProblem(uid, p, after) {   // -> what's wrong in plain words, or 
       if (!isCents(after.amount, 10000000) || after.amount <= 0) return 'The amount has to be more than $0 and under $100,000.';
       if (!optional(after.tips, v => isCents(v, 10000000) && v <= after.amount)) return 'Tips are part of the amount, so they can’t be more than it.';
       if (!shortText(after.platform, 40) || !shortText(after.note, 120) || !shortText(after.txn, 80)) return 'Keep the app name and note short.';
+      return null;
+    case 'offers':   // an offer checked before taking it (the phone's double tap, or Is it worth it?)
+      if (!isTime(after.at)) return 'An offer needs a time.';
+      if (!isCents(after.pay, 100000) || after.pay <= 0) return 'An offer’s pay is an amount under $1,000.';
+      if (!within(after.km, 0, 1000) || !within(after.minutes, 0, 1440)) return 'An offer’s km and minutes are numbers.';
+      if (!optional(after.items, v => within(v, 0, 1000)) || !optional(after.perHour, v => Number.isSafeInteger(v) && Math.abs(v) <= 1e7)) return 'Items and pay per hour are numbers.';
+      if (!['good', 'ok', 'low'].includes(after.verdict)) return 'An offer is good, okay or low.';
+      if (!shortText(after.app, 40)) return 'That app name is too long.';
+      if (after.guessed != null && typeof after.guessed !== 'boolean') return 'Guessed is yes or no.';
       return null;
     case 'odo':
       if (!isTime(after.at)) return 'A reading needs a time.';
@@ -1015,7 +1024,7 @@ async function notify(uids, message) {
 // ---------- one person's records ----------
 // Everything Drive it keeps for someone, in the shape drive.js works with.
 function recordsOf(uid) {
-  const all = { shifts: [], batches: [], costs: [], trips: [], odo: [], drives: [], pay: [] };
+  const all = { shifts: [], batches: [], costs: [], trips: [], odo: [], drives: [], pay: [], offers: [] };
   for (const [k, d] of Object.entries(db.docs)) {
     if (!d || d.by !== uid) continue;
     const s = segs(k); if (s.length === 2 && all[s[0]]) all[s[0]].push({ ...d, id: s[1] });
@@ -1222,6 +1231,54 @@ async function driveHook(req, res, token, event) {
   return turn;
 }
 const hookTurn = new Map();   // uid -> the call being worked on
+
+// ---------- is this offer worth it? from the phone ----------
+// An iPhone Shortcut (run by Back Tap, a double tap on the back of the phone, or by asking Siri) takes a screenshot of
+// the delivery app, reads its words on the phone (Extract Text from Image: the picture never leaves the phone) and
+// sends only the words here. The answer is one sentence the Shortcut shows or says: take it, maybe, or skip it, after
+// gas and wear. Each check is kept under offers, so "Took it" can turn it into a batch later. Its own private address,
+// apart from the drives one, so either can be replaced without the other.
+const offerSha = t => crypto.createHash('sha256').update('offer-hook|' + t).digest('hex');
+function offerOwner(token) {
+  const want = offerSha(token);
+  for (const [uid, u] of Object.entries(users.users)) if (u.offerHook && u.offerHook.length === want.length && crypto.timingSafeEqual(Buffer.from(u.offerHook), Buffer.from(want))) return uid;
+  return null;
+}
+function newOfferHook(uid) {
+  const t = crypto.randomBytes(24).toString('base64url');
+  users.users[uid].offerHook = offerSha(t); saveUsers();
+  return t;
+}
+const OFFERS_KEPT = 200;   // the newest checks per person; older ones are dropped
+function keepOffer(uid, r, now = Date.now()) {
+  const data = { at: now, pay: r.pay, km: r.km, minutes: r.minutes, perHour: r.perHour, verdict: r.verdict, guessed: !!r.guessed,
+    ...(r.app ? { app: String(r.app).slice(0, 40) } : {}), ...(r.items != null ? { items: r.items } : {}) };
+  const old = D.live(recordsOf(uid).offers).sort((a, b) => b.at - a.at).slice(OFFERS_KEPT - 1);
+  return saveFor(uid, [{ op: 'set', path: 'offers/' + newId(), data }, ...old.map(o => ({ op: 'delete', path: 'offers/' + o.id }))]);
+}
+function checkOfferText(uid, text, now = Date.now()) {
+  const all = recordsOf(uid), s = settingsFor(uid);
+  const r = D.offerCheck(String(text || ''), s, D.costPerKm(all.costs, s), now);
+  if (!r.app && s.apps && s.apps.length === 1) r.app = s.apps[0];
+  if (r.ok) keepOffer(uid, r, now);
+  return r;
+}
+async function offerHook(req, res, token) {
+  if (!['POST', 'GET'].includes(req.method)) return send(res, 405, 'Send the offer’s words with POST.', 'text/plain; charset=utf-8');
+  const ip = clientIp(req), n = (hookHits.get(ip) || []).filter(t => Date.now() - t < 60e3);
+  if (n.length >= 20) return send(res, 429, 'Too many checks. Try again in a minute.', 'text/plain; charset=utf-8');
+  n.push(Date.now()); hookHits.set(ip, n); if (hookHits.size > 1000) hookHits.clear();
+  const uid = offerOwner(token);
+  if (!uid || !userOf(uid)) return send(res, 404, 'This address doesn’t work any more. Make a new one in Drive it, Settings.', 'text/plain; charset=utf-8');
+  // the Shortcut sends JSON {"text": ...}; plain words or ?text= work too
+  let text = new URL(req.url, 'http://x').searchParams.get('text') || '';
+  if (req.method === 'POST') {
+    const raw = (await readRaw(req, 64 * 1024)).toString('utf8');
+    try { const j = JSON.parse(raw); text = j && typeof j === 'object' ? (typeof j.text === 'string' ? j.text : Array.isArray(j.text) ? j.text.join('\n') : '') : String(j); } catch { text = raw || text; }
+  }
+  const r = checkOfferText(uid, text);
+  return send(res, 200, r.say, 'text/plain; charset=utf-8');
+}
 // The car tells Hyundai its odometer when it is switched off, and that can reach Home it a few minutes after the
 // phone has left the car. So the reading at the end of a drive is asked for again a little later: if it went up and
 // no other drive has started since (the car can't have moved), the drive's end reading and km are corrected.
@@ -1410,6 +1467,8 @@ async function handle(req, res) {
   if (await mcp.handle(req, res)) return;   // AI assistant connector (mcp.js)
   const hk = p.match(/^\/hook\/drive\/([A-Za-z0-9_-]{20,80})$/);
   if (hk) return driveHook(req, res, hk[1], url.searchParams.get('event'));
+  const oh = p.match(/^\/hook\/offer\/([A-Za-z0-9_-]{20,80})$/);
+  if (oh) return offerHook(req, res, oh[1]);
   const uid = sessionUid(req);
   if (uid && !p.startsWith('/auth/')) keepSession(req, res);
 
@@ -1536,6 +1595,11 @@ async function handle(req, res) {
     const t = newHook(uid), base = (process.env.PUBLIC_URL || `http://${req.headers.host}`).replace(/\/+$/, '');
     return send(res, 200, { on: `${base}/hook/drive/${t}?event=on`, off: `${base}/hook/drive/${t}?event=off` });
   }
+  if (p === '/api/offer-hook' && req.method === 'POST') {   // make (or replace) the address the offer Shortcut calls
+    const t = newOfferHook(uid), base = (process.env.PUBLIC_URL || `http://${req.headers.host}`).replace(/\/+$/, '');
+    return send(res, 200, { url: `${base}/hook/offer/${t}` });
+  }
+  if (p === '/api/offer-hook' && req.method === 'DELETE') { delete users.users[uid].offerHook; saveUsers(); return send(res, 200, { ok: true }); }
   if (p === '/api/drive-hook' && req.method === 'DELETE') { delete users.users[uid].hook; saveUsers(); return send(res, 200, { ok: true }); }
   if (p === '/api/car' && req.method === 'GET') {   // the car's odometer and fuel, from Home it
     if (!homeLink(uid)) return send(res, 200, { linked: false });
@@ -1667,7 +1731,7 @@ async function handle(req, res) {
     setCookie(req, res, '', 0);
     return send(res, 200, { ok: true, ...r });
   }
-  if (p === '/api/me') return send(res, 200, { uid, name: me.name, isOwner: !!me.owner, version: VERSION, homeLinked: !!homeLink(uid), budgetLinked: !!budgetLink(uid), paySync: me.paySync || null, found: Array.isArray(me.costFinds) ? me.costFinds : [], driveHook: !!(me.hook) });
+  if (p === '/api/me') return send(res, 200, { uid, name: me.name, isOwner: !!me.owner, version: VERSION, homeLinked: !!homeLink(uid), budgetLinked: !!budgetLink(uid), paySync: me.paySync || null, found: Array.isArray(me.costFinds) ? me.costFinds : [], driveHook: !!(me.hook), offerHook: !!(me.offerHook) });
   if (p === '/api/doc') {
     const dp = url.searchParams.get('path');
     if (!validPath(dp) || segs(dp).length % 2) return send(res, 400, { error: 'bad path' });
@@ -1710,7 +1774,7 @@ const accounts = require('./accounts')({ appName: 'Drive it', envFile: 'drive-it
 const DRIVE_JS = fs.readFileSync(path.join(__dirname, 'drive.js'));
 
 // AI assistant connector (Muse, Claude...): see mcp.js
-const mcp = require('./mcp')({ DATA_DIR, db: () => db, users: () => users, saveDb, broadcast, writeOps, saveFor, recordsOf, settingsFor, openShift, newId, carReading, homeLink, budgetLink, payFromBudget, takeFound,
+const mcp = require('./mcp')({ DATA_DIR, db: () => db, users: () => users, saveDb, broadcast, writeOps, saveFor, recordsOf, settingsFor, openShift, newId, carReading, homeLink, budgetLink, payFromBudget, takeFound, checkOfferText,
   nameFor, cad, segs, secure, findUser, tooManyTries, checkLogin, noteMiss, slowDown, clientIp, version: VERSION, localDay,
   needsCode: uid => accounts.needsCode(uid), checkCode: (uid, code) => accounts.checkCode(uid, code),
   // who is signed in to the app in this browser, for one-tap "Allow" on the connect page

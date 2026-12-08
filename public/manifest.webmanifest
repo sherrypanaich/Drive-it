@@ -32,7 +32,7 @@
   ],
   "shortcuts": [
     {
-      "name": "Is this batch worth it?",
+      "name": "Is this offer worth it?",
       "short_name": "Worth it?",
       "url": "/?do=check",
       "icons": [

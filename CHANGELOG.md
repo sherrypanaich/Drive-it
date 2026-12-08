@@ -1,5 +1,19 @@
 # What's new in Drive it
 
+## v1.3.0 · Draft
+
+**Know if an offer is worth taking before you tap Accept, in any app.**
+
+### New
+- **Check an offer with a double tap.** When an offer pops up in Instacart, Uber Eats, DoorDash, Skip or any other app, double-tap the back of your iPhone. A Shortcut reads the offer on the phone and Drive it answers in one line: "Take it", "Maybe" or "Skip it", with what it pays an hour after gas and wear. It can show it as a notification or say it out loud in the car, and "Hey Siri, Check offer" works too. Only the offer's words are sent to Drive it, never the picture. Set it up in Settings, Offers from your iPhone.
+- **Paste an offer.** Is an offer worth it? now has a Paste the offer button and a box for the offer's words. Drive it fills in the pay, km, minutes and items it finds, from any app.
+- **Minutes when the offer doesn't show them.** Instacart shows the km and items but not the time. Drive it now guesses it from the km, the items and the drop-offs, and says it is a guess.
+- **Checked today.** Every offer you checked today is listed with its pay per hour. Tap the one you took to add it as a batch.
+- **Your assistant can check an offer too.** check_batch takes the offer's words as they are on the screen.
+
+### Improved
+- Reads miles as km, "Deliver by 6:45 PM" as minutes, French Canadian amounts like 24,50 $, and adds the way to the pickup to the trip when an app shows them apart. Today's or the week's earnings on the same screen are left out.
+
 ## v1.2.0 · December 6, 2026
 
 **A laptop page that matches your other apps, and fewer taps on Home.**
