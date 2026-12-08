@@ -1,6 +1,6 @@
 # What's new in Drive it
 
-## v1.1.1 · December 6, 2026
+## v1.1.1 · December 8, 2026
 
 **Each week shows what you earned in it.** With pay arriving the week after the work, a week's number could be half as much again as you earned, or drop to $0 once it was paid.
 
