@@ -327,8 +327,10 @@ test('a batch and the deposit that paid for it count once; a batch with no depos
   assert.strictEqual(y.income, 15000, 'January’s batch + the Instacart deposit + the Uber Eats deposit; March’s batch is in the deposit');
   assert.strictEqual(y.countedOnce, true); assert.strictEqual(y.incomeTips, 1000);
   assert.strictEqual(D.gstWatch(D.earningsOf(all, set), now).total, 14000, 'the $30,000 line sees each dollar once, without tips');
-  assert.strictEqual(D.weekSummary(all, set, '2027-03-10').earned, 8000, 'the week the deposits came in');
-  assert.strictEqual(D.weekSummary(all, set, '2027-03-02').earned, 0, 'the week of the batch: its money shows in the week it was paid');
+  // a week shows the work done in it (v1.1.1): the batch in its own week, and in the week the deposits came only the
+  // other app's pay, because the Instacart deposit is the March batch's money
+  assert.strictEqual(D.weekSummary(all, set, '2027-03-10').earned, 2000, 'the week the deposits came in: only the pay no batch stands for');
+  assert.strictEqual(D.weekSummary(all, set, '2027-03-02').earned, 6000, 'the week of the batch keeps its money once it is paid');
   assert.strictEqual(D.weekSummary(all, set, '2027-01-10').earned, 7000);
   // a deposit from another app pays for none of the main app's batches
   const other = { ...all, pay: [all.pay[1]] };
@@ -347,4 +349,96 @@ test('a business drive keeps counting when the logbook trip made from it is dele
   const gone = { ...base, trips: [] };
   assert.strictEqual(D.workPeriods(gone, {}).kinds.d, 'business'); assert.strictEqual(D.yearSummary(2027, gone, {}).km.business, 12, 'still business km, as it was marked');
   assert.strictEqual(D.yearSummary(2027, { ...base, trips: [{ ...withTrip.trips[0], deletedAt: 1 }] }, {}).km.business, 12);
+});
+
+// ---------- v1.1.1: a week shows the work done in it ----------
+test('with pay every Wednesday, each week shows what was earned in it, on any day you look', () => {
+  const set = D.settingsOf({ apps: ['Instacart', 'Uber Eats'] }), L = iso => new Date(iso).getTime();
+  const all = { shifts: [], costs: [], trips: [], odo: [], drives: [], batches: [], pay: [] };
+  // four weeks from Monday March 1, 2027: Monday to Saturday, two batches a day ($40 + $10 tip each = $600 a week), paid the Wednesday after
+  let n = 0;
+  for (let w = 0; w < 4; w++) {
+    for (let d = 0; d < 6; d++) for (const hh of ['12:30', '16:00']) all.batches.push({ id: 'b' + (++n), at: L(D.addDays('2027-03-01', w * 7 + d) + 'T' + hh + ':00'), pay: 4000, tip: 1000, km: 20, minutes: 150 });
+    all.pay.push({ id: 'p' + w, date: D.addDays('2027-03-01', w * 7 + 9), amount: 60000, tips: 12000, platform: 'Instacart' });
+  }
+  const seenOn = day => ({ ...all, pay: all.pay.filter(p => p.date <= day), batches: all.batches.filter(b => D.dayOf(b.at) <= day) });
+  // Monday morning's "Last week": it read $900 (last week's Thursday to Saturday on top of the deposit for the week before)
+  assert.strictEqual(D.weekSummary(seenOn('2027-03-15'), set, '2027-03-08').earned, 60000);
+  assert.strictEqual(D.weekSummary(seenOn('2027-03-22'), set, '2027-03-15').earned, 60000);
+  // the same week later on, once it has been paid: still its own $600 (and its tips), not $0
+  const later = D.weekSummary(seenOn('2027-04-10'), set, '2027-03-15');
+  assert.strictEqual(later.earned, 60000); assert.strictEqual(later.tip, 12000);
+  // part-way through a week: what has been earned so far, without the deposit for the week before
+  assert.strictEqual(D.weekSummary(seenOn('2027-03-18'), set, '2027-03-15').earned, 40000);
+  // every week comes to the same per hour and set-aside, because every week was the same work
+  const weeks = ['2027-03-01', '2027-03-08', '2027-03-15', '2027-03-22'].map(d => D.weekSummary(seenOn('2027-04-10'), set, d));
+  assert.strictEqual(new Set(weeks.map(w => w.perHour)).size, 1); assert.strictEqual(new Set(weeks.map(w => w.setAside)).size, 1);
+  // the year still counts each dollar once: the four deposits, not the batches they paid for
+  assert.strictEqual(D.yearSummary(2027, all, set, L('2027-04-10T12:00:00')).income, 240000);
+  // pay in one sum with no batch logged for it still shows in the week it came, and so does another app's pay
+  const sums = { ...all, batches: [], pay: [{ id: 'q1', date: '2027-03-10', amount: 55000, platform: 'Instacart' }] };
+  assert.strictEqual(D.weekSummary(sums, set, '2027-03-10').earned, 55000);
+  const two = { ...all, pay: [...all.pay, { id: 'u1', date: '2027-03-10', amount: 9000, platform: 'Uber Eats' }] };
+  assert.strictEqual(D.weekSummary(two, set, '2027-03-08').earned, 69000);
+});
+test('pay added in one sum has no hours behind it, so it stays out of the hourly figure', () => {
+  // v1.1.1: a 2-hour shift that earned $50 and $300 from another app the same week used to read as about $175 an hour
+  const set = { apps: ['Instacart', 'Uber Eats'], claimCommute: false }, now = T('2027-03-20T12:00:00');
+  const sh = { id: 's', start: T('2027-03-02T16:00:00'), end: T('2027-03-02T18:00:00') };
+  const base = { shifts: [sh], costs: [], trips: [], odo: [], drives: [], batches: [{ id: 'b', shiftId: 's', at: T('2027-03-02T17:00:00'), pay: 4000, tip: 1000, minutes: 60 }], pay: [] };
+  const plain = D.weekSummary(base, set, '2027-03-02');
+  assert.strictEqual(plain.earned, 5000); assert.strictEqual(plain.lump, 0); assert.strictEqual(plain.perHour, 2500);
+  const other = { ...base, pay: [{ id: 'p', date: '2027-03-03', amount: 30000, platform: 'Uber Eats' }] };
+  const w = D.weekSummary(other, set, '2027-03-02');
+  assert.strictEqual(w.earned, 35000, 'the money counts'); assert.strictEqual(w.lump, 30000); assert.strictEqual(w.net, 35000);
+  assert.strictEqual(w.perHour, 2500, 'the hourly figure is for the hours that were logged');
+  // the year: the same
+  const y0 = D.yearSummary(2027, base, set, now), y = D.yearSummary(2027, other, set, now);
+  assert.strictEqual(y.income, 35000); assert.strictEqual(y.lump, 30000); assert.strictEqual(y.perHour, y0.perHour); assert.strictEqual(y0.perHour, 2500);
+  // a main-app deposit that pays for the batch is not "one sum with no hours": the week and its hourly figure don't change
+  const paid = { ...base, pay: [{ id: 'p', date: '2027-03-10', amount: 5000, tips: 1000, platform: 'Instacart' }] };
+  assert.strictEqual(D.weekSummary(paid, set, '2027-03-02').perHour, 2500); assert.strictEqual(D.weekSummary(paid, set, '2027-03-10').earned, 0);
+  assert.strictEqual(D.yearSummary(2027, paid, set, now).perHour, 2500); assert.strictEqual(D.yearSummary(2027, paid, set, now).lump, 0);
+});
+test('a store’s pay per hour and per km use only the batches that have a time or a distance', () => {
+  // v1.1.1: two $20 batches at one store, one timed at an hour and one logged without its minutes, read as $40 an hour
+  const st = D.byStore([{ id: 'a', store: 'Costco', pay: 1500, tip: 500, km: 10, minutes: 60 }, { id: 'b', store: 'Costco', pay: 2000, tip: 0 }])[0];
+  assert.strictEqual(st.n, 2); assert.strictEqual(st.avg, 2000); assert.strictEqual(st.perHour, 2000); assert.strictEqual(st.perKm, 200);
+  assert.strictEqual(st.timed, undefined);
+  // every batch timed: nothing changes
+  const all = D.byStore([{ id: 'a', store: 'Costco', pay: 1500, tip: 500, km: 10, minutes: 60 }, { id: 'b', store: 'Costco', pay: 2000, tip: 0, km: 10, minutes: 30 }])[0];
+  assert.strictEqual(all.perHour, Math.round(4000 * 60 / 90)); assert.strictEqual(all.perKm, 200);
+  // none timed: no hourly figure
+  assert.strictEqual(D.byStore([{ id: 'a', store: 'Costco', pay: 1500, tip: 500 }])[0].perHour, null);
+});
+test('a fill-up saved without its odometer reading still counts in the gas cost per km', () => {
+  // v1.1.1: its money was left out, so three fill-ups with a fourth in between read as cheaper driving than it was
+  const fills = [
+    { kind: 'gas', amount: 6000, litres: 40, odo: 1000, date: '2027-01-05' },
+    { kind: 'gas', amount: 6000, litres: 40, odo: 1500, date: '2027-01-12' },
+    { kind: 'gas', amount: 6000, litres: 40, date: '2027-01-15' },                // no odometer typed
+    { kind: 'gas', amount: 6000, litres: 40, odo: 2500, date: '2027-01-26' },
+  ];
+  assert.strictEqual(D.costPerKm(fills, s).gas, 12, '$180 over 1,500 km');
+  assert.strictEqual(D.costPerKm(fills.filter(f => f.odo), s).gas, 8, 'without the one in between');
+  // one from before the first reading, or after the last, is outside the stretch and stays out
+  assert.strictEqual(D.costPerKm([{ kind: 'gas', amount: 9000, date: '2027-01-02' }, ...fills, { kind: 'gas', amount: 9000, date: '2027-02-02' }], s).gas, 12);
+});
+
+test('a personal errand in the middle of work is not work km, also when the km come from the odometer span', () => {
+  const t = hm => Date.parse('2027-05-04T' + hm + ':00Z');
+  const mk = errand => ({ shifts: [], trips: [], costs: [], pay: [],
+    batches: [{ id: 'b1', at: t('14:30'), minutes: 30, pay: 1500, tip: 0, km: 8 }, { id: 'b2', at: t('16:10'), minutes: 40, pay: 1800, tip: 0, km: 9 }],
+    drives: [{ id: 'd1', start: t('13:50'), end: t('14:20'), odoStart: 100, odoEnd: 110 },
+      { id: 'd2', start: t('14:35'), end: t('14:55'), odoStart: 110, odoEnd: 125, ...errand },
+      { id: 'd3', start: t('15:00'), end: t('15:30'), odoStart: 125 },   // the car's reading at the end didn't come through
+      { id: 'd4', start: t('15:40'), end: t('16:10'), odoStart: 140, odoEnd: 150 }] });
+  const kmOf = all => { const { periods } = D.workPeriods(all, D.settingsOf({})); return D.shiftKm(periods[0], periods[0].batches).total; };
+  assert.strictEqual(kmOf(mk({})), 50, 'nothing marked: the whole span');
+  // marked personal, it was still inside the span from 100 to 150 and counted as work
+  assert.strictEqual(kmOf(mk({ kind: 'personal' })), 35);
+  // marked business it is counted on its own (businessDrives), so it comes off the span too and isn't counted twice
+  const biz = mk({ kind: 'business' }); assert.strictEqual(kmOf(biz), 35); assert.strictEqual(D.businessDrives(biz, D.settingsOf({})).length, 1);
+  // with every drive's km known nothing changes: the period is the sum of its own drives
+  const full = mk({ kind: 'personal' }); full.drives[2].odoEnd = 140; assert.strictEqual(kmOf(full), 35);
 });
