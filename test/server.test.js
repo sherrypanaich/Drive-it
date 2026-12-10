@@ -312,7 +312,9 @@ test('deposits from the delivery apps come in from Budget it once each', async (
   const http = require('http'); let calls = 0;
   // the lines as Budget it really writes them: the name in quotes, and a charge filed in a smaller category (Gas,
   // Parking, Insurance) only comes when that category is asked for, not with Transport or Home & bills
-  const lines = { maplebear: 'tx1 | 2027-03-05 | "MAPLEBEAR INC" | $412.50 | Income\ntx2 | 2027-03-12 | "MAPLEBEAR INC" | $380.00 | Income | pending', instacart: 'tx3 | 2027-03-06 | "INSTACART GROCERY" | -$54.10 | Groceries',
+  // (an Instacart refund for groceries you ordered is filed under Groceries: it isn't pay; nor is anything before you
+  // started driving for work)
+  const lines = { maplebear: 'tx1 | 2027-03-05 | "MAPLEBEAR INC" | $412.50 | Income\ntx2 | 2027-03-12 | "MAPLEBEAR INC" | $380.00 | Income | pending\ntx14 | 2026-11-20 | "MAPLEBEAR INC" | $90.00 | Income', instacart: 'tx3 | 2027-03-06 | "INSTACART GROCERY" | -$54.10 | Groceries\ntx13 | 2027-03-07 | "INSTACART GROCERY" | $12.40 | Groceries',
     doordash: 'tx4 | 2027-03-07 | "DOORDASH CANADA" | $1,120.25 | Income | #work',
     transport: 'tx7 | 2027-03-09 | "UBER TRIP" | -$20.00 | Transport',
     gas: 'tx5 | 2027-03-08 | "PETRO-CANADA 1234" | -$54.10 | Gas\ntx8 | 2027-03-10 | "SHELL C0451" | -$4.50 | Gas\ntx10 | 2027-03-11 | "ESSO" | -$40.00 | Gas | pending',
@@ -322,9 +324,11 @@ test('deposits from the delivery apps come in from Budget it once each', async (
   const fake = http.createServer((req, res) => { let b = ''; req.on('data', c => b += c); req.on('end', () => {
     calls++; if (req.headers.authorization !== 'Bearer bik_test') { res.writeHead(401); return res.end(); }
     const a = JSON.parse(b).params.arguments; res.writeHead(200, { 'Content-Type': 'application/json' });
-    const known = ['transport', 'gas', 'parking', 'home', 'insurance', 'phone', 'shopping'];   // this Budget it has no "carcare"
+    const known = ['transport', 'gas', 'parking', 'home', 'insurance', 'phone', 'shopping', 'income', 'transfer'];   // this Budget it has no "carcare"
     if (a.category && !known.includes(a.category)) return res.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { isError: true, content: [{ type: 'text', text: 'Unknown category.' }] } }));
-    res.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: lines[a.search || a.category] || 'No transactions match.' }] } })); }); });
+    // a search with a category gives only the lines in that category (Income, Transfer), as Budget it does
+    const pick = a.search ? (lines[a.search] || '').split('\n').filter(l => !a.category || new RegExp('\\| ' + a.category + '\\b', 'i').test(l)).join('\n') : lines[a.category];
+    res.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: pick || 'No transactions match.' }] } })); }); });
   await new Promise(r => fake.listen(0, '127.0.0.1', r));
   try {
     assert.strictEqual((await ana.post('/api/pay/from-budget')).data.linked, false);
@@ -332,9 +336,9 @@ test('deposits from the delivery apps come in from Budget it once each', async (
     const out = spawnSync(process.execPath, [SERVER, 'link-budget', 'Ana'], { env: { ...env, APP_URL: `http://127.0.0.1:${fake.address().port}`, APP_KEY: '' }, input: 'bik_test\n', encoding: 'utf8' });
     assert.match(out.stdout, /Budget it is linked/);
     assert.match(spawnSync(process.execPath, [SERVER, 'link-budget', 'Ana'], { env: { ...env, APP_URL: `http://127.0.0.1:${fake.address().port}`, APP_KEY: '' }, input: '\n', encoding: 'utf8' }).stdout, /or type the key when asked/);
-    assert.strictEqual((await ana.set('settings/' + ana.uid, { apps: ['Instacart', 'DoorDash'], platform: 'Instacart' })).status, 200);
+    assert.strictEqual((await ana.set('settings/' + ana.uid, { apps: ['Instacart', 'DoorDash'], platform: 'Instacart', car: { businessStart: '2027-01-04' } })).status, 200);
     const r = await ana.post('/api/pay/from-budget'); assert.strictEqual(r.data.error, undefined, r.data.error);
-    assert.deepStrictEqual(r.data.added.map(x => [x.date, x.amount, x.platform]).sort(), [['2027-03-05', 41250, 'Instacart'], ['2027-03-07', 112025, 'DoorDash']], 'money in only, not pending, not grocery shopping');
+    assert.deepStrictEqual(r.data.added.map(x => [x.date, x.amount, x.platform]).sort(), [['2027-03-05', 41250, 'Instacart'], ['2027-03-07', 112025, 'DoorDash']], 'money in only, not pending, not grocery shopping, not a refund, not before driving started');
     const pays = (await ana.col('pay')).data.docs.filter(d => d.data.txn); assert.strictEqual(pays.length, 2);
     assert.strictEqual((await ana.del('pay/' + pays[0].id)).status, 200);
     assert.strictEqual((await ana.post('/api/pay/from-budget')).data.added.length, 0, 'once each, even after a delete');

@@ -6,6 +6,7 @@
 
 ### Fixed
 - **Answers with numbers carry their sentence too.** Some assistants, Claude among them, read only the numbers of an answer when it has numbers, and never saw the sentence that came with them (what a week earned after gas, what to set aside, what to confirm first). Every answer with numbers now puts its sentence first in the numbers as well.
+- **A refund is not pay.** When Drive it looks in Budget it for your gig deposits, it now counts only money filed as Income or Transfer, from the day you started driving on. Money back for an order you placed yourself (filed under Groceries or Takeout) and deposits from before you started no longer show up as pay to confirm.
 
 ## v1.3.0 · December 8, 2026
 
