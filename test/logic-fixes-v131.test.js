@@ -236,3 +236,39 @@ test('the odometer reminder for the new year still comes when the laptop was off
     assert.deepStrictEqual(fs.existsSync(sent) ? fs.readFileSync(sent, 'utf8').trim().split('\n') : [], ['Odometer for 2027'], 'it was asked on Jan 1 only');
   } finally { const gone = new Promise(r => p2.on('exit', r)); p2.kill(); await gone; }
 });
+
+test('"Close to $30,000" doesn’t come back at midnight on New Year’s Day with nothing changed, and waits for 9 AM', async () => {
+  const dir = path.join(DIR, 'gst'), port = await freePort(), sent = path.join(dir, 'sent.log');
+  fs.mkdirSync(path.join(dir, 'data'), { recursive: true });
+  // the clock set by CLOCK_AT, and what would go to the phone written to a file instead
+  const clockFile = path.join(dir, 'clock.js');
+  fs.writeFileSync(clockFile, "const R = Date, off = new R(process.env.CLOCK_AT).getTime() - R.now();\n" +
+    'global.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } };\n' +
+    "const M = require('module'), load = M._load; M._load = function (req) { const m = load.apply(this, arguments); if (/(^|\\/)push(\\.js)?$/.test(req) && m.sendOne) m.sendOne = async (k, s, msg) => { require('fs').appendFileSync(" + JSON.stringify(sent) + ", msg.title + '\\n'); return 'ok'; }; return m; };\n");
+  const e2 = at => ({ ...env, DATA_DIR: path.join(dir, 'data'), PORT: String(port), CLOCK_AT: at, NODE_OPTIONS: '--require ' + clockFile });
+  assert.match(spawnSync(process.execPath, [SERVER, 'add-user', 'Robin'], { env: e2('2026-12-30T10:00:00-05:00'), input: 'robin-password\n', encoding: 'utf8' }).stdout, /Added/);
+  const uid = Object.keys(JSON.parse(fs.readFileSync(path.join(dir, 'data', 'users.json'), 'utf8')).users)[0];
+  // $28,600 of pay this fall, and the odometer read Dec 31; told "Close to $30,000" on Dec 30 (the old once-a-year key)
+  const docs = { 'odo/a': { at: T('2026-12-31T19:00:00-05:00'), km: 41000, by: uid } };
+  for (let i = 0; i < 40; i++) docs['batches/b' + i] = { at: T('2026-11-20T12:00:00-05:00') - i * 864e5, pay: 71500, store: 'X', by: uid };
+  fs.writeFileSync(path.join(dir, 'data', 'db.json'), JSON.stringify({ docs }));
+  fs.writeFileSync(path.join(dir, 'data', 'push.json'), JSON.stringify({ subs: { [uid]: [{ endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys: { p256dh: 'a', auth: 'b' } }] },
+    reminded: { [uid]: { 'gst-near-2026': T('2026-12-30T10:00:05-05:00'), 'odo-end-2026': T('2026-12-31T18:30:00-05:00') } } }));
+  const run = async at => {
+    const p2 = spawn(process.execPath, [SERVER], { env: e2(at), stdio: ['ignore', 'pipe', 'pipe'] });
+    try {
+      await new Promise((res, rej) => { let out = ''; const t = setTimeout(() => rej(new Error('server did not start: ' + out)), 15000);
+        const on = d => { out += d; if (/running at/.test(out)) { clearTimeout(t); res(); } }; p2.stdout.on('data', on); p2.stderr.on('data', on); });
+      await new Promise(r => setTimeout(r, 6500));   // the first look is 5 seconds after the start
+    } finally { const gone = new Promise(r => p2.on('exit', r)); p2.kill(); await gone; }
+    const s = fs.existsSync(sent) ? fs.readFileSync(sent, 'utf8').trim().split('\n') : []; fs.rmSync(sent, { force: true }); return s;
+  };
+  assert.deepStrictEqual(await run('2027-01-01T00:02:00-05:00'), [], 'it came again at 12:02 AM on Jan 1');
+  assert.deepStrictEqual(await run('2027-01-01T10:00:00-05:00'), ['Odometer for 2027']);
+  // pay over the line later is news: told then, in the morning
+  const db = JSON.parse(fs.readFileSync(path.join(dir, 'data', 'db.json'), 'utf8'));
+  for (let i = 40; i < 50; i++) db.docs['batches/b' + i] = { at: T('2026-12-20T12:00:00-05:00') - (i - 40) * 864e5, pay: 71500, store: 'X', by: uid };
+  fs.writeFileSync(path.join(dir, 'data', 'db.json'), JSON.stringify(db));
+  assert.deepStrictEqual(await run('2027-01-02T03:00:00-05:00'), [], 'not at 3 AM');
+  assert.deepStrictEqual(await run('2027-01-02T09:05:00-05:00'), ['Over $30,000: register for GST/HST']);
+});

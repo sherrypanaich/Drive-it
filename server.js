@@ -1349,9 +1349,14 @@ async function reminders(now = new Date()) {
     // car care, once each time it comes due
     const odo = D.latestOdo(all);
     for (const m of D.maintenance(s, odo && odo.km)) if (m.state === 'due' && remindedKey(uid, `care-${m.key}-${m.due}`)) say.push({ title: `${m.name} due`, body: `${m.name} was due at ${Math.round(m.due).toLocaleString('en-CA')} km. Log it in Drive it when it’s done.`, tag: 'care-' + m.key });
-    // the GST/HST line
-    const g = D.gstWatch(D.earningsOf(all, s), Date.now(), s.gstRegistered);
-    if ((g.state === 'near' || g.state === 'over') && remindedKey(uid, 'gst-' + g.state + '-' + day.slice(0, 4))) say.push({ title: g.state === 'over' ? 'Over $30,000: register for GST/HST' : 'Close to $30,000 in sales',
+    // the GST/HST line: once each time pay gets near it or over it, after 9 in the morning, and again a year on if it's
+    // still so. It was once a calendar year, so the same "Close to $30,000" came back at 12:02 AM on New Year's Day
+    // with nothing changed (and pay brought in from Budget it at 3 AM sent it then). The old yearly keys still count.
+    const g = D.gstWatch(D.earningsOf(all, s), Date.now(), s.gstRegistered), y0 = +day.slice(0, 4);
+    const told = pushes.reminded?.[uid] || {}, gk = 'gst-' + g.state;
+    if (g.state !== 'near' && g.state !== 'over' && (told['gst-near'] || told['gst-over'])) { delete told['gst-near']; delete told['gst-over']; dirty = true; }
+    const toldAt = Math.max(told[gk] || 0, told[gk + '-' + y0] || 0, told[gk + '-' + (y0 - 1)] || 0);
+    if ((g.state === 'near' || g.state === 'over') && hour >= 9 && Date.now() - toldAt > 365 * 864e5 && (delete told[gk], remindedKey(uid, gk))) say.push({ title: g.state === 'over' ? 'Over $30,000: register for GST/HST' : 'Close to $30,000 in sales',
       body: g.state === 'over' ? 'Your pay over four quarters passed $30,000. You have to register for GST/HST within 29 days. Open Drive it for what to do.' : `Your pay over four quarters is ${cad(g.total)}. At $30,000 you have to register for GST/HST.`, tag: 'gst' });
     for (const m of say) { await notify([uid], m).catch(e => console.error(e)); dirty = true; }
   }
