@@ -39,7 +39,11 @@ const mcpCall = async (key, method, params) => {
   const r = await fetch(`http://127.0.0.1:${PORT}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: 'Bearer ' + key }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
   return { status: r.status, data: await r.json().catch(() => null) };
 };
-const tool = async (key, name, args = {}) => { const r = await mcpCall(key, 'tools/call', { name, arguments: args }); const res = r.data.result; return { text: res.content[0].text, data: res.structuredContent, isError: !!res.isError }; };
+const tool = async (key, name, args = {}) => { const r = await mcpCall(key, 'tools/call', { name, arguments: args }); const res = r.data.result, sc = res.structuredContent;
+  // since v1.3.2 the sentence comes first in the numbers too (summary), word for word; the checks look at the rest
+  if (sc) { assert.equal(Object.keys(sc)[0], 'summary', name); assert.equal(sc.summary, res.content[0].text, name); }
+  const { summary, ...data } = sc || {};
+  return { text: res.content[0].text, data: sc ? data : undefined, isError: !!res.isError }; };
 
 let ana, ben;
 const T = iso => Date.parse(iso);

@@ -26,7 +26,7 @@ const PUSH_ALLOW = (process.env.PUSH_ALLOW || '').split(',').map(x => { try { re
 const D = require('./drive');
 const { sessionKey, sessionGet, sessionDrop, migrateSessions, slideSession } = require('./accounts');
 
-const VERSION = '1.3.0';
+const VERSION = '1.3.2';
 const STARTED = Date.now();
 
 // Optional settings file next to this one: KEY=value per line (see drive-it.env.example).

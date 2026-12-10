@@ -1,5 +1,12 @@
 # What's new in Drive it
 
+## v1.3.2 · December 10, 2026
+
+**Your assistant hears the whole answer.**
+
+### Fixed
+- **Answers with numbers carry their sentence too.** Some assistants, Claude among them, read only the numbers of an answer when it has numbers, and never saw the sentence that came with them (what a week earned after gas, what to set aside, what to confirm first). Every answer with numbers now puts its sentence first in the numbers as well.
+
 ## v1.3.0 · December 8, 2026
 
 **Know if an offer is worth taking before you tap Accept, in any app.**
