@@ -272,3 +272,18 @@ test('"Close to $30,000" doesn’t come back at midnight on New Year’s Day wit
   assert.deepStrictEqual(await run('2027-01-02T03:00:00-05:00'), [], 'not at 3 AM');
   assert.deepStrictEqual(await run('2027-01-02T09:05:00-05:00'), ['Over $30,000: register for GST/HST']);
 });
+
+// ---------- review ----------
+test('a week sorts the drives and shifts once: the log asks for every week it shows', () => {
+  // A year of shifts with drives. Counting logbook trips in the week sorted every drive a second time, so each week took
+  // about twice as long (the page's log works out every week it lists, so a year of weeks took over a second more).
+  const all = { ...none, shifts: [], drives: [], batches: [] }, t0 = T('2026-01-01T09:00:00');
+  for (let i = 0; i < 340; i++) { const st = t0 + i * 864e5; all.shifts.push({ id: 's' + i, start: st, end: st + 5 * 3600e3 });
+    for (let j = 0; j < 6; j++) all.drives.push({ id: `d${i}_${j}`, start: st + j * 3000e3, end: st + j * 3000e3 + 1800e3, km: 7 });
+    for (let j = 0; j < 4; j++) all.batches.push({ id: `b${i}_${j}`, shiftId: 's' + i, at: st + (j + 1) * 3600e3, pay: 1500, tip: 500, km: 8, minutes: 40 }); }
+  const s = D.settingsOf({}), cpk = D.costPerKm(all.costs, s);
+  // (timing is left to a probe: a timed check here would fail now and then on a busy CI machine)
+  // and it still counts the same
+  const w = D.weekSummary(all, s, '2026-06-01', cpk);
+  assert.strictEqual(w.shifts, 7); assert.strictEqual(w.batches, 28);
+});

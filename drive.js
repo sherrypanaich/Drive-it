@@ -668,7 +668,8 @@
   // ---------- weeks ----------
   function weekSummary(all, settings, day = dayOf(), cpk) {
     const start = weekStart(day), end = addDays(start, 7);
-    const shifts = workPeriods(all, settings).periods.filter(sh => { const d = dayOf(num(sh.start)); return d >= start && d < end; });
+    // (worked out once: the log on the page asks for every week it shows, and each call sorts every drive and shift)
+    const wp = workPeriods(all, settings), shifts = wp.periods.filter(sh => { const d = dayOf(num(sh.start)); return d >= start && d < end; });
     const t = { start, end: addDays(start, 6), shifts: shifts.length, batches: 0, hours: 0, earned: 0, lump: 0, tip: 0, gas: 0, wear: 0, net: 0, km: 0, businessKm: 0, setAside: 0, short: 0 };
     const set_ = settingsOf(settings), pctAside = asideRate(set_, yearOf(start));
     for (const sh of shifts) {
@@ -679,7 +680,7 @@
       for (const b of sh.batches) t.short += shortOf(b);
     }
     const c = cpk || costPerKm(all.costs || [], settings);
-    for (const d of businessDrives(all, settings)) {
+    for (const d of live(all.drives || []).filter(x => wp.kinds[x.id] === 'business')) {   // businessDrives, with the kinds above
       const dd = dayOf(num(d.start)); if (dd < start || dd >= end) continue;
       const k = driveKmOf(d), gas = Math.round(k * c.gas), wear = Math.round(k * c.wear);
       t.km += k; t.businessKm += k; t.drives = (t.drives || 0) + 1; t.gas += gas; t.wear += wear; t.net -= gas + wear; t.setAside -= Math.round(gas * pctAside);
@@ -688,7 +689,7 @@
     // Logbook trips (typed in, or a drive sorted business with where and why) count in their week too, as they do in the
     // year. A drive sorted with where and why used to drop out of the week: its km, gas and wear went to $0, while the
     // same drive tapped plain Business counted.
-    const { kinds } = workPeriods(all, settings), tripDrives = live(all.drives || []).filter(d => kinds[d.id] === 'trip');
+    const tripDrives = live(all.drives || []).filter(d => wp.kinds[d.id] === 'trip');
     for (const tr of live(all.trips || [])) {
       if (!(String(tr.date) >= start && String(tr.date) < end)) continue;
       const k = km1(tr.km), gas = Math.round(k * c.gas), wear = Math.round(k * c.wear);
