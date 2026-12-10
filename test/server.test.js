@@ -425,7 +425,10 @@ test('the year for taxes, asked in a new year with nothing in it yet, points at 
   r = await tool(key, 'year_summary'); assert.match(r.text, new RegExp('Nothing is logged in ' + y + ' yet\\. For last year’s taxes, ask for ' + (y - 1) + '\\.'));
   r = await tool(key, 'year_summary', { year: y - 1 }); assert.match(r.text, /310\.25/); assert.doesNotMatch(r.text, /For last year/);
   r = await tool(key, 'add_pay', { amount: 50, date: y + '-01-02' }); assert.strictEqual(r.isError, false, r.text);
-  r = await tool(key, 'year_summary'); assert.doesNotMatch(r.text, /For last year/, 'this year has something now');
+  r = await tool(key, 'year_summary');
+  // this year has something now: up to June 15 (tax time) it still says where last year is, after that it doesn't
+  const md = new Date(), taxTime = String(md.getMonth() + 1).padStart(2, '0') + '-' + String(md.getDate()).padStart(2, '0') <= '06-15';
+  if (taxTime) assert.match(r.text, new RegExp('This is ' + y + ' so far\\. For last year’s taxes, ask for ' + (y - 1))); else assert.doesNotMatch(r.text, /For last year/, 'this year has something now');
   // with no odometer total yet it doesn't say "0% business use", as if none of the driving was for work
   assert.match(r.text, /The total for the year isn’t known yet \(it comes from the odometer\)/); assert.doesNotMatch(r.text, /0% business use/);
 });

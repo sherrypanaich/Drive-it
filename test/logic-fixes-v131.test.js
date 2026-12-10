@@ -120,3 +120,57 @@ test('log_batch with only a day puts the batch on that day in Toronto, not the e
   const future = await tool('log_batch', { pay: 10, time: D.addDays(D.dayOf(), 3) });
   assert.ok(future.isError && /future/.test(future.text), 'a day ahead is still refused');
 });
+
+// ---------- a week adds up the way its days do ----------
+test('a week’s pay per hour matches its work periods: hours are rounded once, not per period', () => {
+  const batches = [0, 1, 2].map(i => ({ id: 'b' + i, at: T(`2026-12-0${7 + i}T18:00:00`), pay: 2000, tip: 500, km: 9, minutes: 50 }));
+  const all = { ...none, batches }, s = D.settingsOf({});
+  const periods = D.workPeriods(all, s).periods.map(p => D.shiftSummary(p, p.batches, s));
+  assert.deepStrictEqual(periods.map(x => x.perHour), [2771, 2771, 2771]);
+  const w = D.weekSummary(all, s, '2026-12-08');
+  assert.strictEqual(w.hours, 2.5, 'three 50-minute periods are 2.5 h, not 2.49');
+  assert.strictEqual(w.perHour, 2771, 'the week reads $27.71 an hour, as each of its periods does (it said $27.82)');
+});
+test('a drive sorted business with where and why still counts in its week, like one tapped plain Business', () => {
+  const d = { id: 'd', start: T('2026-12-08T14:00:00'), end: T('2026-12-08T14:30:00'), km: 12, kind: 'business' }, s = D.settingsOf({});
+  const plain = D.weekSummary({ ...none, drives: [d] }, s, '2026-12-08');
+  const trip = { ...none, drives: [{ ...d, tripId: 't' }], trips: [{ id: 't', date: '2026-12-08', to: 'Staples', reason: 'Bags', km: 12 }] };
+  const w = D.weekSummary(trip, s, '2026-12-08');
+  assert.deepStrictEqual([w.km, w.businessKm, w.gas, w.wear, w.hours], [plain.km, plain.businessKm, plain.gas, plain.wear, plain.hours]);
+  assert.strictEqual(w.businessKm, 12, 'it went to 0 km and $0 of gas');
+  assert.strictEqual(D.yearSummary(2026, trip, s).km.business, 12, 'the year counted it all along');
+  // a trip typed in with no drive behind it counts its km in its week, and not in the week after
+  const typed = { ...none, trips: [{ id: 't2', date: '2026-12-13', to: 'Depot', reason: 'Bags', km: 5 }] };
+  assert.strictEqual(D.weekSummary(typed, s, '2026-12-08').businessKm, 5);
+  assert.strictEqual(D.weekSummary(typed, s, '2026-12-14').businessKm, 0);
+});
+
+// ---------- tax time in January ----------
+test('asked in January with no year, the year and the logbook say where last year is, even once a January deposit is in', async () => {
+  const dir = path.join(DIR, 'jan'), port = await freePort();
+  fs.mkdirSync(dir, { recursive: true });
+  // the server's clock set to January 5, 2027 (still ticking)
+  const clockFile = path.join(dir, 'clock.js');
+  fs.writeFileSync(clockFile, "const R = Date, off = new R('2027-01-05T15:00:00-05:00').getTime() - R.now();\n" +
+    'global.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } };\n');
+  const e2 = { ...env, DATA_DIR: path.join(dir, 'data'), PORT: String(port), NODE_OPTIONS: '--require ' + clockFile };
+  const run = args => spawnSync(process.execPath, [SERVER, ...args], { env: e2, input: 'sherry-password\n', encoding: 'utf8' }).stdout;
+  assert.match(run(['add-user', 'Sherry']), /Added/);
+  const k2 = /(dik_\S+)/.exec(run(['mcp-key', 'Sherry']))[1];
+  const p2 = spawn(process.execPath, [SERVER], { env: e2, stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    await new Promise((res, rej) => { let out = ''; const t = setTimeout(() => rej(new Error('server did not start: ' + out)), 15000);
+      const on = d => { out += d; if (/running at/.test(out)) { clearTimeout(t); res(); } }; p2.stdout.on('data', on); p2.stderr.on('data', on); });
+    const t2 = async (name, args = {}) => { const r = await fetch(`http://127.0.0.1:${port}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + k2 },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }); const res = (await r.json()).result; return { text: res.content[0].text, isError: !!res.isError }; };
+    for (const [name, args] of [['log_batch', { store: 'Costco', pay: 14.5, tip: 6, km: 9, minutes: 50, time: '2026-12-28T18:30' }], ['add_trip', { to: 'Office', reason: 'Bags', km: 14, date: '2026-12-29' }],
+      ['add_pay', { amount: 40, date: '2027-01-02' }]]) assert.ok(!(await t2(name, args)).isError, name);   // the deposit for the last week of December lands in January
+    const y = await t2('year_summary');
+    assert.match(y.text, /^2027: income \$40\.00/);
+    assert.match(y.text, /This is 2027 so far\. For last year’s taxes, ask for 2026\.$/, y.text);
+    const log = await t2('mileage_log');
+    assert.match(log.text, /For last year’s logbook, ask for 2026\.$/, 'it said "0 newest" and "No odometer readings this year yet", and no more: ' + log.text);
+    assert.doesNotMatch((await t2('mileage_log', { year: 2026 })).text, /For last year/, 'not when the year is given');
+    assert.doesNotMatch((await t2('year_summary', { year: 2027 })).text, /For last year/);
+  } finally { const gone = new Promise(r => p2.on('exit', r)); p2.kill(); await gone; }
+});

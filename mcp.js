@@ -352,6 +352,8 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
   const timeOf = v => { if (v == null || v === '') return Date.now();
     const day = /^\d{4}-\d\d-\d\d$/.test(String(v).trim()) ? isoDay(String(v).trim()) : null;
     const t = day ? (day === h.localDay() ? Date.now() : new Date(day + 'T12:00:00').getTime()) : new Date(String(v)).getTime(); if (!Number.isFinite(t)) throw new Error('Times are like 2027-03-14T18:30.'); if (t > Date.now() + 3600e3) throw new Error('That time is in the future.'); return t; };
+  // tax time for last year: from January 1 to June 15, the filing deadline for the self-employed
+  const taxTime = () => h.localDay().slice(5) <= '06-15';
   const clock = ms => new Date(ms).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
   const saved = r => { if (r.status !== 200) throw new Error(r.body?.error || 'The laptop refused it.'); };
   const all = uid => h.recordsOf(uid);
@@ -528,8 +530,11 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
           ...r.lines.map(l => `- ${l.name}: paid ${cad(l.paid)}, counts ${cad(l.claim)}${l.capped ? ' (capped by the CRA limit)' : ''}`),
           r.cca.claim ? `- CCA (Class ${r.cca.cls}): ${cad(r.cca.claim)}` : '- CCA: none (no car value in Settings, or the car is leased)',
           `Expenses ${cad(r.expenses)}, net income ${cad(r.net)}. CPP about ${cad(r.cpp)}, income tax set-aside ${cad(r.tax)}.`];
-        // asked with no year in the first weeks of a new year (tax time): this year is still empty, so point at the one that isn't
-        if (a.year == null && !r.income && !r.km.business) { const p = D.yearSummary(y - 1, all(uid), h.settingsFor(uid)); if (p.income || p.km.business) lines.push(`Nothing is logged in ${y} yet. For last year’s taxes, ask for ${y - 1}.`); }
+        // asked with no year in the first weeks of a new year (tax time): this year is still empty, so point at the one that isn't.
+        // Up to the June 15 deadline it points there even when this year has something: the deposit for the last week of
+        // December lands in early January, and from then on "the year for taxes" answered with that deposit and nothing else.
+        if (a.year == null && (!(r.income || r.km.business) || taxTime())) { const p = D.yearSummary(y - 1, all(uid), h.settingsFor(uid));
+          if (p.income || p.km.business) lines.push(!r.income && !r.km.business ? `Nothing is logged in ${y} yet. For last year’s taxes, ask for ${y - 1}.` : `This is ${y} so far. For last year’s taxes, ask for ${y - 1}.`); }
         return { text: lines.join('\n'), data: r };
       } },
     { name: 'mileage_log', title: 'The CRA logbook', annotations: { readOnlyHint: true },
@@ -538,8 +543,11 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       run(uid, a) {
         const y = Math.round(Number(a.year) || new Date().getFullYear()), a1 = all(uid), rows = D.logRows(y, a1, h.settingsFor(uid)).reverse().slice(0, Math.max(1, Math.min(200, Number(a.limit) || 20)));
         const rd = D.readingsIn(y, a1);
+        // at tax time the logbook wanted is last year's: asked with no year, say where it is (it used to answer "0 newest"
+        // and "No odometer readings this year yet" in January, as if nothing had been logged)
+        const last = a.year == null && taxTime() && (D.logRows(y - 1, a1, h.settingsFor(uid)).length || D.readingsIn(y - 1, a1).length) ? `For last year’s logbook, ask for ${y - 1}.` : '';
         return { text: [`Logbook ${y} (${rows.length} newest):`, ...rows.map(r => `- ${r.date}: ${r.destination}; ${r.reason}; ${r.km} business km${r.odoStart ? ` (odometer ${r.odoStart}–${r.odoEnd ?? '?'})` : ''}`),
-          rd.length ? `Odometer: first ${rd[0].km} km on ${D.dayOf(rd[0].at)}, last ${rd[rd.length - 1].km} km on ${D.dayOf(rd[rd.length - 1].at)}.` : 'No odometer readings this year yet.'].join('\n'), data: { rows } };
+          rd.length ? `Odometer: first ${rd[0].km} km on ${D.dayOf(rd[0].at)}, last ${rd[rd.length - 1].km} km on ${D.dayOf(rd[rd.length - 1].at)}.` : 'No odometer readings this year yet.', last].filter(Boolean).join('\n'), data: { rows } };
       } },
     { name: 'car_care', title: 'Car care', annotations: { readOnlyHint: true },
       description: 'What the car needs next by km (oil change, tire rotation, cabin filter, brake check), from the last odometer reading.',

@@ -10,6 +10,9 @@
 - **An odometer reading typed at a fill-up counts for the year.** Without Home it linked, readings typed with fill-ups were ignored, so the year showed 0 km and no business use.
 - **Drives during a shift count once.** A drive the phone logged during a shift was counted with the shift and again on its own, doubling business km.
 - **A batch an assistant logs by day lands on that day.** Given only the day, it went on the evening before, sometimes in the week before.
+- **A drive sorted with where and why counts in its week.** Marked business with where you went and why, it left the week: its km, gas and wear went to $0, while the same drive tapped plain Business counted. Logbook trips now count in their week as they do in the year.
+- **A week's pay per hour matches its days.** Three 50-minute evenings at $27.71 an hour each made a week at $27.82 an hour, because each evening's hours were rounded first. The hours are now rounded once.
+- **In January, the year and the logbook point at last year.** Once the deposit for the last week of December came in, "the year for taxes" answered with that one deposit, and the logbook said "No odometer readings this year yet", with no word of last year. Asked with no year before June 15, both now say to ask for last year.
 
 ## v1.3.0 · December 8, 2026
 

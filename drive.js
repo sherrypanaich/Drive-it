@@ -662,7 +662,9 @@
     const set_ = settingsOf(settings), pctAside = asideRate(set_, yearOf(start));
     for (const sh of shifts) {
       const x = shiftSummary(sh, sh.batches, settings, cpk);
-      t.batches += x.batches; t.hours += x.hours; t.earned += x.earned; t.tip += x.tip; t.gas += x.gas; t.wear += x.wear; t.net += x.net; t.km += x.km.total; t.businessKm += x.businessKm; t.setAside += x.setAside;
+      // the hours as they are, rounded once at the end: each period's hours rounded to 0.01 first made three 50-minute
+      // periods at $27.71 an hour add up to a week at $27.82 an hour
+      t.batches += x.batches; t.hours += hoursOf(sh); t.earned += x.earned; t.tip += x.tip; t.gas += x.gas; t.wear += x.wear; t.net += x.net; t.km += x.km.total; t.businessKm += x.businessKm; t.setAside += x.setAside;
       for (const b of sh.batches) t.short += shortOf(b);
     }
     const c = cpk || costPerKm(all.costs || [], settings);
@@ -671,6 +673,16 @@
       const k = driveKmOf(d), gas = Math.round(k * c.gas), wear = Math.round(k * c.wear);
       t.km += k; t.businessKm += k; t.drives = (t.drives || 0) + 1; t.gas += gas; t.wear += wear; t.net -= gas + wear; t.setAside -= Math.round(gas * pctAside);
       t.hours += Math.max(0, (num(d.end) || num(d.start)) - num(d.start)) / 3600e3;
+    }
+    // Logbook trips (typed in, or a drive sorted business with where and why) count in their week too, as they do in the
+    // year. A drive sorted with where and why used to drop out of the week: its km, gas and wear went to $0, while the
+    // same drive tapped plain Business counted.
+    const { kinds } = workPeriods(all, settings), tripDrives = live(all.drives || []).filter(d => kinds[d.id] === 'trip');
+    for (const tr of live(all.trips || [])) {
+      if (!(String(tr.date) >= start && String(tr.date) < end)) continue;
+      const k = km1(tr.km), gas = Math.round(k * c.gas), wear = Math.round(k * c.wear);
+      t.km += k; t.businessKm += k; t.trips = (t.trips || 0) + 1; t.gas += gas; t.wear += wear; t.net -= gas + wear; t.setAside -= Math.round(gas * pctAside);
+      for (const d of tripDrives.filter(x => x.tripId === tr.id)) t.hours += Math.max(0, (num(d.end) || num(d.start)) - num(d.start)) / 3600e3;
     }
     // A week shows the work done in it: its batches, whether or not their deposit has come in. Pay added in one sum counts
     // in the week it came only when no batch stands for it: another app's pay, or a deposit with no batch logged in the
