@@ -77,6 +77,7 @@
     goalPerHour: 2500,        // what a good batch pays per hour after gas and wear, in cents
     gstRegistered: false,
     jobIncome: 0,             // pay from a job this year (its CPP is already taken off), cents
+    jobIncomeYear: null,      // the year that job pay is for (set by the laptop when it's saved); pastJob: { year: cents } of the years before
     car: { name: '2022 Hyundai Elantra', paid: 'owned', value: 0, businessStart: '' },
     maint: { oilEvery: 8000, oilLast: null, rotateEvery: 10000, rotateLast: null, cabinEvery: 24000, cabinLast: null, brakesEvery: 20000, brakesLast: null },
     stores: []
@@ -268,7 +269,15 @@
   // counts on top of it (both halves, as self-employed). A week can't know where the year will end, so it takes the CPP
   // rate the next dollar pays after a job's pay (CPP2 above the first ceiling, none above the second). The week used
   // to leave CPP out: 25% a week, while the year asked for 25% plus about 11.9% of the same net pay.
-  const asideRate = (s, year) => { const r = cppFor(year), job = Math.max(0, cents(s.jobIncome));
+  // Job pay in Settings is one number, "this year's". It counts for the year it was typed in (jobIncomeYear) and not for
+  // a later one: in January 2027 the set-aside and the year's CPP were worked out with 2026's job pay, as if the job had
+  // already paid past CPP's ceiling for 2027, so each week set aside 8% for CPP instead of 11.5%. A later year counts no
+  // job pay until it's typed again. Typed again, last year's is kept for last year (pastJob), for tax time. Job pay saved
+  // before it carried a year counts for every year, as it did.
+  const jobPay = (s, year) => { const y = +s.jobIncomeYear || 0;
+    if (!y || +year === y) return Math.max(0, cents(s.jobIncome));
+    return +year > y ? 0 : Math.max(0, cents((s.pastJob || {})[year])); };
+  const asideRate = (s, year) => { const r = cppFor(year), job = jobPay(s, year);
     return num(s.setAsidePct, 25) / 100 + (job >= r.yampe ? 0 : job >= r.ympe ? r.rate2 : r.rate); };
   const hoursOf = (shift, now = Date.now()) => Math.max(0, (num(shift.end) || now) - num(shift.start)) / 3600e3;
   function shiftSummary(shift, batches, settings, cpk) {
@@ -468,7 +477,7 @@
     const cca = ccaFor(year, s, useFor);
     const expenses = sum(Object.values(lines), l => l.claim) + cca.claim;
     const net = income - expenses;
-    const cpp = cppOn(net, year, s.jobIncome);
+    const cpp = cppOn(net, year, jobPay(s, year));
     const tax = Math.max(0, Math.round(net * num(s.setAsidePct, 25) / 100));
     return { year, shifts: shifts.length, batches: batches.length, hours: Math.round(hours * 10) / 10, pay, tip, income,
       km: { business: businessKm, total: totalKm, batch: km1(batchKm), between: km1(betweenKm), commute: km1(commuteKm), trips: km1(tripKm), drives: driveKm },
@@ -505,8 +514,8 @@
   function taxSaver(year, all, settings, now = Date.now()) {
     year = +year; const s = settingsOf(settings), r = yearSummary(year, all, s, now);
     // a loss from driving comes off your other income (a job), so with job pay it still lowers tax, at your income-tax %
-    const job = cents(s.jobIncome) > 0, pctTax = num(s.setAsidePct, 25) / 100;
-    const owed = net => cppOn(net, year, s.jobIncome) + (net > 0 || job ? Math.round(Math.max(net, -cents(s.jobIncome)) * pctTax) : 0);
+    const jobCents = jobPay(s, year), job = jobCents > 0, pctTax = num(s.setAsidePct, 25) / 100;
+    const owed = net => cppOn(net, year, jobCents) + (net > 0 || job ? Math.round(Math.max(net, -jobCents) * pctTax) : 0);
     const saved = Math.max(0, owed(r.income) - owed(r.net));
     // a write-off's worth in tax, at the rate the last dollars are taxed (so it is right even before pay has come in)
     const rate = r.net > 0 ? (owed(r.net) - owed(Math.max(0, r.net - 10000))) / Math.min(10000, r.net) : job ? pctTax : pctTax + cppFor(year).rate;
@@ -525,6 +534,8 @@
     }
     // 3. the car's value, for depreciation
     if (s.car.paid !== 'lease' && !(cents(s.car.value) > 0)) add('value', 'Add what the car is worth', 'Depreciation is often the biggest write-off, and it needs the car’s value when you started.', 'settings', null, { must: true });
+    // job pay typed for an earlier year doesn't count this year (jobPay): say so, so it can be typed again
+    if (thisYear && cents(s.jobIncome) > 0 && +s.jobIncomeYear && +s.jobIncomeYear < year) add('job', `Add your job pay for ${year}`, `The job pay in Settings is for ${s.jobIncomeYear}. Until it’s typed for ${year}, CPP and the set-aside count no job pay.`, 'settings', null);
     if (!s.car.businessStart) add('start', 'Set the day you started driving for work', 'The logbook and depreciation count from then.', 'settings', null, { must: true });
     // 4. bills that come every month and aren't in for this month (one tap adds the same as last time)
     if (thisYear) for (const [kind, name] of MONTHLY) {
@@ -772,7 +783,7 @@
     return niceCase(s) || src;
   }
 
-  return { LIMITS, CPP, MIN_WAGE, GST_LINE, KINDS, DEFAULTS, limitsFor, cppFor, settingsOf, costPerKm, shiftKm, shiftSummary, workPeriods, driveGroups, reasonOf, taxSaver, costMatch, COST_RULES, driveKmOf, businessDrives, earningsOf, batchCheck, parseOffer, guessMinutes, offerCheck, minWageFor, shortOf,
+  return { LIMITS, CPP, MIN_WAGE, GST_LINE, KINDS, DEFAULTS, limitsFor, cppFor, jobPay, settingsOf, costPerKm, shiftKm, shiftSummary, workPeriods, driveGroups, reasonOf, taxSaver, costMatch, COST_RULES, driveKmOf, businessDrives, earningsOf, batchCheck, parseOffer, guessMinutes, offerCheck, minWageFor, shortOf,
     yearSummary, payParts, ccaFor, cppOn, gstWatch, maintenance, latestOdo, bestTimes, byStore, logRows, toCsv, weekSummary, weekStart, readingsIn, groupBatches,
     dayOf, yearOf, addDays, money, pct, live, nice, niceAcct };
 });

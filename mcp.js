@@ -528,7 +528,9 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
           // with no total from the odometer yet, "84 business of 0 total = 0% business use" read as if none of the driving was work
           (r.km.total > 0 ? `Km: ${r.km.business} business of ${r.km.total} total (odometer) = ${r.usePctText} business use.` : `Km: ${r.km.business} business. The total for the year isn’t known yet (it comes from the odometer), so gas and the other car costs count $0.00 until it is.`) + `${r.readings.missingStart ? ' The odometer reading for the start of the year is missing.' : ''}${r.readings.missingEnd ? ' The year-end odometer reading is missing.' : ''}`,
           ...r.lines.map(l => `- ${l.name}: paid ${cad(l.paid)}, counts ${cad(l.claim)}${l.capped ? ' (capped by the CRA limit)' : ''}`),
-          r.cca.claim ? `- CCA (Class ${r.cca.cls}): ${cad(r.cca.claim)}` : '- CCA: none (no car value in Settings, or the car is leased)',
+          // depreciation counts by the business-use %: with no total km yet (January, before a second odometer reading) it is
+          // $0, and it used to say "no car value in Settings" though the car's value was there
+          r.cca.claim ? `- CCA (Class ${r.cca.cls}): ${cad(r.cca.claim)}` : r.cca.cca ? `- CCA (Class ${r.cca.cls}): counts $0.00 until the business use is known (it goes by the odometer)` : '- CCA: none (no car value in Settings, or the car is leased)',
           `Expenses ${cad(r.expenses)}, net income ${cad(r.net)}. CPP about ${cad(r.cpp)}, income tax set-aside ${cad(r.tax)}.`];
         // asked with no year in the first weeks of a new year (tax time): this year is still empty, so point at the one that isn't.
         // Up to the June 15 deadline it points there even when this year has something: the deposit for the last week of

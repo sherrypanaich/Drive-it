@@ -174,3 +174,65 @@ test('asked in January with no year, the year and the logbook say where last yea
     assert.doesNotMatch((await t2('year_summary', { year: 2027 })).text, /For last year/);
   } finally { const gone = new Promise(r => p2.on('exit', r)); p2.kill(); await gone; }
 });
+
+// ---------- job pay is one year's ----------
+test('job pay typed in 2026 doesn’t count for 2027: January sets aside full CPP, and 2026 keeps its own job pay', () => {
+  const batches = [5, 6, 7].map(i => ({ id: 'b' + i, at: T(`2027-01-0${i}T19:00:00`), pay: 20000, tip: 0, minutes: 60 }));
+  const all = { ...none, batches }, now = T('2027-01-10T12:00:00'), r27 = D.cppFor(2027);
+  const set26 = D.settingsOf({ jobIncome: 8000000, jobIncomeYear: 2026 });   // $80,000, past 2026's and 2027's first CPP ceiling
+  assert.strictEqual(D.weekSummary(all, set26, '2027-01-05').setAside, Math.round(60000 * (0.25 + r27.rate)), 'it set aside 25% + 8% (CPP2 only), as if the job had paid $80,000 by January 5');
+  assert.strictEqual(D.yearSummary(2027, all, set26, now).cpp, 0, 'it counted $48 of CPP2 on $600, under the $3,500 exemption');
+  assert.strictEqual(D.taxSaver(2027, all, set26, now).finds.find(f => f.key === 'job').title, 'Add your job pay for 2027');
+  // the same job pay still counts for 2026, the year it was typed for, and typed for 2027 it counts there
+  const dec = { ...none, batches: [{ id: 'd', at: T('2026-12-02T19:00:00'), pay: 20000, tip: 0, minutes: 60 }] };
+  assert.strictEqual(D.weekSummary(dec, set26, '2026-12-02').setAside, Math.round(20000 * (0.25 + D.cppFor(2026).rate2)));
+  const set27 = D.settingsOf({ jobIncome: 8200000, jobIncomeYear: 2027, pastJob: { 2026: 8000000 } });
+  assert.strictEqual(D.jobPay(set27, 2027), 8200000); assert.strictEqual(D.jobPay(set27, 2026), 8000000, 'last year’s, for tax time');
+  assert.strictEqual(D.taxSaver(2027, all, set27, now).finds.find(f => f.key === 'job'), undefined);
+  // job pay saved before it carried a year counts for every year, as before
+  assert.strictEqual(D.jobPay(D.settingsOf({ jobIncome: 8000000 }), 2027), 8000000);
+  // the laptop notes the year when job pay is typed, and keeps the one it replaces for its own year
+  process.env.DATA_DIR = path.join(DIR, 'in-process'); const S = require('../server');
+  const a = S.stampJob({ gasPrice: 150 }, { gasPrice: 150, jobIncome: 8000000 }, 2026);
+  assert.deepStrictEqual([a.jobIncomeYear, a.pastJob], [2026, undefined]);
+  const b = S.stampJob(a, { ...a, gasPrice: 160 }, 2027);
+  assert.strictEqual(b.jobIncomeYear, 2026, 'changing something else in January doesn’t make 2026’s job pay 2027’s');
+  const c = S.stampJob(b, { ...b, jobIncome: 8200000 }, 2027);
+  assert.deepStrictEqual([c.jobIncomeYear, c.pastJob], [2027, { 2026: 8000000 }]);
+});
+
+test('with the car’s value set and no km total yet, the year says depreciation waits for the odometer, not that the car has no value', async () => {
+  assert.match(cli(['add-user', 'Robin'], 'robin-password\n'), /Added/);
+  const k = /(dik_\S+)/.exec(cli(['mcp-key', 'Robin']))[1];
+  const login = await fetch(`http://127.0.0.1:${PORT}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Robin', password: 'robin-password' }) });
+  const cookie = (login.headers.get('set-cookie') || '').split(';')[0], { uid } = await (await fetch(`http://127.0.0.1:${PORT}/api/me`, { headers: { Cookie: cookie } })).json();
+  const w = await fetch(`http://127.0.0.1:${PORT}/api/write`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    body: JSON.stringify({ ops: [{ op: 'set', path: 'settings/' + uid, data: { car: { name: 'Car', paid: 'owned', value: 2500000, businessStart: '2026-01-01' } } }] }) });
+  assert.strictEqual(w.status, 200);
+  const r = await fetch(`http://127.0.0.1:${PORT}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + k },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'year_summary', arguments: { year: 2026 } } }) });
+  const text = (await r.json()).result.content[0].text;
+  assert.doesNotMatch(text, /no car value/, text);
+  assert.match(text, /- CCA \(Class 10\): counts \$0\.00 until the business use is known/);
+});
+
+test('the odometer reminder for the new year still comes when the laptop was off on Jan 1, once', async () => {
+  const dir = path.join(DIR, 'jan2'), port = await freePort(), sent = path.join(dir, 'sent.log');
+  fs.mkdirSync(path.join(dir, 'data'), { recursive: true });
+  // the clock set to January 2, 2027 at 10:00, and what would go to the phone written to a file instead
+  const clockFile = path.join(dir, 'clock.js');
+  fs.writeFileSync(clockFile, "const R = Date, off = new R('2027-01-02T10:00:00-05:00').getTime() - R.now();\n" +
+    'global.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } };\n' +
+    "const M = require('module'), load = M._load; M._load = function (req) { const m = load.apply(this, arguments); if (/(^|\\/)push(\\.js)?$/.test(req) && m.sendOne) m.sendOne = async (k, s, msg) => { require('fs').appendFileSync(" + JSON.stringify(sent) + ", msg.title + '\\n'); return 'ok'; }; return m; };\n");
+  const e2 = { ...env, DATA_DIR: path.join(dir, 'data'), PORT: String(port), NODE_OPTIONS: '--require ' + clockFile };
+  assert.match(spawnSync(process.execPath, [SERVER, 'add-user', 'Robin'], { env: e2, input: 'robin-password\n', encoding: 'utf8' }).stdout, /Added/);
+  const uid = Object.keys(JSON.parse(fs.readFileSync(path.join(dir, 'data', 'users.json'), 'utf8')).users)[0];
+  fs.writeFileSync(path.join(dir, 'data', 'push.json'), JSON.stringify({ subs: { [uid]: [{ endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys: { p256dh: 'a', auth: 'b' } }] } }));
+  const p2 = spawn(process.execPath, [SERVER], { env: e2, stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    await new Promise((res, rej) => { let out = ''; const t = setTimeout(() => rej(new Error('server did not start: ' + out)), 15000);
+      const on = d => { out += d; if (/running at/.test(out)) { clearTimeout(t); res(); } }; p2.stdout.on('data', on); p2.stderr.on('data', on); });
+    for (let i = 0; i < 40 && !fs.existsSync(sent); i++) await new Promise(r => setTimeout(r, 250));   // the first look is 5 seconds after the start
+    assert.deepStrictEqual(fs.existsSync(sent) ? fs.readFileSync(sent, 'utf8').trim().split('\n') : [], ['Odometer for 2027'], 'it was asked on Jan 1 only');
+  } finally { const gone = new Promise(r => p2.on('exit', r)); p2.kill(); await gone; }
+});
