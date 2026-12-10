@@ -1,5 +1,16 @@
 # What's new in Drive it
 
+## v1.3.1 · December 10, 2026
+
+**Tax numbers you can count on.** Tips stay tips, the weekly set-aside counts CPP, and every km is counted once.
+
+### Fixed
+- **Tips no longer count as GST/HST sales.** Once the weekly Instacart deposits came in from Budget it, the year's tips dropped to $0 and the GST/HST watch could warn about $30,000 too early. A deposit now keeps the tips of the batches it paid.
+- **The weekly "set aside for tax" includes CPP.** Each week asked for the income tax part only, while the year asks for CPP too, so you would have come up short at tax time.
+- **An odometer reading typed at a fill-up counts for the year.** Without Home it linked, readings typed with fill-ups were ignored, so the year showed 0 km and no business use.
+- **Drives during a shift count once.** A drive the phone logged during a shift was counted with the shift and again on its own, doubling business km.
+- **A batch an assistant logs by day lands on that day.** Given only the day, it went on the evening before, sometimes in the week before.
+
 ## v1.3.0 · December 8, 2026
 
 **Know if an offer is worth taking before you tap Accept, in any app.**

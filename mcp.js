@@ -347,7 +347,11 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
     if (!d || w === 'today' || w === 'this week') return h.localDay(); if (w === 'yesterday') return ago(1); if (w === 'last week') return ago(7);
     const t = /^\d{4}-\d\d-\d\d$/.test(d) ? Date.parse(d + 'T12:00:00Z') : NaN;
     if (isNaN(t) || new Date(t).toISOString().slice(0, 10) !== d) throw new Error('Dates are a real day as YYYY-MM-DD, like 2027-03-14, or “today” or “yesterday”.'); return d; };
-  const timeOf = v => { if (v == null || v === '') return Date.now(); const t = new Date(String(v)).getTime(); if (!Number.isFinite(t)) throw new Error('Times are like 2027-03-14T18:30.'); if (t > Date.now() + 3600e3) throw new Error('That time is in the future.'); return t; };
+  // A day on its own ("2027-03-14") is read as midnight UTC, which in Toronto is 8 PM the day before: the batch landed
+  // on the wrong day (and on a Sunday it went in the week before). A day alone means that day here, at noon (or now, today).
+  const timeOf = v => { if (v == null || v === '') return Date.now();
+    const day = /^\d{4}-\d\d-\d\d$/.test(String(v).trim()) ? isoDay(String(v).trim()) : null;
+    const t = day ? (day === h.localDay() ? Date.now() : new Date(day + 'T12:00:00').getTime()) : new Date(String(v)).getTime(); if (!Number.isFinite(t)) throw new Error('Times are like 2027-03-14T18:30.'); if (t > Date.now() + 3600e3) throw new Error('That time is in the future.'); return t; };
   const clock = ms => new Date(ms).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
   const saved = r => { if (r.status !== 200) throw new Error(r.body?.error || 'The laptop refused it.'); };
   const all = uid => h.recordsOf(uid);
