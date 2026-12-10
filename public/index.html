@@ -298,7 +298,7 @@ nav.tabs .addlbl,nav.tabs .railonly{display:none}
 .dots>span::before{content:'·';position:absolute;left:.3em}
 /* v1.1.0: a found charge is two lines, like a drive to sort: the name and the amount, then the day and the two answers beside it.
    (Between 760px and 1100px the card is wide enough for one line, set above.) */
-@media (max-width:759.98px),(min-width:1100px){
+@media (max-width:759.98px),(min-width:880px){
   .found{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:4px;align-items:center}
   .found__top,.found__top .t{display:contents}
   .found__top .t b{grid-column:1;grid-row:1}
@@ -314,6 +314,19 @@ nav.tabs .addlbl,nav.tabs .railonly{display:none}
 @media (min-width:760px) and (max-height:480px){nav.tabs .in2 .brand{display:none}nav.tabs .in2 .add{margin-bottom:8px}}
 /* With a mouse, a button answers when the pointer is over it. Touch screens are left alone. */
 @media (hover:hover){.btn:not(.primary):not(.danger):not(:disabled):hover{background:var(--surface-200)}.btn.primary:not(:disabled):hover{filter:brightness(1.08)}.btn.danger:not(:disabled):hover{background:var(--alert-soft)}.icon-btn:hover{filter:brightness(1.15)}button.row:hover,button.find:hover{background:color-mix(in srgb,var(--surface-200) 40%,transparent)}}
+/* 880 to 1099px (a 14-inch laptop at 200% is 960 wide): the narrow rail stays and the page is two columns, as on a wide screen */
+@media (min-width:880px) and (max-width:1099.98px){
+  .wrap{max-width:none;padding:0 24px}
+  main#main{column-count:2;column-gap:20px}
+  main#main>header.top{column-span:all}
+  main#main>.quick{margin-bottom:16px}
+  main#main>.quick+.sec-h,main#main>.hero+.sec-h,main#main>header.top+.sec-h{margin-top:0}
+  main#main>.card,main#main>section,main#main>.btns,main#main>.alert,main#main>.empty,main#main>div:not(.sec-h){break-inside:avoid}
+  main#main>.sec-h{break-after:avoid;break-inside:avoid}
+  main#main>.empty,main#main>.empty+.btns,main#main>p.note+.btns,main#main>.seg+p.note{break-before:avoid}main#main>p.note{break-inside:avoid}
+  main#main>.sec-h+p{break-before:avoid;break-after:avoid}
+  .hero{padding:22px 24px}.hero .big{font-size:52px;line-height:56px}
+}
 </style>
 <script>try{var l=localStorage.getItem("di-look");if(l==="light"||l==="dark")document.documentElement.dataset.look=l}catch(e){}</script>
 <script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
