@@ -1,5 +1,23 @@
 # What's new in Drive it
 
+## v1.3.1 · December 11, 2026
+
+**Tax numbers you can count on.** Tips stay tips, the weekly set-aside counts CPP, and every km is counted once.
+
+### Fixed
+- **Tips no longer count as GST/HST sales.** Once the weekly Instacart deposits came in from Budget it, the year's tips dropped to $0 and the GST/HST watch could warn about $30,000 too early. A deposit now keeps the tips of the batches it paid.
+- **The weekly "set aside for tax" includes CPP.** Each week asked for the income tax part only, while the year asks for CPP too, so you would have come up short at tax time.
+- **An odometer reading typed at a fill-up counts for the year.** Without Home it linked, readings typed with fill-ups were ignored, so the year showed 0 km and no business use.
+- **Drives during a shift count once.** A drive the phone logged during a shift was counted with the shift and again on its own, doubling business km.
+- **A batch an assistant logs by day lands on that day.** Given only the day, it went on the evening before, sometimes in the week before.
+- **A drive sorted with where and why counts in its week.** Marked business with where you went and why, it left the week: its km, gas and wear went to $0, while the same drive tapped plain Business counted. Logbook trips now count in their week as they do in the year.
+- **A week's pay per hour matches its days.** Three 50-minute evenings at $27.71 an hour each made a week at $27.82 an hour, because each evening's hours were rounded first. The hours are now rounded once.
+- **In January, the year and the logbook point at last year.** Once the deposit for the last week of December came in, "the year for taxes" answered with that one deposit, and the logbook said "No odometer readings this year yet", with no word of last year. Asked with no year before June 15, both now say to ask for last year.
+- **Job pay counts for the year you typed it in.** Job pay is one number in Settings, "this year's", and in January it kept counting for the new year: with $80,000 of 2026 job pay, January's weeks set aside 8% for CPP instead of 11.5%, as if the job had already paid past CPP's ceiling for 2027, and $45 of driving on New Year's Day showed $3.60 of CPP though it is under the $3,500 exemption. In a new year the job pay now counts only once you type it for that year, and Get more back says "Add your job pay for 2027". Typed again, last year's stays with last year for tax time.
+- **The odometer reminder for the new year comes even if the laptop was off on Jan 1.** It was sent on New Year's Day only, so with the laptop off that day it never came. It now comes the first time the laptop is on from Jan 1 to Jan 14, once, while the year's first reading still counts.
+- **The year doesn't say the car has no value when it does.** In January, before the year had two odometer readings, asking your assistant for the year said "CCA: none (no car value in Settings, or the car is leased)". It now says depreciation counts $0.00 until the business use is known from the odometer.
+- **"Close to $30,000" doesn't come back at midnight on New Year's Day.** Told on Dec 30, the same GST/HST notice came again at 12:02 AM on Jan 1 with nothing changed, because it went once a calendar year (and pay brought in from Budget it at 3 AM could send it then). It now comes once each time your pay gets close to the line or over it, after 9 in the morning, and again a year later if it still is.
+
 ## v1.3.2 · December 10, 2026
 
 **Your assistant hears the whole answer.**

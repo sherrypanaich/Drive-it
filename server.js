@@ -181,6 +181,8 @@ function commitDb(paths = []) {
 const saveUsers = () => save(USERS_FILE, users);
 const savePushes = () => save(PUSH_FILE, pushes);
 if (migrateSessions(users)) saveUsers();   // sign-in tokens are kept hashed now; older files are converted once, nobody is signed out
+// job pay saved before it carried its year (v1.3.1) is taken as this year's, from now on (stampJob)
+for (const [k, d] of Object.entries(db.docs)) if (k.startsWith('settings/') && d && Number(d.jobIncome) > 0 && d.jobIncomeYear == null) { d.jobIncomeYear = +localDay().slice(0, 4); saveDb(); }
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { flushDb(); dropLock(); process.exit(0); });
 process.on('beforeExit', () => { flushDb(); });
 
@@ -581,6 +583,17 @@ function docCount(uid, parent) {
   return n;
 }
 
+// Job pay in Settings is for one year (drive.js jobPay): it carries the year it was typed in. Typed again in a later
+// year, the one it replaces is kept for its own year (pastJob), so last year's tax numbers don't change at tax time.
+function stampJob(before, after, year = +localDay().slice(0, 4)) {
+  const was = before || {}, job = v => Math.max(0, Math.round(Number(v) || 0));
+  if (!after.pastJob && was.pastJob) after.pastJob = was.pastJob;
+  if (job(after.jobIncome) === job(was.jobIncome)) { const y = was.jobIncomeYear ?? after.jobIncomeYear; if (y != null) after.jobIncomeYear = y; return after; }
+  if (+was.jobIncomeYear && +was.jobIncomeYear < year && job(was.jobIncome) > 0) after.pastJob = { ...(after.pastJob || {}), [was.jobIncomeYear]: job(was.jobIncome) };
+  after.jobIncomeYear = year;
+  return after;
+}
+
 // ---------- every change from a phone comes through here ----------
 // All or nothing: each change is checked (who may, what it holds, size) before any is saved.
 function writeOps(uid, ops) {   // -> { status, body }
@@ -598,6 +611,7 @@ function writeOps(uid, ops) {   // -> { status, body }
     if (o.op === 'update' && before == null) return no(404, 'not found: ' + o.path);
     if (!canRead(uid, o.path, before)) return no(403, 'not allowed');
     let after = o.op === 'set' ? { ...o.data } : o.op === 'update' ? { ...before, ...o.data } : null;
+    if (after && segs(o.path)[0] === 'settings') stampJob(before, after);
     if (after && segs(o.path)[0] !== 'settings') {
       if (before != null && o.data.by !== undefined && o.data.by !== before.by) return no(403, 'not allowed');
       after.by = uid;   // a new record is the saver's; an old one stays its owner's (checked just above)
@@ -1330,16 +1344,23 @@ async function reminders(now = new Date()) {
     }
     // the odometer at the turn of the year: CRA asks for both readings
     if (day.slice(5) === '12-31' && hour >= 18 && remindedKey(uid, 'odo-end-' + day.slice(0, 4))) say.push({ title: 'Year-end odometer', body: 'Read the odometer tonight (or open Drive it and tap Read from car). The CRA logbook needs it.', tag: 'odo' });
-    if (day.slice(5) === '01-01' && hour >= 10) {
+    // From Jan 1 at 10 to Jan 14, once: the year's first reading counts up to two weeks in (drive.js yearSummary). It used
+    // to be asked on Jan 1 only, so with the laptop off on New Year's Day the reminder never came.
+    if (day.slice(5) <= '01-14' && hour >= 10) {
       const y = +day.slice(0, 4), has = D.readingsIn(y, all).length;
       if (!has && remindedKey(uid, 'odo-start-' + y)) say.push({ title: `Odometer for ${y}`, body: 'Start the year’s logbook with an odometer reading. Open Drive it and tap Read from car.', tag: 'odo' });
     }
     // car care, once each time it comes due
     const odo = D.latestOdo(all);
     for (const m of D.maintenance(s, odo && odo.km)) if (m.state === 'due' && remindedKey(uid, `care-${m.key}-${m.due}`)) say.push({ title: `${m.name} due`, body: `${m.name} was due at ${Math.round(m.due).toLocaleString('en-CA')} km. Log it in Drive it when it’s done.`, tag: 'care-' + m.key });
-    // the GST/HST line
-    const g = D.gstWatch(D.earningsOf(all, s), Date.now(), s.gstRegistered);
-    if ((g.state === 'near' || g.state === 'over') && remindedKey(uid, 'gst-' + g.state + '-' + day.slice(0, 4))) say.push({ title: g.state === 'over' ? 'Over $30,000: register for GST/HST' : 'Close to $30,000 in sales',
+    // the GST/HST line: once each time pay gets near it or over it, after 9 in the morning, and again a year on if it's
+    // still so. It was once a calendar year, so the same "Close to $30,000" came back at 12:02 AM on New Year's Day
+    // with nothing changed (and pay brought in from Budget it at 3 AM sent it then). The old yearly keys still count.
+    const g = D.gstWatch(D.earningsOf(all, s), Date.now(), s.gstRegistered), y0 = +day.slice(0, 4);
+    const told = pushes.reminded?.[uid] || {}, gk = 'gst-' + g.state;
+    if (g.state !== 'near' && g.state !== 'over' && (told['gst-near'] || told['gst-over'])) { delete told['gst-near']; delete told['gst-over']; dirty = true; }
+    const toldAt = Math.max(told[gk] || 0, told[gk + '-' + y0] || 0, told[gk + '-' + (y0 - 1)] || 0);
+    if ((g.state === 'near' || g.state === 'over') && hour >= 9 && Date.now() - toldAt > 365 * 864e5 && (delete told[gk], remindedKey(uid, gk))) say.push({ title: g.state === 'over' ? 'Over $30,000: register for GST/HST' : 'Close to $30,000 in sales',
       body: g.state === 'over' ? 'Your pay over four quarters passed $30,000. You have to register for GST/HST within 29 days. Open Drive it for what to do.' : `Your pay over four quarters is ${cad(g.total)}. At $30,000 you have to register for GST/HST.`, tag: 'gst' });
     for (const m of say) { await notify([uid], m).catch(e => console.error(e)); dirty = true; }
   }
@@ -1794,7 +1815,7 @@ const mcp = require('./mcp')({ DATA_DIR, db: () => db, users: () => users, saveD
   session: req => { const t = cookies(req).di, s = sessionGet(users, t); return s && !s.ho && s.exp > Date.now() && userOf(s.uid) ? { uid: s.uid, key: sessionKey(t), name: users.users[s.uid].name } : null; } });
 
 // For the tests (node --test test/*.test.js).
-module.exports = { ipBytes, trustList, makeClientIp, isLocalReq, fromElsewhere, zipWrite, zipRead, crc32, newerThan, lockBuf, lockSession, unlockBuf, isLocked, dataProblem, localDay, recordProblem };
+module.exports = { stampJob, ipBytes, trustList, makeClientIp, isLocalReq, fromElsewhere, zipWrite, zipRead, crc32, newerThan, lockBuf, lockSession, unlockBuf, isLocked, dataProblem, localDay, recordProblem };
 
 if (require.main === module) {
   if (process.argv[2]) {
