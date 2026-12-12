@@ -77,6 +77,7 @@
     goalPerHour: 2500,        // what a good batch pays per hour after gas and wear, in cents
     gstRegistered: false,
     jobIncome: 0,             // pay from a job this year (its CPP is already taken off), cents
+    jobIncomeYear: null,      // the year that job pay is for (set by the laptop when it's saved); pastJob: { year: cents } of the years before
     car: { name: '2022 Hyundai Elantra', paid: 'owned', value: 0, businessStart: '' },
     maint: { oilEvery: 8000, oilLast: null, rotateEvery: 10000, rotateLast: null, cabinEvery: 24000, cabinLast: null, brakesEvery: 20000, brakesLast: null },
     stores: []
@@ -148,6 +149,11 @@
       const a = num(d.start), z = num(d.end) || a;
       // your tap wins. A drive turned into a logbook trip is counted by that trip, as long as the trip is still there:
       // with the trip deleted the drive counts as what it was marked, so its km don't vanish from the year.
+      // A drive the phone logged while a shift was on comes marked business with that shift's id: it is the shift's
+      // driving, so it goes with the shift. As a business drive of its own it was counted twice (the shift's odometer
+      // km, then the drive's km again, and its time again in the week's hours).
+      const own = d.kind === 'business' && !(d.tripId && tripIds.has(d.tripId)) && d.shiftId && periods.find(p => !p.derived && p.id === d.shiftId);
+      if (own) { kinds[d.id] = 'shift'; own.drives.push(d); continue; }
       if (d.kind === 'business' || d.kind === 'personal') { kinds[d.id] = d.tripId && tripIds.has(d.tripId) ? 'trip' : d.kind; marked.push(d); continue; }
       const sh = periods.find(p => !p.derived && (d.shiftId === p.id || (a < (num(p.end) || Date.now()) && z > num(p.start))));
       if (sh) { kinds[d.id] = 'shift'; sh.drives.push(d); continue; }
@@ -160,6 +166,11 @@
       const home = work.find(p => { if (a < p.end) return false; const h = p.drives.filter(x => x.role === 'home'); return h.length ? a - Math.max(...h.map(x => num(x.end) || num(x.start))) <= 30 * 60e3 : a - p.end <= NEAR; });
       if (home) { kinds[d.id] = 'home'; home.drives.push({ ...d, role: 'home' }); continue; }
       kinds[d.id] = d.end ? 'unsorted' : 'driving';
+    }
+    // a shift with no odometer readings of its own takes its km from its drives, when each has them
+    for (const p of periods.filter(x => !x.derived && x.drives.length)) {
+      const ownOdo = num(p.odoStart) > 0 && num(p.odoEnd) >= num(p.odoStart);
+      if (!ownOdo && !p.fromDrives && p.drives.every(d => driveKmOf(d) > 0)) { p.fromDrives = true; p.driveKm = km1(sum(p.drives, driveKmOf)); }
     }
     for (const p of work) {
       const ds = p.drives;
@@ -237,10 +248,37 @@
     const deposits = cents(sum(p, o => o.amount)), depTips = cents(sum(p, tipsIn)), pay = cents(sum(counted, x => x.pay)), tip = cents(sum(counted, x => x.tip));
     return { total: pay + tip + deposits, tips: tip + depTips, sales: pay + deposits - depTips, batchPay, batchTip, deposits, both: counted.length < b.length };
   }
+  // A deposit from the bank (Budget it) comes with no tips, but the batches it pays for say what their tips were. Each
+  // batch goes with the first main-app deposit on its day or in the 10 days after (the one coveredBy counts instead of
+  // it), and a deposit with no tips typed takes theirs. Without this, once the week's deposit came in its tips turned
+  // into sales: the GST/HST watch went over $30,000 on tips (which aren't charged GST/HST) and the year's tips went to $0.
+  function depositTips(all, settings) {
+    const s = settingsOf(settings), pays = live(all.pay || []), main = pays.filter(o => isMainPay(o, s) && cents(o.amount) > 0).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const got = new Map();
+    for (const b of live(all.batches)) {
+      const d = dayOf(num(b.at)), until = addDays(d, COVER_DAYS), o = main.find(x => x.date >= d && x.date <= until);
+      if (o && o.tips == null) got.set(o, (got.get(o) || 0) + cents(b.tip));
+    }
+    return pays.map(o => got.has(o) ? { ...o, tips: Math.min(got.get(o), cents(o.amount)) } : o);
+  }
   // Everything that was paid, once, as one list for gstWatch: the batches no deposit has paid for yet, and every deposit.
   const earningsOf = (all, settings) => { const covered = coveredBy(all.pay, settings); return [...live(all.batches).filter(b => !covered(b)),
-    ...live(all.pay || []).map(o => ({ id: o.id, at: new Date(o.date + 'T12:00:00').getTime(), pay: Math.max(0, cents(o.amount) - cents(o.tips)), tip: tipsIn(o) }))]; };
+    ...depositTips(all, settings).map(o => ({ id: o.id, at: new Date(o.date + 'T12:00:00').getTime(), pay: Math.max(0, cents(o.amount) - tipsIn(o)), tip: tipsIn(o) }))]; };
   const businessKmOf = (k, s) => km1(k.batch + (s.claimBetween !== false ? k.between : 0) + (s.claimCommute ? k.commute : 0));
+  // What to set aside from each dollar of a shift or a week: the income-tax % from Settings plus CPP, which the year
+  // counts on top of it (both halves, as self-employed). A week can't know where the year will end, so it takes the CPP
+  // rate the next dollar pays after a job's pay (CPP2 above the first ceiling, none above the second). The week used
+  // to leave CPP out: 25% a week, while the year asked for 25% plus about 11.9% of the same net pay.
+  // Job pay in Settings is one number, "this year's". It counts for the year it was typed in (jobIncomeYear) and not for
+  // a later one: in January 2027 the set-aside and the year's CPP were worked out with 2026's job pay, as if the job had
+  // already paid past CPP's ceiling for 2027, so each week set aside 8% for CPP instead of 11.5%. A later year counts no
+  // job pay until it's typed again. Typed again, last year's is kept for last year (pastJob), for tax time. Job pay saved
+  // before it carried a year counts for every year, as it did.
+  const jobPay = (s, year) => { const y = +s.jobIncomeYear || 0;
+    if (!y || +year === y) return Math.max(0, cents(s.jobIncome));
+    return +year > y ? 0 : Math.max(0, cents((s.pastJob || {})[year])); };
+  const asideRate = (s, year) => { const r = cppFor(year), job = jobPay(s, year);
+    return num(s.setAsidePct, 25) / 100 + (job >= r.yampe ? 0 : job >= r.ympe ? r.rate2 : r.rate); };
   const hoursOf = (shift, now = Date.now()) => Math.max(0, (num(shift.end) || now) - num(shift.start)) / 3600e3;
   function shiftSummary(shift, batches, settings, cpk) {
     const s = settingsOf(settings), b = live(batches);
@@ -252,7 +290,7 @@
     return { km: k, businessKm: business, hours: Math.round(hours * 100) / 100, batches: b.length, pay, tip, earned, gas, wear, net,
       perHour: hours > 0.05 ? Math.round(net / hours) : null, grossPerHour: hours > 0.05 ? Math.round(earned / hours) : null,
       perKm: k.total > 0 ? Math.round(earned / k.total) : null,
-      setAside: Math.max(0, Math.round((earned - gas) * num(s.setAsidePct, 25) / 100)) };
+      setAside: Math.max(0, Math.round((earned - gas) * asideRate(s, yearOf(num(shift.start) || Date.now())))) };
   }
 
   // ---------- one batch, before accepting it ----------
@@ -365,6 +403,9 @@
       if (yearOf(num(d.start)) === year && num(d.odoStart) > 0) out.push({ at: num(d.start), km: num(d.odoStart), why: 'drive start' });
       if (d.end && yearOf(num(d.end)) === year && num(d.odoEnd) > 0) out.push({ at: num(d.end), km: num(d.odoEnd), why: 'drive end' });
     }
+    // the odometer typed with a fill-up is a reading too (latestOdo counts it already): someone without the car linked
+    // who types it at the pump had no total km for the year, so every car cost counted $0
+    for (const c of live(all.costs)) if (yearOf(c.date) === year && num(c.odo) > 0) out.push({ at: new Date(c.date + 'T12:00:00').getTime(), km: num(c.odo), why: 'fill-up' });
     return out.sort((a, b) => a.at - b.at);
   }
 
@@ -412,7 +453,7 @@
     const missingStart = !first || dayOf(first.at) > addDays(begin, 14);
     const yearOver = dayOf(now) > `${year}-12-31`;
     const missingEnd = yearOver && (!last || dayOf(last.at) < `${year}-12-17`);
-    const pay = cents(sum(batches, b => b.pay)), tip = cents(sum(batches, b => b.tip)), paid = live(all.pay || []).filter(o => yearOf(o.date) === year),
+    const pay = cents(sum(batches, b => b.pay)), tip = cents(sum(batches, b => b.tip)), paid = depositTips(all, s).filter(o => yearOf(o.date) === year),
       parts = payParts(batches, paid, s, all.pay), income = parts.total;   // a batch and the deposit that paid for it count once
     const lump = cents(sum(paid.filter(payWithNoTime(all, s)), o => o.amount));   // pay with no logged hours behind it: income, but not in the hourly figure
     // costs, line by line
@@ -436,7 +477,7 @@
     const cca = ccaFor(year, s, useFor);
     const expenses = sum(Object.values(lines), l => l.claim) + cca.claim;
     const net = income - expenses;
-    const cpp = cppOn(net, year, s.jobIncome);
+    const cpp = cppOn(net, year, jobPay(s, year));
     const tax = Math.max(0, Math.round(net * num(s.setAsidePct, 25) / 100));
     return { year, shifts: shifts.length, batches: batches.length, hours: Math.round(hours * 10) / 10, pay, tip, income,
       km: { business: businessKm, total: totalKm, batch: km1(batchKm), between: km1(betweenKm), commute: km1(commuteKm), trips: km1(tripKm), drives: driveKm },
@@ -473,8 +514,8 @@
   function taxSaver(year, all, settings, now = Date.now()) {
     year = +year; const s = settingsOf(settings), r = yearSummary(year, all, s, now);
     // a loss from driving comes off your other income (a job), so with job pay it still lowers tax, at your income-tax %
-    const job = cents(s.jobIncome) > 0, pctTax = num(s.setAsidePct, 25) / 100;
-    const owed = net => cppOn(net, year, s.jobIncome) + (net > 0 || job ? Math.round(Math.max(net, -cents(s.jobIncome)) * pctTax) : 0);
+    const jobCents = jobPay(s, year), job = jobCents > 0, pctTax = num(s.setAsidePct, 25) / 100;
+    const owed = net => cppOn(net, year, jobCents) + (net > 0 || job ? Math.round(Math.max(net, -jobCents) * pctTax) : 0);
     const saved = Math.max(0, owed(r.income) - owed(r.net));
     // a write-off's worth in tax, at the rate the last dollars are taxed (so it is right even before pay has come in)
     const rate = r.net > 0 ? (owed(r.net) - owed(Math.max(0, r.net - 10000))) / Math.min(10000, r.net) : job ? pctTax : pctTax + cppFor(year).rate;
@@ -493,6 +534,8 @@
     }
     // 3. the car's value, for depreciation
     if (s.car.paid !== 'lease' && !(cents(s.car.value) > 0)) add('value', 'Add what the car is worth', 'Depreciation is often the biggest write-off, and it needs the car’s value when you started.', 'settings', null, { must: true });
+    // job pay typed for an earlier year doesn't count this year (jobPay): say so, so it can be typed again
+    if (thisYear && cents(s.jobIncome) > 0 && +s.jobIncomeYear && +s.jobIncomeYear < year) add('job', `Add your job pay for ${year}`, `The job pay in Settings is for ${s.jobIncomeYear}. Until it’s typed for ${year}, CPP and the set-aside count no job pay.`, 'settings', null);
     if (!s.car.businessStart) add('start', 'Set the day you started driving for work', 'The logbook and depreciation count from then.', 'settings', null, { must: true });
     // 4. bills that come every month and aren't in for this month (one tap adds the same as last time)
     if (thisYear) for (const [kind, name] of MONTHLY) {
@@ -625,20 +668,33 @@
   // ---------- weeks ----------
   function weekSummary(all, settings, day = dayOf(), cpk) {
     const start = weekStart(day), end = addDays(start, 7);
-    const shifts = workPeriods(all, settings).periods.filter(sh => { const d = dayOf(num(sh.start)); return d >= start && d < end; });
+    // (worked out once: the log on the page asks for every week it shows, and each call sorts every drive and shift)
+    const wp = workPeriods(all, settings), shifts = wp.periods.filter(sh => { const d = dayOf(num(sh.start)); return d >= start && d < end; });
     const t = { start, end: addDays(start, 6), shifts: shifts.length, batches: 0, hours: 0, earned: 0, lump: 0, tip: 0, gas: 0, wear: 0, net: 0, km: 0, businessKm: 0, setAside: 0, short: 0 };
-    const set_ = settingsOf(settings), pctAside = num(set_.setAsidePct, 25) / 100;
+    const set_ = settingsOf(settings), pctAside = asideRate(set_, yearOf(start));
     for (const sh of shifts) {
       const x = shiftSummary(sh, sh.batches, settings, cpk);
-      t.batches += x.batches; t.hours += x.hours; t.earned += x.earned; t.tip += x.tip; t.gas += x.gas; t.wear += x.wear; t.net += x.net; t.km += x.km.total; t.businessKm += x.businessKm; t.setAside += x.setAside;
+      // the hours as they are, rounded once at the end: each period's hours rounded to 0.01 first made three 50-minute
+      // periods at $27.71 an hour add up to a week at $27.82 an hour
+      t.batches += x.batches; t.hours += hoursOf(sh); t.earned += x.earned; t.tip += x.tip; t.gas += x.gas; t.wear += x.wear; t.net += x.net; t.km += x.km.total; t.businessKm += x.businessKm; t.setAside += x.setAside;
       for (const b of sh.batches) t.short += shortOf(b);
     }
     const c = cpk || costPerKm(all.costs || [], settings);
-    for (const d of businessDrives(all, settings)) {
+    for (const d of live(all.drives || []).filter(x => wp.kinds[x.id] === 'business')) {   // businessDrives, with the kinds above
       const dd = dayOf(num(d.start)); if (dd < start || dd >= end) continue;
       const k = driveKmOf(d), gas = Math.round(k * c.gas), wear = Math.round(k * c.wear);
       t.km += k; t.businessKm += k; t.drives = (t.drives || 0) + 1; t.gas += gas; t.wear += wear; t.net -= gas + wear; t.setAside -= Math.round(gas * pctAside);
       t.hours += Math.max(0, (num(d.end) || num(d.start)) - num(d.start)) / 3600e3;
+    }
+    // Logbook trips (typed in, or a drive sorted business with where and why) count in their week too, as they do in the
+    // year. A drive sorted with where and why used to drop out of the week: its km, gas and wear went to $0, while the
+    // same drive tapped plain Business counted.
+    const tripDrives = live(all.drives || []).filter(d => wp.kinds[d.id] === 'trip');
+    for (const tr of live(all.trips || [])) {
+      if (!(String(tr.date) >= start && String(tr.date) < end)) continue;
+      const k = km1(tr.km), gas = Math.round(k * c.gas), wear = Math.round(k * c.wear);
+      t.km += k; t.businessKm += k; t.trips = (t.trips || 0) + 1; t.gas += gas; t.wear += wear; t.net -= gas + wear; t.setAside -= Math.round(gas * pctAside);
+      for (const d of tripDrives.filter(x => x.tripId === tr.id)) t.hours += Math.max(0, (num(d.end) || num(d.start)) - num(d.start)) / 3600e3;
     }
     // A week shows the work done in it: its batches, whether or not their deposit has come in. Pay added in one sum counts
     // in the week it came only when no batch stands for it: another app's pay, or a deposit with no batch logged in the
@@ -657,7 +713,7 @@
   }
 
   // ---- Names as people say them --------------------------------------------------------------------------------
-  // A bank writes "NETFLIX.COM 866-579-7172 ON" or "JANE DOE -81005"; people say "Netflix" and "Jane Doe".
+  // A bank writes "NETFLIX.COM 866-579-7172 ON" or "JANE DOE -40213"; people say "Netflix" and "Jane Doe".
   // nice() is for showing only: what is stored, matched and searched stays the bank's own text.
   // (The same block is in Budget it's budget.js and Drive it's drive.js. Change one, copy it to the other.)
   const NICE_UP = new Set(['TD', 'RBC', 'BMO', 'CIBC', 'LCBO', 'IKEA', 'ATM', 'KFC', 'UPS', 'CAA', 'TTC', 'ETR', 'CRA', 'HST', 'GST', 'NSF', 'IGA', 'BBQ', 'TV', 'USA', 'US', 'UK', 'DQ', 'BC', 'GO', 'PC', 'CN', 'CP', 'BP', 'DHL', 'EQ', 'CPP', 'EI', 'GM', 'BMW', 'VW', 'YMCA', 'TFSA', 'RRSP', 'FHSA', 'RESP', 'GIC', 'USD', 'CAD', 'II', 'III', 'A&W', 'H&M', 'M&M', 'HSBC', 'ING', 'MTO', 'OLG', 'UHAUL', 'AMC', 'CAA', 'EV', 'ID']);
@@ -709,7 +765,7 @@
     if (/\w\s*\*\s*\S/.test(s)) s = s.split(/\s*\*\s*/)[0] || s;
     s = s.replace(/[*x]{2,}\s*\d+/gi, ' ').replace(/\*+\w*/g, ' ')                               // ****0093
       .replace(/\b(?:1[- ]?)?\d{3}[- .]\d{3}[- .]?\d{4}\b/g, ' ').replace(/\b8(?:00|33|44|55|66|77|88)\d{7}\b/g, ' ')   // phone numbers
-      .replace(/#\s*[A-Za-z]?\d+\b/g, ' ').replace(/\s-\s?\d{3,}\b/g, ' ').replace(/\s_[A-Z]\b/g, ' ')          // #1520, -81005, _F
+      .replace(/#\s*[A-Za-z]?\d+\b/g, ' ').replace(/\s-\s?\d{3,}\b/g, ' ').replace(/\s_[A-Z]\b/g, ' ')          // #1520, -40213, _F
       .replace(/\bWWW\./i, '').replace(/\.(COM|CA|NET|ORG|IO|CO)(\/\S*)?(?=(?:ON|QC|BC|AB)?\b)/i, ' ')
       .replace(/\s+/g, ' ').trim();
     const prov = new RegExp('\\s(?:' + NICE_PROV + ')$'), hadProv = prov.test(s);
@@ -728,7 +784,7 @@
     return niceCase(s) || src;
   }
 
-  return { LIMITS, CPP, MIN_WAGE, GST_LINE, KINDS, DEFAULTS, limitsFor, cppFor, settingsOf, costPerKm, shiftKm, shiftSummary, workPeriods, driveGroups, reasonOf, taxSaver, costMatch, COST_RULES, driveKmOf, businessDrives, earningsOf, batchCheck, parseOffer, guessMinutes, offerCheck, minWageFor, shortOf,
+  return { LIMITS, CPP, MIN_WAGE, GST_LINE, KINDS, DEFAULTS, limitsFor, cppFor, jobPay, settingsOf, costPerKm, shiftKm, shiftSummary, workPeriods, driveGroups, reasonOf, taxSaver, costMatch, COST_RULES, driveKmOf, businessDrives, earningsOf, batchCheck, parseOffer, guessMinutes, offerCheck, minWageFor, shortOf,
     yearSummary, payParts, ccaFor, cppOn, gstWatch, maintenance, latestOdo, bestTimes, byStore, logRows, toCsv, weekSummary, weekStart, readingsIn, groupBatches,
     dayOf, yearOf, addDays, money, pct, live, nice, niceAcct };
 });

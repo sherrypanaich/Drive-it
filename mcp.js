@@ -347,7 +347,13 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
     if (!d || w === 'today' || w === 'this week') return h.localDay(); if (w === 'yesterday') return ago(1); if (w === 'last week') return ago(7);
     const t = /^\d{4}-\d\d-\d\d$/.test(d) ? Date.parse(d + 'T12:00:00Z') : NaN;
     if (isNaN(t) || new Date(t).toISOString().slice(0, 10) !== d) throw new Error('Dates are a real day as YYYY-MM-DD, like 2027-03-14, or “today” or “yesterday”.'); return d; };
-  const timeOf = v => { if (v == null || v === '') return Date.now(); const t = new Date(String(v)).getTime(); if (!Number.isFinite(t)) throw new Error('Times are like 2027-03-14T18:30.'); if (t > Date.now() + 3600e3) throw new Error('That time is in the future.'); return t; };
+  // A day on its own ("2027-03-14") is read as midnight UTC, which in Toronto is 8 PM the day before: the batch landed
+  // on the wrong day (and on a Sunday it went in the week before). A day alone means that day here, at noon (or now, today).
+  const timeOf = v => { if (v == null || v === '') return Date.now();
+    const day = /^\d{4}-\d\d-\d\d$/.test(String(v).trim()) ? isoDay(String(v).trim()) : null;
+    const t = day ? (day === h.localDay() ? Date.now() : new Date(day + 'T12:00:00').getTime()) : new Date(String(v)).getTime(); if (!Number.isFinite(t)) throw new Error('Times are like 2027-03-14T18:30.'); if (t > Date.now() + 3600e3) throw new Error('That time is in the future.'); return t; };
+  // tax time for last year: from January 1 to June 15, the filing deadline for the self-employed
+  const taxTime = () => h.localDay().slice(5) <= '06-15';
   const clock = ms => new Date(ms).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
   const saved = r => { if (r.status !== 200) throw new Error(r.body?.error || 'The laptop refused it.'); };
   const all = uid => h.recordsOf(uid);
@@ -522,10 +528,15 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
           // with no total from the odometer yet, "84 business of 0 total = 0% business use" read as if none of the driving was work
           (r.km.total > 0 ? `Km: ${r.km.business} business of ${r.km.total} total (odometer) = ${r.usePctText} business use.` : `Km: ${r.km.business} business. The total for the year isn’t known yet (it comes from the odometer), so gas and the other car costs count $0.00 until it is.`) + `${r.readings.missingStart ? ' The odometer reading for the start of the year is missing.' : ''}${r.readings.missingEnd ? ' The year-end odometer reading is missing.' : ''}`,
           ...r.lines.map(l => `- ${l.name}: paid ${cad(l.paid)}, counts ${cad(l.claim)}${l.capped ? ' (capped by the CRA limit)' : ''}`),
-          r.cca.claim ? `- CCA (Class ${r.cca.cls}): ${cad(r.cca.claim)}` : '- CCA: none (no car value in Settings, or the car is leased)',
+          // depreciation counts by the business-use %: with no total km yet (January, before a second odometer reading) it is
+          // $0, and it used to say "no car value in Settings" though the car's value was there
+          r.cca.claim ? `- CCA (Class ${r.cca.cls}): ${cad(r.cca.claim)}` : r.cca.cca ? `- CCA (Class ${r.cca.cls}): counts $0.00 until the business use is known (it goes by the odometer)` : '- CCA: none (no car value in Settings, or the car is leased)',
           `Expenses ${cad(r.expenses)}, net income ${cad(r.net)}. CPP about ${cad(r.cpp)}, income tax set-aside ${cad(r.tax)}.`];
-        // asked with no year in the first weeks of a new year (tax time): this year is still empty, so point at the one that isn't
-        if (a.year == null && !r.income && !r.km.business) { const p = D.yearSummary(y - 1, all(uid), h.settingsFor(uid)); if (p.income || p.km.business) lines.push(`Nothing is logged in ${y} yet. For last year’s taxes, ask for ${y - 1}.`); }
+        // asked with no year in the first weeks of a new year (tax time): this year is still empty, so point at the one that isn't.
+        // Up to the June 15 deadline it points there even when this year has something: the deposit for the last week of
+        // December lands in early January, and from then on "the year for taxes" answered with that deposit and nothing else.
+        if (a.year == null && (!(r.income || r.km.business) || taxTime())) { const p = D.yearSummary(y - 1, all(uid), h.settingsFor(uid));
+          if (p.income || p.km.business) lines.push(!r.income && !r.km.business ? `Nothing is logged in ${y} yet. For last year’s taxes, ask for ${y - 1}.` : `This is ${y} so far. For last year’s taxes, ask for ${y - 1}.`); }
         return { text: lines.join('\n'), data: r };
       } },
     { name: 'mileage_log', title: 'The CRA logbook', annotations: { readOnlyHint: true },
@@ -534,8 +545,11 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       run(uid, a) {
         const y = Math.round(Number(a.year) || new Date().getFullYear()), a1 = all(uid), rows = D.logRows(y, a1, h.settingsFor(uid)).reverse().slice(0, Math.max(1, Math.min(200, Number(a.limit) || 20)));
         const rd = D.readingsIn(y, a1);
+        // at tax time the logbook wanted is last year's: asked with no year, say where it is (it used to answer "0 newest"
+        // and "No odometer readings this year yet" in January, as if nothing had been logged)
+        const last = a.year == null && taxTime() && (D.logRows(y - 1, a1, h.settingsFor(uid)).length || D.readingsIn(y - 1, a1).length) ? `For last year’s logbook, ask for ${y - 1}.` : '';
         return { text: [`Logbook ${y} (${rows.length} newest):`, ...rows.map(r => `- ${r.date}: ${r.destination}; ${r.reason}; ${r.km} business km${r.odoStart ? ` (odometer ${r.odoStart}–${r.odoEnd ?? '?'})` : ''}`),
-          rd.length ? `Odometer: first ${rd[0].km} km on ${D.dayOf(rd[0].at)}, last ${rd[rd.length - 1].km} km on ${D.dayOf(rd[rd.length - 1].at)}.` : 'No odometer readings this year yet.'].join('\n'), data: { rows } };
+          rd.length ? `Odometer: first ${rd[0].km} km on ${D.dayOf(rd[0].at)}, last ${rd[rd.length - 1].km} km on ${D.dayOf(rd[rd.length - 1].at)}.` : 'No odometer readings this year yet.', last].filter(Boolean).join('\n'), data: { rows } };
       } },
     { name: 'car_care', title: 'Car care', annotations: { readOnlyHint: true },
       description: 'What the car needs next by km (oil change, tire rotation, cabin filter, brake check), from the last odometer reading.',
@@ -621,9 +635,16 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       if (was && Date.now() - was < SAME_MS && args.again !== true) return { content: [{ type: 'text', text: `Already added a moment ago: ${same.what}. Nothing new was added. If the person really means a second one, call it again with again: true.` }] };
       const r = await t.run(uid, args, { caller }), text = typeof r === 'string' ? r : r.text;
       if (k) { for (const [x, at] of added) if (Date.now() - at >= SAME_MS) added.delete(x); added.set(k, Date.now()); }
-      return { content: [{ type: 'text', text }], ...(r && r.data ? { structuredContent: r.data } : {}) };
+      return { content: [{ type: 'text', text }], ...(r && r.data ? { structuredContent: withSummary(text, r.data) } : {}) };
     }
     catch (e) { return { content: [{ type: 'text', text: e.message }], isError: true }; }
+  }
+  // Some assistants (Claude among them) read only structuredContent when a tool sends it, and never see the sentence.
+  // The sentence carries what the numbers don't, so it goes first in the data too, as summary. Apps that read the
+  // numbers are unaffected.
+  function withSummary(text, data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data) || 'summary' in data) return data;
+    return { summary: text, ...data };
   }
   async function rpc(uid, msg, caller) {
     const { id, method } = msg || {}, params = msg && msg.params && typeof msg.params === 'object' ? msg.params : {};
