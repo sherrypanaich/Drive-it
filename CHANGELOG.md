@@ -1,6 +1,6 @@
 # What's new in Drive it
 
-## v1.4.0 · December 10, 2026
+## v1.4.0 · December 11, 2026
 
 **Two columns on your laptop.**
 
