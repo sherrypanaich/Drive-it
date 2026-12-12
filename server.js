@@ -26,7 +26,7 @@ const PUSH_ALLOW = (process.env.PUSH_ALLOW || '').split(',').map(x => { try { re
 const D = require('./drive');
 const { sessionKey, sessionGet, sessionDrop, migrateSessions, slideSession } = require('./accounts');
 
-const VERSION = '1.3.1';
+const VERSION = '1.3.2';
 const STARTED = Date.now();
 
 // Optional settings file next to this one: KEY=value per line (see drive-it.env.example).
@@ -1126,9 +1126,13 @@ const txnSha = id => crypto.createHash('sha256').update('pay-txn|' + id).digest(
 async function payFromBudget(uid) {   // -> { added: [{ date, amount, platform }], checked }
   const s = settingsFor(uid), apps = (Array.isArray(s.apps) && s.apps.length ? s.apps : [s.platform]).filter(Boolean).slice(0, 8);
   const found = new Map();
-  for (const app of apps) for (const w of payWords(app)) {
-    for (const x of budgetTxns(await askBudget(uid, 'list_transactions', { search: w, limit: 200 })))
-      if (x.amount > 0 && !x.pending && !x.hidden && x.name.toLowerCase().includes(w) && !found.has(x.id)) found.set(x.id, { ...x, app });
+  // Only money Budget it files as Income or Transfer (the smaller categories inside them too) is pay: a refund from
+  // Instacart or Uber Eats for an order you placed goes back under Groceries or Takeout, and it isn't pay. Nothing from
+  // before the day you started driving for work is pay either.
+  const from = s.car && s.car.businessStart || '';
+  for (const app of apps) for (const w of payWords(app)) for (const category of ['income', 'transfer']) {
+    for (const x of budgetTxns(await askBudget(uid, 'list_transactions', { search: w, category, limit: 200 })))
+      if (x.amount > 0 && !x.pending && !x.hidden && x.name.toLowerCase().includes(w) && !(from && x.date < from) && !found.has(x.id)) found.set(x.id, { ...x, app });
   }
   const u = users.users[uid], seen = new Set(u.payTxns || []), ops = [], added = [];
   for (const x of found.values()) {

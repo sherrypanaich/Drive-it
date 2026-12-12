@@ -635,9 +635,16 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       if (was && Date.now() - was < SAME_MS && args.again !== true) return { content: [{ type: 'text', text: `Already added a moment ago: ${same.what}. Nothing new was added. If the person really means a second one, call it again with again: true.` }] };
       const r = await t.run(uid, args, { caller }), text = typeof r === 'string' ? r : r.text;
       if (k) { for (const [x, at] of added) if (Date.now() - at >= SAME_MS) added.delete(x); added.set(k, Date.now()); }
-      return { content: [{ type: 'text', text }], ...(r && r.data ? { structuredContent: r.data } : {}) };
+      return { content: [{ type: 'text', text }], ...(r && r.data ? { structuredContent: withSummary(text, r.data) } : {}) };
     }
     catch (e) { return { content: [{ type: 'text', text: e.message }], isError: true }; }
+  }
+  // Some assistants (Claude among them) read only structuredContent when a tool sends it, and never see the sentence.
+  // The sentence carries what the numbers don't, so it goes first in the data too, as summary. Apps that read the
+  // numbers are unaffected.
+  function withSummary(text, data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data) || 'summary' in data) return data;
+    return { summary: text, ...data };
   }
   async function rpc(uid, msg, caller) {
     const { id, method } = msg || {}, params = msg && msg.params && typeof msg.params === 'object' ? msg.params : {};
