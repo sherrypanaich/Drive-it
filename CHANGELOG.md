@@ -1,5 +1,13 @@
 # What's new in Drive it
 
+## v1.4.0 · December 11, 2026
+
+**Two columns on your laptop.**
+
+### Improved
+- **A small laptop gets the two-column page.** A 14-inch laptop shows a page 960 wide, and Drive it there was one stretched column, with each amount far from its name. From 880 wide every page is two columns: the tax saved and found charges beside the drives to sort, your taxes beside your expenses.
+- A found charge keeps its compact row (name and amount on top, Not work / Work beside the details) at that width too.
+
 ## v1.3.2 · December 11, 2026
 
 **Your assistant hears the whole answer.**
