@@ -18,7 +18,7 @@
 - **The year doesn't say the car has no value when it does.** In January, before the year had two odometer readings, asking your assistant for the year said "CCA: none (no car value in Settings, or the car is leased)". It now says depreciation counts $0.00 until the business use is known from the odometer.
 - **"Close to $30,000" doesn't come back at midnight on New Year's Day.** Told on Dec 30, the same GST/HST notice came again at 12:02 AM on Jan 1 with nothing changed, because it went once a calendar year (and pay brought in from Budget it at 3 AM could send it then). It now comes once each time your pay gets close to the line or over it, after 9 in the morning, and again a year later if it still is.
 
-## v1.3.2 · December 10, 2026
+## v1.3.2 · December 11, 2026
 
 **Your assistant hears the whole answer.**
 
