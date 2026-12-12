@@ -1,6 +1,6 @@
 # What's new in Drive it
 
-## v1.3.1 · December 10, 2026
+## v1.3.1 · December 11, 2026
 
 **Tax numbers you can count on.** Tips stay tips, the weekly set-aside counts CPP, and every km is counted once.
 
