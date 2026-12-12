@@ -1,5 +1,13 @@
 # What's new in Drive it
 
+## v1.3.2 · December 11, 2026
+
+**Your assistant hears the whole answer.**
+
+### Fixed
+- **Answers with numbers carry their sentence too.** Some assistants, Claude among them, read only the numbers of an answer when it has numbers, and never saw the sentence that came with them (what a week earned after gas, what to set aside, what to confirm first). Every answer with numbers now puts its sentence first in the numbers as well.
+- **A refund is not pay.** When Drive it looks in Budget it for your gig deposits, it now counts only money filed as Income or Transfer, from the day you started driving on. Money back for an order you placed yourself (filed under Groceries or Takeout) and deposits from before you started no longer show up as pay to confirm.
+
 ## v1.3.1 · December 11, 2026
 
 **Tax numbers you can count on.** Tips stay tips, the weekly set-aside counts CPP, and every km is counted once.
@@ -17,14 +25,6 @@
 - **The odometer reminder for the new year comes even if the laptop was off on Jan 1.** It was sent on New Year's Day only, so with the laptop off that day it never came. It now comes the first time the laptop is on from Jan 1 to Jan 14, once, while the year's first reading still counts.
 - **The year doesn't say the car has no value when it does.** In January, before the year had two odometer readings, asking your assistant for the year said "CCA: none (no car value in Settings, or the car is leased)". It now says depreciation counts $0.00 until the business use is known from the odometer.
 - **"Close to $30,000" doesn't come back at midnight on New Year's Day.** Told on Dec 30, the same GST/HST notice came again at 12:02 AM on Jan 1 with nothing changed, because it went once a calendar year (and pay brought in from Budget it at 3 AM could send it then). It now comes once each time your pay gets close to the line or over it, after 9 in the morning, and again a year later if it still is.
-
-## v1.3.2 · December 11, 2026
-
-**Your assistant hears the whole answer.**
-
-### Fixed
-- **Answers with numbers carry their sentence too.** Some assistants, Claude among them, read only the numbers of an answer when it has numbers, and never saw the sentence that came with them (what a week earned after gas, what to set aside, what to confirm first). Every answer with numbers now puts its sentence first in the numbers as well.
-- **A refund is not pay.** When Drive it looks in Budget it for your gig deposits, it now counts only money filed as Income or Transfer, from the day you started driving on. Money back for an order you placed yourself (filed under Groceries or Takeout) and deposits from before you started no longer show up as pay to confirm.
 
 ## v1.3.0 · December 8, 2026
 
