@@ -1,5 +1,28 @@
 # What's new in Drive it
 
+## v1.5.0 · December 2026
+
+**Ready for January, tax dates, and a pot for the tax.**
+
+### New
+- **Ready for driving.** A short list on Home until it's done: the car's value and how it's paid for, the day you start, one drive logged by the Bluetooth shortcut, one odometer reading from the car, the offer check tried once, and telling your insurer you deliver. Each ticks itself when Drive it sees it. A reminder comes on Dec 20 if anything is left.
+- **Tax dates.** The balance owing (April 30), the return (June 15), GST/HST dates once registered, and the four instalment dates when the CRA is likely to ask for them, with Drive it's estimate for each. On Taxes, on Home three weeks before, and as reminders two weeks and two days before.
+- **Best times.** "Saturday mornings pay $31 an hour, Tuesday evenings $17": your real pay per hour after gas and wear by day and part of the day, and what each app paid this year.
+- **Weekly goal.** Set what you want each week after gas and wear in Settings. A bar on Home, and how many more hours at your usual rate.
+- **Tax-time pack.** One zip for you or an accountant: the T2125 lines and Chart A, the logbook, costs, pay, batches and every receipt photo.
+- **GST/HST helper.** Once registered: the HST in your pay, what you can claim back, and what you'd send under the regular and the quick method.
+- **Tax pot in Budget it.** Each week's set-aside goes to a "Tax for driving" goal in Budget it, which holds it back from safe to spend. Needs Budget it v1.14.0.
+- **Points and streaks.** Points for trips sorted the same day, receipt photos and weeks at your goal; streaks for weeks with nothing left to sort and weeks at your goal. Plain numbers, a switch in Settings, and Home it shows them too.
+- **A card in Claude.** Asking Claude how the week went shows a small card with the week, your goal, the tax saved and the drives to sort, with a Business and a Personal button.
+- New assistant tools: `tax_dates`, `best_times`, `set_week_goal`, `ready_check`, `my_points`.
+
+### Improved
+- **Pay counts in the year it was earned.** A deposit pays for the week before it lands, so the one for the last week of December, paid in January, now counts for December's year, shared by the days you drove. This is how the CRA counts most self-employed income. Settings can switch back to the year the pay reached the bank.
+
+### Fixed
+- **Drives that overlap count once.** Two drives logged for the same time (a shortcut that ran twice) added their km together. Each run of overlapping drives now counts once, from the odometer when it has readings.
+- **Last year's job pay goes to last year.** From January to June, Settings asks which year the job pay is for. Typed then, last year's T4 was saved as this year's pay.
+
 ## v1.4.0 · December 11, 2026
 
 **Two columns on your laptop.**

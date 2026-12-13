@@ -104,7 +104,17 @@ The business-use % is business km divided by all km the car drove in the year, f
 
 Settings, AI assistants shows the address to give your assistant (`https://your-address/mcp`). It opens a Drive it sign-in to approve. For an assistant that needs a key instead: `node server.js mcp-key YOURNAME`.
 
-Tools: `drive_status`, `log_batch`, `drives_to_sort`, `sort_drive`, `check_batch`, `add_cost`, `add_trip`, `week_summary`, `year_summary`, `mileage_log`, `car_care`, `what_needs_me`.
+Tools: `drive_status`, `log_batch`, `add_pay`, `drives_to_sort`, `sort_drive`, `join_drives`, `check_batch`, `add_cost`, `add_trip`, `week_summary`, `year_summary`, `mileage_log`, `car_care`, `what_needs_me`, `get_from_budget_it`, `found_in_bank`, `mark_found`, `tax_dates`, `best_times`, `set_week_goal`, `ready_check`, `my_points`.
+
+In an assistant that shows MCP Apps (Claude does), `drive_status` and `week_summary` come with a small card: the week, the weekly goal, the tax saved, and the drives to sort with a Business and a Personal button.
+
+## Tax dates and the tax pot
+
+Drive it reminds you two weeks and two days before each tax date for the self-employed: the balance owing on April 30, the return on June 15, GST/HST dates once you register, and the four instalment dates (March 15, June 15, September 15, December 15) when the tax you owe is over $3,000 this year and was in one of the two years before. Dates are from canada.ca; one on a weekend moves to the Monday.
+
+Pay counts in the year it was earned, as the CRA asks of most self-employed income: a weekly deposit pays the week before it lands, so a January deposit for the last week of December is shared over the days you drove. Settings can switch this to the year the pay reached the bank.
+
+With Budget it linked, each finished week's set-aside (income tax and CPP) goes to Budget it's `tax_pot`, which keeps a "Tax for driving" goal and holds that money back from safe to spend. Taxes, For your accountant, has the tax-time pack: one zip with the T2125 lines and Chart A, the logbook, costs, pay, batches and every receipt photo.
 
 ## Backups
 

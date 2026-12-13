@@ -26,7 +26,7 @@ const PUSH_ALLOW = (process.env.PUSH_ALLOW || '').split(',').map(x => { try { re
 const D = require('./drive');
 const { sessionKey, sessionGet, sessionDrop, migrateSessions, slideSession } = require('./accounts');
 
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const STARTED = Date.now();
 
 // Optional settings file next to this one: KEY=value per line (see drive-it.env.example).
@@ -547,6 +547,7 @@ function recordProblem(uid, p, after) {   // -> what's wrong in plain words, or 
       if (!optional(after.tripId, v => typeof v === 'string' && v.length <= 40)) return 'That trip isn’t one of yours.';
       if (!shortText(after.to, 120) || !shortText(after.reason, 120)) return 'Keep where and why under 120 characters.';
       if (after.joinPrev != null && typeof after.joinPrev !== 'boolean') return 'Joining drives is yes or no.';
+      if (after.sortedAt != null && !isTime(after.sortedAt)) return 'That isn’t a time.';
       return null;
     case 'pay':   // pay from the app in one sum, like a weekly deposit
       if (!isDay(after.date)) return 'Pay needs a date.';
@@ -585,9 +586,20 @@ function docCount(uid, parent) {
 
 // Job pay in Settings is for one year (drive.js jobPay): it carries the year it was typed in. Typed again in a later
 // year, the one it replaces is kept for its own year (pastJob), so last year's tax numbers don't change at tax time.
+// From January to June the job pay being typed is often last year's (the T4 comes in February), so Settings asks which
+// year it is for and sends jobFor. Last year's goes straight to pastJob and this year's job pay stays as it was: it used
+// to be stamped with the new year, so last year's T4 counted as this year's pay and last year had none.
 function stampJob(before, after, year = +localDay().slice(0, 4)) {
   const was = before || {}, job = v => Math.max(0, Math.round(Number(v) || 0));
   if (!after.pastJob && was.pastJob) after.pastJob = was.pastJob;
+  const jobFor = after.jobFor; delete after.jobFor;
+  if (+jobFor === year - 1) {
+    after.pastJob = { ...(after.pastJob || {}), [year - 1]: job(after.jobIncome) };
+    // the box keeps this year's job pay; when what it held was last year's (or had no year), it starts again at $0 for this year
+    const keep = +was.jobIncomeYear === year;
+    after.jobIncome = keep ? job(was.jobIncome) : 0; after.jobIncomeYear = year;
+    return after;
+  }
   if (job(after.jobIncome) === job(was.jobIncome)) { const y = was.jobIncomeYear ?? after.jobIncomeYear; if (y != null) after.jobIncomeYear = y; return after; }
   if (+was.jobIncomeYear && +was.jobIncomeYear < year && job(was.jobIncome) > 0) after.pastJob = { ...(after.pastJob || {}), [was.jobIncomeYear]: job(was.jobIncome) };
   after.jobIncomeYear = year;
@@ -1183,7 +1195,37 @@ function takeFound(uid, h, work, kind) {
   return { status: 200, body: { ok: true, waiting: u.costFinds.length } };
 }
 async function payFromBudgetAll() {
-  for (const uid of Object.keys(users.users)) if (budgetLink(uid)) await payFromBudget(uid).catch(e => console.error('From Budget it:', e.message));
+  for (const uid of Object.keys(users.users)) if (budgetLink(uid)) {
+    await payFromBudget(uid).catch(e => console.error('From Budget it:', e.message));
+    await taxPotSync(uid).catch(e => console.error('Tax pot:', e.message));
+  }
+}
+// ---------- the tax pot in Budget it ----------
+// Each finished week's set-aside (income tax % and CPP) goes to Budget it's tax_pot, which keeps a "Tax for driving"
+// goal and holds that money back from safe to spend. One call per week, and the same week sent again replaces it, so
+// the last 8 weeks are looked at each time and only a week whose amount changed (a late deposit, a drive sorted
+// afterwards) is sent again. An older Budget it without tax_pot gets nothing and Settings says to update it.
+async function taxPotSync(uid, now = Date.now()) {
+  const s = settingsFor(uid), u = users.users[uid];
+  if (!u || !budgetLink(uid) || s.taxPot === false) return { sent: 0, off: true };
+  const sent = u.taxPotSent && typeof u.taxPotSent === 'object' ? u.taxPotSent : {}, from = s.car && s.car.businessStart || '';
+  let n = 0, said = null;
+  try {
+    for (const w of D.taxPotWeeks(recordsOf(uid), s, now)) {
+      if (from && D.addDays(w.week, 6) < from) continue;
+      if ((sent[w.week] ?? 0) === w.amount) continue;
+      said = await askBudget(uid, 'tax_pot', { from: 'Drive it', year: w.year, week: w.week, amount: w.amount / 100 });
+      if (w.amount) sent[w.week] = w.amount; else delete sent[w.week];
+      n++;
+    }
+    u.taxPotError = null;
+  } catch (e) {
+    u.taxPotError = /unknown tool/i.test(e.message) ? 'Update Budget it to use the tax pot.' : e.message;
+  }
+  for (const k of Object.keys(sent)) if (k < D.addDays(D.weekStart(D.dayOf(now)), -7 * 12)) delete sent[k];
+  u.taxPotSent = sent; u.taxPotAt = now; if (said) u.taxPotSaid = String(said).slice(0, 300);
+  try { saveUsers(); } catch {}
+  return { sent: n, said: u.taxPotSaid || null, error: u.taxPotError };
 }
 // -> { km, fuel, range, lowFuel, at } from the car's last report, or throws with a message to show
 async function carReading(uid, maxAge = 2 * 60e3) {
@@ -1194,6 +1236,7 @@ async function carReading(uid, maxAge = 2 * 60e3) {
   if (!(Number(d.odometer) > 0)) throw Object.assign(new Error(d.why || 'The car didn’t report its odometer. Type it in for now.'), { code: 'noodo' });
   const data = { km: Math.round(Number(d.odometer) * 10) / 10, fuel: d.fuel ?? null, range: d.range ?? null, lowFuel: !!d.lowFuel, at: d.at || Date.now(), seen: d.seen || null };
   carCache.set(uid, { at: Date.now(), data });
+  const u = users.users[uid]; if (u && !(Date.now() - (u.carOk || 0) < 864e5)) { u.carOk = Date.now(); try { saveUsers(); } catch {} }   // "ready for January": the car has answered once
   return data;
 }
 
@@ -1362,6 +1405,12 @@ async function reminders(now = new Date()) {
     const toldAt = Math.max(told[gk] || 0, told[gk + '-' + y0] || 0, told[gk + '-' + (y0 - 1)] || 0);
     if ((g.state === 'near' || g.state === 'over') && hour >= 9 && Date.now() - toldAt > 365 * 864e5 && (delete told[gk], remindedKey(uid, gk))) say.push({ title: g.state === 'over' ? 'Over $30,000: register for GST/HST' : 'Close to $30,000 in sales',
       body: g.state === 'over' ? 'Your pay over four quarters passed $30,000. You have to register for GST/HST within 29 days. Open Drive it for what to do.' : `Your pay over four quarters is ${cad(g.total)}. At $30,000 you have to register for GST/HST.`, tag: 'gst' });
+    // tax dates: two weeks before and two days before each one (drive.js taxDates)
+    for (const t of D.taxDates(all, s, now.getTime()).dates) if (hour >= 9 && (t.days === 14 || t.days === 2) && remindedKey(uid, `tax-${t.key}-${t.days}`))
+      say.push({ title: `${t.title}: ${t.days === 2 ? 'in 2 days' : 'in 2 weeks'}`, body: `${t.body} Due ${t.day}.`, tag: 'tax-' + t.key });
+    // ready for January: from Dec 20, once, while something on the list is left
+    if (day.slice(5) >= '12-20' && hour >= 10) { const r = D.readyCheck(all, s, { carOk: users.users[uid].carOk });
+      if (r.left && !r.hidden && remindedKey(uid, 'ready-' + day.slice(0, 4))) say.push({ title: `Ready for January: ${r.left} thing${r.left === 1 ? '' : 's'} left`, body: r.items.filter(i => !i.done).map(i => i.title).join('. ') + '.', tag: 'ready' }); }
     for (const m of say) { await notify([uid], m).catch(e => console.error(e)); dirty = true; }
   }
   if (dirty) try { savePushes(); } catch {}
@@ -1408,6 +1457,41 @@ function batchesCsv(uid, year) {
   const all = recordsOf(uid), rows = D.live(all.batches).filter(b => D.yearOf(b.at) === +year).sort((a, b) => a.at - b.at);
   return D.toCsv(['Date', 'Time', 'Store', 'Pay', 'Tip', 'Km', 'Minutes', 'Items', 'Under minimum by'],
     rows.map(b => { const d = new Date(b.at); return [D.dayOf(b.at), `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, b.store || '', ((b.pay || 0) / 100).toFixed(2), ((b.tip || 0) / 100).toFixed(2), b.km ?? '', b.minutes ?? '', b.items ?? '', D.shortOf(b) ? (D.shortOf(b) / 100).toFixed(2) : '']; }));
+}
+
+function payCsv(uid, year) {
+  const s = settingsFor(uid), rows = D.live(recordsOf(uid).pay).filter(o => D.yearOf(o.date) === +year).sort((a, b) => a.date.localeCompare(b.date));
+  return D.toCsv(['Date', 'App', 'Amount', 'Tips in it', 'Note'], rows.map(o => [o.date, o.platform || s.platform, (o.amount / 100).toFixed(2), o.tips != null ? (o.tips / 100).toFixed(2) : '', o.note || '']));
+}
+// ---------- the tax-time pack ----------
+// One zip for the person or an accountant: the T2125 lines and Chart A, the logbook, the costs, the pay, the batches
+// and every receipt photo of the year, named by date, kind and amount.
+function taxPack(uid, year) {
+  const all = recordsOf(uid), s = settingsFor(uid), t = D.t2125(year, all, s), r = t.summary, money = c => (c / 100).toFixed(2), entries = [];
+  const linesCsv = D.toCsv(['Line', 'What', 'Amount'], [...t.rows.map(x => [x.line, x.name, money(x.amount)]), [], ['Chart A', 'Motor vehicle expenses', ''],
+    ...t.chartA.map(x => ['', x.name, x.amount != null ? money(x.amount) : x.other])]);
+  const pays = D.payForYear(year, all, s), split = pays.filter(o => o.part);
+  const readme = [`Drive it: taxes for ${year}`, `Made ${localDay()} by Drive it ${VERSION}. Estimates to check with your tax software or an accountant. Not tax advice.`, '',
+    `Gross income ${cad(r.income)} (tips ${cad(r.incomeTips)}). Expenses ${cad(r.expenses)}. Net income ${cad(r.net)}.`,
+    `Business km ${r.km.business} of ${r.km.total} total = ${r.usePctText} business use.${r.readings.missingStart ? ' The odometer reading for the start of the year is missing.' : ''}${r.readings.missingEnd ? ' The year-end odometer reading is missing.' : ''}`,
+    s.payYear === 'earned' ? `Pay counts in the year it was earned.${split.length ? ` ${split.length} deposit${split.length === 1 ? ' was' : 's were'} shared between ${year - 1}, ${year} and ${year + 1} by the days driven.` : ''}` : 'Pay counts in the year it reached the bank.',
+    t.capped.length ? `Capped by the CRA's limits: ${t.capped.join(', ')}.` : '', '',
+    't2125.csv     the form lines and Chart A (motor vehicle expenses)', 'logbook.csv   every business trip and the odometer readings', 'costs.csv     every cost', 'pay.csv       pay added in one sum (weekly deposits)', 'batches.csv   batches, when you added them', 'receipts/     receipt photos', '',
+    'Keep all of it for six years.'].filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\r\n');
+  entries.push({ name: 'README.txt', data: Buffer.from(readme) });
+  entries.push({ name: 't2125.csv', data: Buffer.from('\ufeff' + linesCsv) });
+  entries.push({ name: 'logbook.csv', data: Buffer.from('\ufeff' + logCsv(uid, year)) });
+  entries.push({ name: 'costs.csv', data: Buffer.from('\ufeff' + costsCsv(uid, year)) });
+  entries.push({ name: 'pay.csv', data: Buffer.from('\ufeff' + payCsv(uid, year)) });
+  entries.push({ name: 'batches.csv', data: Buffer.from('\ufeff' + batchesCsv(uid, year)) });
+  const used = new Set();
+  for (const c of D.live(all.costs).filter(c => D.yearOf(c.date) === year && c.photo).sort((a, b) => a.date.localeCompare(b.date))) {
+    let data; try { data = fs.readFileSync(path.join(PHOTO_DIR, c.photo + '.jpg')); } catch { continue; }
+    let name = `receipts/${c.date} ${(D.KINDS[c.kind] || D.KINDS.other).name} ${money(c.amount)}`.replace(/[^\w .$-]/g, ''), n = name, i = 2;
+    while (used.has(n)) n = `${name} (${i++})`; used.add(n);
+    entries.push({ name: n + '.jpg', data });
+  }
+  return zipWrite(entries);
 }
 
 // ---------- http ----------
@@ -1651,6 +1735,15 @@ async function handle(req, res) {
     const all = recordsOf(uid), s = settingsFor(uid);
     return send(res, 200, { year: y, summary: D.yearSummary(y, all, s), gst: D.gstWatch(D.earningsOf(all, s), Date.now(), s.gstRegistered) });
   }
+  if (p === '/api/tax-pot' && req.method === 'POST') {   // send the set-aside to Budget it now
+    if (!budgetLink(uid)) return send(res, 200, { linked: false });
+    return send(res, 200, { linked: true, ...(await taxPotSync(uid)) });
+  }
+  const pk = p.match(/^\/api\/export\/pack-(\d{4})\.zip$/);
+  if (pk) {
+    const buf = taxPack(uid, +pk[1]);
+    return out(res, 200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="drive-it-taxes-${pk[1]}.zip"`, 'Cache-Control': 'no-store' }, buf);
+  }
   const csv = p.match(/^\/api\/export\/(log|costs|batches)-(\d{4})\.csv$/);
   if (csv) {
     const body = (csv[1] === 'log' ? logCsv : csv[1] === 'costs' ? costsCsv : batchesCsv)(uid, +csv[2]);
@@ -1764,7 +1857,8 @@ async function handle(req, res) {
     setCookie(req, res, '', 0);
     return send(res, 200, { ok: true, ...r });
   }
-  if (p === '/api/me') return send(res, 200, { uid, name: me.name, isOwner: !!me.owner, version: VERSION, homeLinked: !!homeLink(uid), budgetLinked: !!budgetLink(uid), paySync: me.paySync || null, found: Array.isArray(me.costFinds) ? me.costFinds : [], driveHook: !!(me.hook), offerHook: !!(me.offerHook) });
+  if (p === '/api/me') return send(res, 200, { uid, name: me.name, isOwner: !!me.owner, version: VERSION, homeLinked: !!homeLink(uid), budgetLinked: !!budgetLink(uid), paySync: me.paySync || null, found: Array.isArray(me.costFinds) ? me.costFinds : [], driveHook: !!(me.hook), offerHook: !!(me.offerHook),
+    carOk: me.carOk || null, taxPot: { at: me.taxPotAt || null, said: me.taxPotSaid || null, error: me.taxPotError || null } });
   if (p === '/api/doc') {
     const dp = url.searchParams.get('path');
     if (!validPath(dp) || segs(dp).length % 2) return send(res, 400, { error: 'bad path' });
@@ -1815,7 +1909,7 @@ const mcp = require('./mcp')({ DATA_DIR, db: () => db, users: () => users, saveD
   session: req => { const t = cookies(req).di, s = sessionGet(users, t); return s && !s.ho && s.exp > Date.now() && userOf(s.uid) ? { uid: s.uid, key: sessionKey(t), name: users.users[s.uid].name } : null; } });
 
 // For the tests (node --test test/*.test.js).
-module.exports = { stampJob, ipBytes, trustList, makeClientIp, isLocalReq, fromElsewhere, zipWrite, zipRead, crc32, newerThan, lockBuf, lockSession, unlockBuf, isLocked, dataProblem, localDay, recordProblem };
+module.exports = { taxPack, taxPotSync, stampJob, ipBytes, trustList, makeClientIp, isLocalReq, fromElsewhere, zipWrite, zipRead, crc32, newerThan, lockBuf, lockSession, unlockBuf, isLocked, dataProblem, localDay, recordProblem };
 
 if (require.main === module) {
   if (process.argv[2]) {

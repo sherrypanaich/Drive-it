@@ -239,7 +239,7 @@ test('an assistant needs a key, and sees the seventeen tools (no shift to start)
   assert.strictEqual((await mcpCall('dik_wrong', 'tools/list')).status, 401);
   const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ana']))[1];
   const list = (await mcpCall(key, 'tools/list')).data.result.tools.map(t => t.name).sort();
-  assert.deepStrictEqual(list, ['add_cost', 'add_pay', 'add_trip', 'car_care', 'check_batch', 'drive_status', 'drives_to_sort', 'found_in_bank', 'get_from_budget_it', 'join_drives', 'log_batch', 'mark_found', 'mileage_log', 'sort_drive', 'week_summary', 'what_needs_me', 'year_summary']);
+  assert.deepStrictEqual(list, ['add_cost', 'add_pay', 'add_trip', 'best_times', 'car_care', 'check_batch', 'drive_status', 'drives_to_sort', 'found_in_bank', 'get_from_budget_it', 'join_drives', 'log_batch', 'mark_found', 'mileage_log', 'my_points', 'ready_check', 'set_week_goal', 'sort_drive', 'tax_dates', 'week_summary', 'what_needs_me', 'year_summary']);
   const init = (await mcpCall(key, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } })).data.result;
   assert.strictEqual(init.serverInfo.name, 'drive-it');
 });
@@ -432,7 +432,8 @@ test('the year for taxes, asked in a new year with nothing in it yet, points at 
   r = await tool(key, 'add_pay', { amount: 310.25, date: (y - 1) + '-12-15' }); assert.strictEqual(r.isError, false, r.text);
   r = await tool(key, 'year_summary'); assert.match(r.text, new RegExp('Nothing is logged in ' + y + ' yet\\. For last year’s taxes, ask for ' + (y - 1) + '\\.'));
   r = await tool(key, 'year_summary', { year: y - 1 }); assert.match(r.text, /310\.25/); assert.doesNotMatch(r.text, /For last year/);
-  r = await tool(key, 'add_pay', { amount: 50, date: y + '-01-02' }); assert.strictEqual(r.isError, false, r.text);
+  // (mid-January: a deposit on Jan 2 pays the last week of December, which counts for last year since v1.5.0)
+  r = await tool(key, 'add_pay', { amount: 50, date: y + '-01-14' }); assert.strictEqual(r.isError, false, r.text);
   r = await tool(key, 'year_summary');
   // this year has something now: up to June 15 (tax time) it still says where last year is, after that it doesn't
   const md = new Date(), taxTime = String(md.getMonth() + 1).padStart(2, '0') + '-' + String(md.getDate()).padStart(2, '0') <= '06-15';
@@ -473,4 +474,31 @@ test('the offer address reads a Shortcut’s screenshot text and answers in one 
   assert.strictEqual((await send('$5 2 km')).status, 404);
   const del = await fetch(`http://127.0.0.1:${PORT}/api/offer-hook`, { method: 'DELETE', headers: { Cookie: '' } });
   assert.notStrictEqual(del.status, 200, 'turning it off needs a sign-in');
+});
+
+// ---------- v1.5.0: the card inside the assistant, points, the tax-time pack ----------
+test('the assistant gets a card for the week, points in the shape Home it reads, and the tax-time pack is one zip', async () => {
+  const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ana']))[1];
+  const init = (await mcpCall(key, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } })).data.result;
+  assert.ok(init.capabilities.resources && init.capabilities.extensions['io.modelcontextprotocol/ui']);
+  const tools = (await mcpCall(key, 'tools/list')).data.result.tools, ds = tools.find(t => t.name === 'drive_status');
+  assert.strictEqual(ds._meta.ui.resourceUri, 'ui://drive-it/week.html');
+  const res = (await mcpCall(key, 'resources/read', { uri: 'ui://drive-it/week.html' })).data.result.contents[0];
+  assert.strictEqual(res.mimeType, 'text/html;profile=mcp-app'); assert.match(res.text, /ui\/initialize/); assert.doesNotMatch(res.text, /https?:\/\/(?!www\.w3)/, 'nothing from the internet');
+  assert.ok((await mcpCall(key, 'resources/read', { uri: 'ui://nope' })).data.error);
+  const p = await tool(key, 'my_points');
+  assert.deepStrictEqual(Object.keys(p.data).slice(0, 6), ['app', 'hidden', 'week', 'total', 'streaks', 'rules']);
+  assert.strictEqual(p.data.app, 'Drive it'); assert.strictEqual(typeof p.data.week.points, 'number');
+  for (const name of ['tax_dates', 'best_times', 'ready_check']) assert.strictEqual((await tool(key, name)).isError, false, name);
+  const g = await tool(key, 'set_week_goal', { amount: 300 }); assert.strictEqual(g.isError, false, g.text); assert.match(g.text, /Weekly goal \$300\.00/);
+  assert.strictEqual((await tool(key, 'set_week_goal', { amount: -5 })).isError, true);
+  // the pack: the lines, the logbook and the rest, for Ana only
+  const y = new Date().getFullYear(), z = await ana.get(`/api/export/pack-${y}.zip`);
+  assert.strictEqual(z.status, 200); assert.match(z.type, /zip/);
+  const files = Object.keys(require('../server.js').zipRead(z.buf));
+  for (const f of ['README.txt', 't2125.csv', 'logbook.csv', 'costs.csv', 'pay.csv', 'batches.csv']) assert.ok(files.includes(f), f);
+  assert.match(require('../server.js').zipRead(z.buf)['t2125.csv'].toString(), /9281,"Motor vehicle expenses/);
+  // the tax pot needs Budget it
+  assert.deepStrictEqual((await ana.post('/api/tax-pot')).data, { linked: false });
+  const me = (await ana.get('/api/me')).data; assert.ok('carOk' in me && me.taxPot);
 });
