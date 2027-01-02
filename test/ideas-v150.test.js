@@ -105,6 +105,10 @@ test('pay in the year it was earned: a January deposit for the last week of Dece
   assert.strictEqual(D.yearSummary(2027, all, { payYear: 'paid' }).income, 0, 'in the year it reached the bank, when chosen');
   // a deposit whose week is all in one year is untouched
   assert.deepStrictEqual(D.payShares({ date: '2027-06-09' }, all, D.settingsOf({}), {}), { 2027: 1 });
+  // a deposit that pays for a batch on its own day counts that day too, so the batch's year gets its share
+  const jan = { ...empty(), pay: [{ id: 'q', date: '2028-01-02', amount: 41250, tips: 9600 }], batches: [{ id: 'b1', at: T('2028-01-02T11:00:00'), pay: 1450, tip: 600 }] };
+  assert.strictEqual(D.yearSummary(2028, jan, {}).income, 41250, 'the Jan 2 batch was paid by the Jan 2 deposit');
+  assert.strictEqual(D.yearSummary(2027, jan, {}).income, 0);
 });
 
 test('the T2125 lines add up to the year', () => {

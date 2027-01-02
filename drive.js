@@ -880,7 +880,11 @@
     const day = String(o.date), from = addDays(weekStart(day), -7), to = addDays(from, 6), y = yearOf(day);
     if (yearOf(from) === y && yearOf(to) === y) return { [y]: 1 };
     const days = new Set(live(all.drives || []).filter(d => WORK_KINDS.includes(kinds[d.id])).map(d => dayOf(num(d.start))).filter(d => d >= from && d <= to));
-    for (const b of live(all.batches)) { const d = dayOf(num(b.at)); if (d >= from && d <= to) days.add(d); }
+    // and the days of the batches this deposit paid for (coveredBy: on its day or in the 10 days before), so a batch
+    // that the deposit counts instead of isn't left out of its own year: a Jan 2 deposit covering a Jan 2 batch was
+    // put all in December, and January counted neither
+    const paidFrom = isMainPay(o, s) ? addDays(day, -COVER_DAYS) : day;
+    for (const b of live(all.batches)) { const d = dayOf(num(b.at)); if ((d >= from && d <= to) || (d >= paidFrom && d <= day && isMainPay(o, s))) days.add(d); }
     const list = days.size ? [...days] : Array.from({ length: 7 }, (_, i) => addDays(from, i)), out = {};
     for (const d of list) out[yearOf(d)] = (out[yearOf(d)] || 0) + 1 / list.length;
     return out;

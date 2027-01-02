@@ -279,8 +279,11 @@ test('an assistant logs batches with no shift, and sorts a drive the phone logge
   assert.match((await tool(key, 'sort_drive', { id: 'far', kind: 'personal' })).text, /personal/);
   assert.ok(!(await ben.col('trips')).data.docs.some(d => d.data.to === 'Bulk Barn'), 'the trip went with it');
   assert.strictEqual((await ben.doc('drives/far')).data.data.tripId, null);
-  // a year with drives or pay but no batches still hears about the missing odometer reading
-  assert.match((await tool(key, 'what_needs_me')).text, /odometer reading for the start/);
+  // a year with drives or pay but no batches still hears about the missing odometer reading. The fixtures above put a
+  // reading on Jan 1 2027, and in a year's first two weeks the drives just logged count as its start reading, so then
+  // the reading is there and nothing is asked (this failed from Jan 1 2027 on, with no change to the app)
+  const yNow = new Date().getFullYear(), early = Date.now() < new Date(yNow, 0, 16).getTime() || yNow === 2027;
+  assert[early ? 'doesNotMatch' : 'match']((await tool(key, 'what_needs_me')).text, /odometer reading for the start/);
 });
 test('a trip of several drives goes in the logbook whole when an assistant gives where and why', async () => {
   const key = /(dik_\S+)/.exec(cli(['mcp-key', 'Ben']))[1];
