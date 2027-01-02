@@ -20,7 +20,7 @@
 - The font comes from your own laptop. Nothing is asked from Google Fonts.
 
 ### Fixed
-- **An empty amount is missing, not $0.** Saving a cost or pay with the amount left empty stored it as $0.
+- **An empty amount is missing, not $0.** Saving a cost with the amount left empty stored it as $0. Now it asks for the amount.
 - "End it" on a shift left running opens the shift, so you can set when it ended. It did nothing before.
 - Date and time boxes no longer squeeze each other on a narrow phone.
 

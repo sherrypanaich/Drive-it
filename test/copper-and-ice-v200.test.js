@@ -29,6 +29,9 @@ test('one copper card on Home: the tax pot', () => {
 });
 
 test('the tax pot card adds up this year only, and says 0 before anything was sent', () => {
+  // loading the server writes its users file: a folder of its own, so it never meets another test file doing the same
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'di-look-')); process.env.DATA_DIR = dir;
+  process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
   const { inTaxPot } = require('../server.js'), now = Date.parse('2027-03-18T12:00:00-04:00');
   const weeks = { '2026-12-21': 9000, '2027-02-01': 6000, '2027-03-08': 2500 };
   assert.deepEqual(inTaxPot({ taxPotSent: weeks }, now), { weeks, inPot: 8500 });
