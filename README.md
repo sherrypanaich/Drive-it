@@ -9,7 +9,7 @@ Drive it is part of the **Budget it** family, next to [Split it](https://github.
 - **Built to save tax.** Home shows what your write-offs have saved this year and what would save more, each with its worth in dollars. A monthly bill is one tap.
 - **No shift to start.** Your phone logs every drive; your batches say when you worked. Drives to the first store, during and between batches, and home again count as business by themselves.
 - **The odometer from the car.** With Home it linked, the reading comes from the car itself (Hyundai Bluelink) at the start and end of each drive. Or type it.
-- **Every drive, logged by your phone.** An iPhone Shortcut on the car's Bluetooth logs each drive with its times and odometer. Drives with only a short stop between them show as one trip; tap Business or Personal, and join or split trips yourself.
+- **Every drive, logged by your phone.** An iPhone Shortcut on the car's Bluetooth logs each drive with its times and odometer. Drives with only a short stop between them show as one trip; tap Work or Personal, and join or split trips yourself.
 - **Pay and car costs from the bank.** With Budget it linked, the deposits from Instacart, Uber Eats, DoorDash and the other apps you name come in by themselves, and so do gas fill-ups. Insurance, parking, tolls, repairs and your phone plan wait for one tap: Work or Not work. Or add pay in one sum each week.
 - **Batches.** Store, pay, tip, km and minutes, from the app's pay details.
 - **Is it worth it?** An offer’s real pay per hour after gas and wear, before you accept it. Double-tap the back of your iPhone on an offer in Instacart, Uber Eats, DoorDash or any app and it says take it, maybe or skip it.
@@ -106,7 +106,7 @@ Settings, AI assistants shows the address to give your assistant (`https://your-
 
 Tools: `drive_status`, `log_batch`, `add_pay`, `drives_to_sort`, `sort_drive`, `join_drives`, `check_batch`, `add_cost`, `add_trip`, `week_summary`, `year_summary`, `mileage_log`, `car_care`, `what_needs_me`, `get_from_budget_it`, `found_in_bank`, `mark_found`, `tax_dates`, `best_times`, `set_week_goal`, `ready_check`, `my_points`.
 
-In an assistant that shows MCP Apps (Claude does), `drive_status` and `week_summary` come with a small card: the week, the weekly goal, the tax saved, and the drives to sort with a Business and a Personal button.
+In an assistant that shows MCP Apps (Claude does), `drive_status` and `week_summary` come with a small card: the week, the weekly goal, the tax saved, and the drives to sort with a Work and a Personal button.
 
 ## Tax dates and the tax pot
 
