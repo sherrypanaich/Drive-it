@@ -166,8 +166,10 @@ test('asked in January with no year, the year and the logbook say where last yea
     for (const [name, args] of [['log_batch', { store: 'Costco', pay: 14.5, tip: 6, km: 9, minutes: 50, time: '2026-12-28T18:30' }], ['add_trip', { to: 'Office', reason: 'Bags', km: 14, date: '2026-12-29' }],
       ['add_pay', { amount: 40, date: '2027-01-02' }]]) assert.ok(!(await t2(name, args)).isError, name);   // the deposit for the last week of December lands in January
     const y = await t2('year_summary');
-    assert.match(y.text, /^2027: income \$40\.00/);
-    assert.match(y.text, /This is 2027 so far\. For last year’s taxes, ask for 2026\.$/, y.text);
+    // the deposit pays for the last week of December, so it is 2026's income (v1.5.0: pay counts in the year it was earned)
+    assert.match(y.text, /^2027: income \$0\.00/);
+    assert.match(y.text, /Nothing is logged in 2027 yet\. For last year’s taxes, ask for 2026\.$/, y.text);
+    assert.match((await t2('year_summary', { year: 2026 })).text, /^2026: income \$40\.00/);
     const log = await t2('mileage_log');
     assert.match(log.text, /For last year’s logbook, ask for 2026\.$/, 'it said "0 newest" and "No odometer readings this year yet", and no more: ' + log.text);
     assert.doesNotMatch((await t2('mileage_log', { year: 2026 })).text, /For last year/, 'not when the year is given');

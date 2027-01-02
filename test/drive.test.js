@@ -339,7 +339,11 @@ test('a batch and the deposit that paid for it count once; a batch with no depos
   assert.strictEqual(D.yearSummary(2027, { ...all, batches: [] }, set, now).income, 8000);
   // a batch at the end of December paid in January is next year's deposit, not this year's batch
   const edge = { ...all, batches: [{ id: 'dec', at: T('2026-12-29T18:00:00'), pay: 4000, tip: 0 }], pay: [{ id: 'p3', date: '2027-01-06', amount: 4000 }] };
-  assert.strictEqual(D.yearSummary(2026, edge, set, now).income, 0); assert.strictEqual(D.yearSummary(2027, edge, set, now).income, 4000);
+  // pay counts in the year it was earned (v1.5.0, the CRA's accrual rule): the January 6 deposit pays the week of Dec 28, driven on Dec 29
+  assert.strictEqual(D.yearSummary(2026, edge, set, now).income, 4000); assert.strictEqual(D.yearSummary(2027, edge, set, now).income, 0);
+  // in the year it reached the bank, as before, when that is chosen in Settings
+  const paid = { ...set, payYear: 'paid' };
+  assert.strictEqual(D.yearSummary(2026, edge, paid, now).income, 0); assert.strictEqual(D.yearSummary(2027, edge, paid, now).income, 4000);
 });
 test('a business drive keeps counting when the logbook trip made from it is deleted', () => {
   const d = { id: 'd', start: T('2027-04-01T14:00:00'), end: T('2027-04-01T14:30:00'), km: 12, kind: 'business', tripId: 't' };

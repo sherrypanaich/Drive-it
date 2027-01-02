@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drive it</title>
+<!-- The small card an assistant that shows MCP Apps (Claude among them) puts under drive_status and week_summary:
+     the week at a glance, the weekly goal, the tax saved, and the drives to sort with one tap each. It runs inside the
+     assistant, in a sandbox with no network: it talks only to the assistant (postMessage), which calls Drive it's tools.
+     No dependencies, nothing from the internet. -->
+<style>
+  :root { --bg: #ffffff; --ink: #16181d; --muted: #5b6270; --line: #e3e6eb; --card: #f6f7f9; --accent: #1f6feb; --on-accent: #fff; --ok: #1a7f37; --bar: #d8dde4; }
+  :root[data-theme="dark"] { --bg: #16181d; --ink: #eef0f3; --muted: #a3aab6; --line: #2d323b; --card: #1e2229; --accent: #4c8dff; --on-accent: #0b0d10; --ok: #4ac26b; --bar: #343a44; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #16181d; --ink: #eef0f3; --muted: #a3aab6; --line: #2d323b; --card: #1e2229; --accent: #4c8dff; --on-accent: #0b0d10; --ok: #4ac26b; --bar: #343a44; } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { padding: 14px 16px 16px; max-width: 560px; }
+  h1 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 8px; letter-spacing: .02em; }
+  .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .stat small { display: block; color: var(--muted); font-size: 12px; }
+  .stat b { font-size: 17px; font-variant-numeric: tabular-nums; }
+  .goal { margin-top: 12px; }
+  .goal p { margin: 0 0 6px; }
+  .bar { height: 8px; border-radius: 4px; background: var(--bar); overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+  .bar.done span { background: var(--ok); }
+  .note { color: var(--muted); font-size: 12.5px; margin: 10px 0 0; }
+  h2 { font-size: 13px; font-weight: 600; margin: 14px 0 6px; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+  .row .t { flex: 1; min-width: 0; }
+  .row .t span { display: block; color: var(--muted); font-size: 12px; }
+  button { font: inherit; font-size: 13px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 6px 10px; cursor: pointer; min-height: 32px; }
+  button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .empty { color: var(--muted); }
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite"><p class="empty">Waiting for Drive it…</p></main>
+<script>
+'use strict';
+const $app = document.getElementById('app');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const fmt = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' });
+const money = c => fmt.format(Math.round(Number(c) || 0) / 100);
+const km = n => (Math.round((Number(n) || 0) * 10) / 10).toLocaleString('en-CA') + ' km';
+let next = 1; const waiting = new Map();
+const send = m => window.parent.postMessage(m, '*');
+function ask(method, params) { const id = next++; send({ jsonrpc: '2.0', id, method, params }); return new Promise((ok, no) => { waiting.set(id, { ok, no }); setTimeout(() => { if (waiting.delete(id)) no(new Error('No answer')); }, 20000); }); }
+const tell = (method, params) => send({ jsonrpc: '2.0', method, params: params || {} });
+let data = null, drives = null;
+
+function theme(ctx) { if (ctx && (ctx.theme === 'dark' || ctx.theme === 'light')) document.documentElement.dataset.theme = ctx.theme; }
+function size() { tell('ui/notifications/size-changed', { width: Math.ceil(document.documentElement.scrollWidth), height: Math.ceil(document.documentElement.scrollHeight) }); }
+
+function paint() {
+  if (!data) return;
+  const w = data.week && typeof data.week === 'object' && 'earned' in data.week ? data.week : data, g = data.goal, sv = data.saver;
+  let h = `<h1>Drive it · week of ${esc(w.start || '')}</h1><div class="stats">
+    <div class="stat"><small>Earned</small><b>${money(w.earned)}</b></div><div class="stat"><small>Set aside for tax</small><b>${money(w.setAside)}</b></div>
+    <div class="stat"><small>Work km</small><b>${km(w.businessKm)}</b></div><div class="stat"><small>Left after gas, wear</small><b>${money(w.net)}</b></div></div>`;
+  if (g && g.goal) h += `<div class="goal"><p>${g.reached ? `Weekly goal of ${money(g.goal)} reached.` : `${money(g.net)} of your ${money(g.goal)} goal${g.hoursMore ? `, about ${g.hoursMore} h more at your usual ${money(g.usual)} an hour` : ''}.`}</p>
+    <div class="bar${g.reached ? ' done' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(g.pct * 100)}" aria-label="Weekly goal"><span style="width:${Math.round(g.pct * 100)}%"></span></div></div>`;
+  if (sv && sv.year) h += `<p class="note">Tax saved in ${esc(sv.year)}: ${money(sv.saved)}, from ${money(sv.writeOffs)} of write-offs. Car used for work ${esc(sv.usePctText)}.</p>`;
+  if (drives && drives.length) {
+    h += `<h2>Drives to sort (${drives.length})</h2>` + drives.slice(0, 6).map(d => `<div class="row"><div class="t"><b>${esc(d.day)} ${esc(d.from)}–${esc(d.to)}</b><span>${d.km ? esc(d.km) + ' km' : 'km not known'}${d.stops ? ` · ${d.stops} stop${d.stops === 1 ? '' : 's'}` : ''}</span></div>
+      <button data-id="${esc(d.id)}" data-kind="personal">Personal</button><button class="primary" data-id="${esc(d.id)}" data-kind="business">Business</button></div>`).join('');
+  } else if (drives) h += '<p class="note">Every drive is sorted.</p>';
+  $app.innerHTML = h;
+  size();
+}
+async function loadDrives() {
+  if (!data || !(data.unsorted > 0)) { drives = data ? [] : null; return paint(); }
+  try { const r = await ask('tools/call', { name: 'drives_to_sort', arguments: {} }); drives = (r && r.structuredContent && r.structuredContent.drives) || []; } catch { drives = null; }
+  paint();
+}
+$app.addEventListener('click', async e => {
+  const b = e.target.closest('button[data-id]'); if (!b) return;
+  b.closest('.row').querySelectorAll('button').forEach(x => x.disabled = true);
+  try {
+    const r = await ask('tools/call', { name: 'sort_drive', arguments: { id: b.dataset.id, kind: b.dataset.kind } });
+    if (r && r.isError) throw new Error();
+    drives = drives.filter(d => d.id !== b.dataset.id); if (data) data.unsorted = Math.max(0, (data.unsorted || 1) - 1);
+    paint();
+  } catch { b.closest('.row').querySelectorAll('button').forEach(x => x.disabled = false); }
+});
+window.addEventListener('message', e => {
+  if (e.source !== window.parent) return;
+  const m = e.data; if (!m || m.jsonrpc !== '2.0') return;
+  if (m.id != null && !m.method && waiting.has(m.id)) { const w = waiting.get(m.id); waiting.delete(m.id); return m.error ? w.no(m.error) : w.ok(m.result); }
+  if (m.method === 'ui/notifications/tool-result') { const sc = m.params && m.params.structuredContent; if (sc && typeof sc === 'object') { data = sc; loadDrives(); } }
+  else if (m.method === 'ui/notifications/host-context-changed') theme(m.params);
+  else if (m.id != null && m.method) send({ jsonrpc: '2.0', id: m.id, result: {} });   // teardown, ping: nothing to keep
+});
+ask('ui/initialize', { appInfo: { name: 'Drive it', version: '1.5.0' }, appCapabilities: {}, protocolVersion: '2026-01-26' })
+  .then(r => { theme(r && r.hostContext); tell('ui/notifications/initialized'); size(); }).catch(() => {});
+new ResizeObserver(size).observe(document.body);
+</script>
+</body>
+</html>

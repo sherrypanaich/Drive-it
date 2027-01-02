@@ -491,6 +491,8 @@ function viewToday() {
     <p>${sv.covered ? 'Your write-offs cover all your driving pay so far: no tax on it yet. Keep adding them; they count against next pay too.' : sv.writeOffs > 0 ? `Your write-offs cut the tax you owe by about this much.` : 'Add costs and sort drives: every write-off lowers your tax.'}${sv.more > 0 ? ` <b>Up to ${money(sv.more).replace(/\.\d\d$/, '')} more below.</b>` : ''}</p>
     <div class="two"><div><small>Write-offs</small>${money(sv.writeOffs)}</div><div><small>Car used for work</small>${sv.usePctText}</div></div></section>`;
   h += `<div class="quick${S.me.budgetLinked ? ' two' : ''}"><button data-act="gas">${svg(I.gas)}Add gas</button><button data-act="cost">${svg(I.cost)}Add a cost</button>${S.me.budgetLinked ? '' : `<button data-act="pay">${svg(I.pay)}Add pay</button>`}</div>`;
+  const rd = D.readyCheck(a, s, { carOk: S.me.carOk });
+  if (rd.left && !rd.hidden) h += `<div class="sec-h">Ready for driving (${rd.items.length - rd.left} of ${rd.items.length} done) <button data-act="ready-hide">Hide</button></div><section class="card" style="padding:4px 18px">${rd.items.filter(i => !i.done).map(readyRow).join('')}</section>`;
   h += foundBlock(4);
   const finds = sv.finds.filter(f => f.key !== 'sort');
   const sortFind = sv.finds.find(f => f.key === 'sort');
@@ -501,11 +503,26 @@ function viewToday() {
   h += `<div class="sec-h">This week <button data-act="week">See days</button></div><section class="card">
     <div class="stats"><div class="stat"><small>Earned</small><b>${money(w.earned)}</b></div><div class="stat"><small>Set aside for tax</small><b>${money(w.setAside)}</b></div>
     <div class="stat"><small>Work km</small><b>${km(w.businessKm)}</b></div><div class="stat"><small>Left after gas, wear</small><b>${money(w.net)}</b></div></div>
+    ${goalBar(D.weekGoal(a, s, today(), c))}
     <p class="note">${S.me.budgetLinked ? 'Pay and gas come in from the bank by themselves.' : 'Add pay once a week, or link Budget it.'} Gas ${c.gas}¢/km${c.from === 'fill-ups' ? ' from your fill-ups' : ' (estimate)'}, wear ${c.wear}¢/km.</p></section>`;
+  if (s.points !== false) { const pt = D.pointsOf(a, s), st = pt.streaks.filter(x => x.count > 0);
+    h += `<p class="note pts">${pt.week.points} point${pt.week.points === 1 ? '' : 's'} this week · ${pt.total} in all${st.map(x => ` · ${x.count}-week streak: ${x.key === 'goal' ? 'goal reached' : 'nothing left to sort'}`).join('')}</p>`; }
   const al = alerts();
   if (al.length) h += `<div class="sec-h">Also</div>` + al.join('');
   h += `<div class="btns" style="margin-top:22px"><button class="btn sm" data-act="check">Is an offer worth it?</button><button class="btn sm" data-act="batch">Add a batch</button></div>`;
   return h;
+}
+// ready for driving: one row per item, done or with what to tap
+function readyRow(i) {
+  return `<button class="find" data-act="${i.act === 'tick' ? 'ready-tick:' + esc(i.key) : esc(i.act)}"><div class="t"><b>${esc(i.title)}</b><span>${esc(i.body)}</span></div><span class="g plain">${i.act === 'tick' ? 'Done' : 'Do it'}</span></button>`;
+}
+// the weekly goal inside This week
+function goalBar(g) {
+  if (!g) return '';
+  const pc = Math.round(g.pct * 100), hrs = g.hoursMore != null ? (g.hoursMore === 1 ? 'one more hour' : `${String(g.hoursMore).replace('.5', '½')} more hours`) : '';
+  return `<div class="kv" style="margin-top:12px"><span>Goal ${money(g.goal)} after gas and wear</span><b>${g.reached ? 'Reached' : money(g.left) + ' to go'}</b></div>
+    <div class="bar" role="progressbar" aria-label="Weekly goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><i style="width:${pc}%"></i></div>
+    ${!g.reached && hrs && g.usual ? `<p class="note">About ${hrs} at your usual ${money(g.usual)} an hour.</p>` : ''}`;
 }
 function alerts() {
   const out = [], s = set(), y = new Date().getFullYear(), a = all();
@@ -515,6 +532,7 @@ function alerts() {
   const g = D.gstWatch(D.earningsOf(all(), s), Date.now(), s.gstRegistered);
   if (g.state === 'over') out.push(alertBox('bad', 'Over $30,000: register for GST/HST', 'You passed the small-supplier line over four quarters. Register within 29 days, then add your number in the Instacart app (Account, Tax identification).', 'tab:money', 'Details'));
   else if (g.state === 'near') out.push(alertBox('', 'Close to the $30,000 GST/HST line', `${money(g.total)} over the last four quarters.`, 'tab:money', 'Details'));
+  for (const t of D.taxDates(a, s).dates.filter(t => t.days <= 21)) out.push(alertBox(t.days <= 3 ? 'bad' : '', `${t.title}: ${t.days === 0 ? 'today' : t.days === 1 ? 'tomorrow' : dayName(t.day)}`, t.amount ? `About ${money(t.amount)}, by Drive it’s estimate.` : t.body, 'tab:money', 'Details'));
   const w = D.weekSummary(a, s, today()); if (w.short) out.push(alertBox('', `Paid ${money(w.short)} under the minimum this week`, `Ontario’s minimum for time on a batch is ${money(D.minWageFor(today()).cents)}/h, tips not counted. Instacart must top it up.`, null));
   return out;
 }
@@ -809,7 +827,7 @@ function driveRow(d, kinds, timeOnly) {
 // one tap: a delivery drive is business with Instacart's reason; where and why are only for something else (buying bags)
 async function markDrives(list, kind) {
   const ops = [], gone = new Set();
-  for (const d of list) { ops.push({ op: 'update', path: 'drives/' + d.id, data: { kind, tripId: null } }); if (d.tripId && !gone.has(d.tripId) && S.trips.some(t => t.id === d.tripId)) { gone.add(d.tripId); ops.push({ op: 'delete', path: 'trips/' + d.tripId }); } }
+  for (const d of list) { ops.push({ op: 'update', path: 'drives/' + d.id, data: { kind, tripId: null, sortedAt: Date.now() } }); if (d.tripId && !gone.has(d.tripId) && S.trips.some(t => t.id === d.tripId)) { gone.add(d.tripId); ops.push({ op: 'delete', path: 'trips/' + d.tripId }); } }
   if (!ops.length) return;
   const back = list.map(d => ({ op: 'set', path: 'drives/' + d.id, data: strip(d) }));
   if (await saveMany(ops)) toast(`${list.length === 1 ? 'Drive' : list.length + ' drives'} marked ${kind}.`, () => saveMany(back));
@@ -867,7 +885,7 @@ function driveSheet(d) {
       if (!to || !why) return errBox(el).textContent = 'Say where you went and why.';
       if (!(k > 0)) return errBox(el).textContent = 'This drive has no km from the car. Add it under Trips instead.';
       const id = tid || newId();
-      if (await saveMany([{ op: 'set', path: 'trips/' + id, data: { date: day, to, reason: why, km: k } }, ...g.drives.map(x => ({ op: 'update', path: 'drives/' + x.id, data: { kind: 'business', tripId: id } }))])) { closeSheet(); toast('In the logbook.'); }
+      if (await saveMany([{ op: 'set', path: 'trips/' + id, data: { date: day, to, reason: why, km: k } }, ...g.drives.map(x => ({ op: 'update', path: 'drives/' + x.id, data: { kind: 'business', tripId: id, sortedAt: Date.now() } }))])) { closeSheet(); toast('In the logbook.'); }
     };
     q('#del').onclick = async () => {
       const ops = g.drives.map(x => ({ op: 'delete', path: 'drives/' + x.id })); if (trip) ops.push({ op: 'delete', path: 'trips/' + trip.id });
@@ -966,27 +984,42 @@ function viewMoney() {
     <div class="stats"><div class="stat"><small>Income</small><b>${money(r.income)}</b></div><div class="stat"><small>Expenses</small><b>${money(r.expenses)}</b></div>
     <div class="stat"><small>Business use</small><b>${r.usePctText}</b></div><div class="stat"><small>Set aside</small><b>${money(r.setAside)}</b></div></div>
     <p class="note">Set aside = CPP about ${money(r.cpp)} (both halves, as self-employed) + ${s.setAsidePct}% income tax ${money(r.tax)}. Change the % in Settings.${y === new Date().getFullYear() && SAVER().saved > 0 ? ` <b>Your write-offs saved about ${money(SAVER().saved)} of it.</b>` : ''}</p></section>`;
+  if (y === new Date().getFullYear()) {
+    const td = D.taxDates(a, s);
+    if (td.dates.length || td.instalments.note) h += `<div class="sec-h">Tax dates</div><section class="card">${td.dates.slice(0, 6).map(t => `<div class="kv"><span>${esc(t.title)}<small class="kvs">${dayName(t.day)}${t.days <= 60 ? ` · in ${t.days} day${t.days === 1 ? '' : 's'}` : ''}</small></span><b>${t.amount ? money(t.amount) : ''}</b></div>`).join('')}
+      ${td.instalments.note ? `<p class="note">${esc(td.instalments.note)}</p>` : ''}<p class="note">From the CRA’s dates for the self-employed. A date on a weekend moves to the Monday. Reminders come two weeks and two days before.</p></section>`;
+  }
   if (r.readings.missingStart || r.readings.missingEnd) h += alertBox('', 'The logbook is missing an odometer reading', `${r.readings.missingStart ? 'Start of the year. ' : ''}${r.readings.missingEnd ? 'End of the year. ' : ''}The business-use % needs both.`, 'odo', 'Add');
   h += `<div class="sec-h">Kilometres</div><section class="card"><div class="kv"><span>Business km</span><b>${km(r.km.business)}</b></div><div class="kv"><span>Total km<small class="kvs">Odometer ${r.readings.first ? km(r.readings.first.km).replace(/ km$/, '') + ' to ' + km(r.readings.last.km) : 'not read yet'}</small></span><b>${km(r.km.total)}</b></div>
     ${[['On batches', r.km.batch], ['Between batches' + (s.claimBetween ? '' : ' (not counted)'), r.km.between], ['Getting there and home' + (s.claimCommute ? '' : ' (not counted)'), r.km.commute], ['Drives you marked business', r.km.drives], ['Other trips', r.km.trips]]
       .filter(([, v]) => v > 0).map(([n, v]) => `<div class="kv"><span class="muted">${n}</span><span>${km(v)}</span></div>`).join('')}</section>`;
-  const pays = live(S.pay).filter(o => D.yearOf(o.date) === y).sort((a1, b1) => b1.date.localeCompare(a1.date));
+  const pays = live(S.pay).filter(o => D.yearOf(o.date) === y).sort((a1, b1) => b1.date.localeCompare(a1.date)), shared = s.payYear === 'earned' ? D.payForYear(y, a, s).filter(o => o.part) : [];
+  if (shared.length) h += `<p class="note">${shared.length} deposit${shared.length === 1 ? '' : 's'} paid across New Year count partly in ${y}, by the days you drove (Settings, Count pay in).</p>`;
   h += `<div class="sec-h">Pay from your apps <button data-act="pay">Add</button></div><section class="card">${S.me.budgetLinked ? `<div class="row" style="cursor:default"><div class="t"><b class="wrap">From the bank, through Budget it</b><span>${(S.me.paySync ? 'Last checked ' + dayName(D.dayOf(S.me.paySync)) + ' at ' + clock(S.me.paySync) : 'Not checked yet').replace(/\.$/, '')}. It checks pay and car costs every 6 hours.</span></div><button class="btn sm" data-act="paysync">Check now</button></div>` : ''}${pays.length ? pays.slice(0, 60).map(o => `<button class="row" data-pay="${esc(o.id)}"><div class="t"><b>${dayName(o.date)}</b><span>${esc(o.platform || s.platform)}${o.txn ? ' · from the bank' : ''}${o.tips ? ' · tips ' + money(o.tips) : ''}</span></div><div class="r"><b>${money(o.amount)}</b></div></button>`).join('') : `<p class="muted small" style="margin:0">${S.me.budgetLinked ? 'No deposits from your apps yet. They come in by themselves from Budget it.' : 'Add what your apps pay you each week (the deposit), or link Budget it and the deposits come in by themselves. Batches you add count too.'}</p>`}</section>`;
   h += `<div class="sec-h">Expenses</div><section class="card"><table class="lines"><tr><th>What</th><th>Paid</th><th>Counts</th></tr>
     ${r.lines.map(l => `<tr><td>${esc(l.name)}${l.capped ? ' <span class="pill">CRA limit</span>' : ''}</td><td>${money(l.paid)}</td><td>${money(l.claim)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">No costs yet. Add them under Costs.</td></tr>'}
     <tr><td>Depreciation (CCA${r.cca.cls ? ', Class ' + r.cca.cls : ''})</td><td></td><td>${money(r.cca.claim)}</td></tr>
     <tr class="total"><td>Total</td><td></td><td>${money(r.expenses)}</td></tr></table>
     ${r.cca.cls ? '' : '<p class="note">Add the car’s value when business driving began (Settings) for depreciation.</p>'}</section>`;
-  h += `<div class="sec-h">GST/HST</div><section class="card">${g.registered ? '<p style="margin:0">You’re registered. Instacart adds GST/HST to your pay once your number is in the app.</p>' :
+  const gh = D.gstHelper(y, a, s);
+  h += `<div class="sec-h">GST/HST</div><section class="card">${g.registered ? `<p style="margin:0">You’re registered${gh.from > y + '-01-01' ? ' since ' + dayName(gh.from) : ''}. Your apps add HST to your pay once your number is in them.</p>
+    <div class="kv"><span>HST in your pay<small class="kvs">13% of ${money(gh.sales)}, tips not counted</small></span><b>${money(gh.collected)}</b></div>
+    <div class="kv"><span>HST you can claim back<small class="kvs">In your work costs, by business use</small></span><b>${money(gh.itc)}</b></div>
+    <div class="kv"><span>To send, regular method</span><b>${money(gh.regular)}</b></div><div class="kv"><span>To send, quick method<small class="kvs">8.8% of HST-included pay, 1% off the first $30,000</small></span><b>${money(gh.quick)}</b></div>
+    <p class="note">You’re on the ${gh.method} method (Settings). ${gh.better !== gh.method ? `The ${gh.better} method would send less this year. You choose it with the CRA (form GST74).` : 'It sends the least of the two this year.'} An estimate: your apps’ pay statements show the HST they paid you.</p>` :
     `<div class="kv"><span>Pay over the last four quarters</span><b>${money(g.total)}</b></div><div class="bar ${g.state === 'over' ? 'bad' : ''}"><i style="width:${Math.min(100, g.total / g.line * 100)}%"></i></div>
     <p class="note">Tips don’t count. At $30,000 you must register for GST/HST (small supplier rule). ${g.state === 'over' ? '<b>You’re over: register within 29 days.</b>' : money(g.left) + ' to go.'}</p>`}</section>`;
   const grid = D.bestTimes(a, s, cpk()), hours = Array.from({ length: 18 }, (_, i) => i + 6), max = Math.max(1, ...grid.flat().map(c => c.perHour || 0));
   const any = grid.flat().some(c => c.perHour != null);
-  h += `<div class="sec-h">When it pays</div><section class="card">${any ? `<p class="muted small" style="margin:0">Your real pay per hour by day and hour. Darker pays more.</p><div class="heat" role="img" aria-label="Pay per hour by day and hour"><span></span>${hours.map(hh => `<span>${hh % 3 === 0 ? (hh % 12 || 12) : ''}</span>`).join('')}
+  const bs = D.bestSlots(a, s, cpk()), known = bs.slots.filter(x => x.perHour != null);
+  h += `<div class="sec-h">Best times</div><section class="card"><p style="margin:0">${esc(bs.say)}</p>${known.slice(0, 4).map(x => `<div class="kv"><span>${esc(x.name)}<small class="kvs">${x.hours} h</small></span><b>${money(x.perHour)}/h</b></div>`).join('')}
+    ${bs.from === 'weeks' && known.length ? '<p class="note">From each week’s pay spread over the hours you drove for work, so days of the same week look alike. Batches make it sharper.</p>' : ''}${bs.byApp.length > 1 ? `<p class="note">This year: ${bs.byApp.map(x => `${esc(x.app)} ${money(x.earned)}`).join(' · ')}</p>` : ''}</section>`;
+  if (any || !known.length) h += `<div class="sec-h">When it pays</div><section class="card">${any ? `<p class="muted small" style="margin:0">Your real pay per hour by day and hour. Darker pays more.</p><div class="heat" role="img" aria-label="Pay per hour by day and hour"><span></span>${hours.map(hh => `<span>${hh % 3 === 0 ? (hh % 12 || 12) : ''}</span>`).join('')}
     ${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => `<span class="d">${d}</span>${hours.map(hh => { const c = grid[i][hh]; return `<i title="${d} ${hh}:00 ${c.perHour != null ? money(c.perHour) + '/h' : ''}" style="${c.perHour != null ? `background:color-mix(in srgb,var(--glow) ${Math.round(15 + 85 * Math.max(0, c.perHour) / max)}%,var(--surface-200))` : ''}"></i>`; }).join('')}`).join('')}</div>` : '<p class="muted small" style="margin:0">After a few weeks of shifts this shows which days and hours pay best for you.</p>'}</section>`;
   const st = D.byStore(live(S.batches).filter(b => D.yearOf(b.at) === y)).slice(0, 8);
   if (st.length) h += `<div class="sec-h">By store</div><section class="card"><table class="lines"><tr><th>Store</th><th>Batches</th><th>Per hour</th></tr>${st.map(x => `<tr><td>${esc(x.store)}<br><span class="muted small">avg ${money(x.avg)}${x.perKm != null ? ' · ' + money(x.perKm) + '/km' : ''}</span></td><td>${x.n}</td><td>${x.perHour != null ? money(x.perHour) : '–'}</td></tr>`).join('')}</table></section>`;
   h += `<div class="sec-h noprint">For your accountant</div><section class="card noprint"><p class="muted small" style="margin:0">Spreadsheet files for ${y}. Keep them, and the receipts, for six years.</p>
+    <div class="btns"><a class="btn primary" href="/api/export/pack-${y}.zip">Tax-time pack (one file)</a></div><p class="note">The T2125 lines and Chart A, the logbook, costs, pay and every receipt photo, in one zip.</p>
     <div class="btns"><a class="btn" href="/api/export/log-${y}.csv">Logbook</a><a class="btn" href="/api/export/costs-${y}.csv">Costs</a><a class="btn" href="/api/export/batches-${y}.csv">Batches</a></div>
     <div class="btns" style="margin-top:10px"><button class="btn" data-act="print">Print this page</button></div></section>`;
   return h;
@@ -1054,10 +1087,22 @@ function viewMore() {
   </section>
   <div class="sec-h">Tax</div><section class="card">
     <div class="grid2"><div><label class="f" for="sa">Set aside for income tax (%)</label><input class="in" id="sa" inputmode="numeric" data-s="setAsidePct" data-num value="${esc(s.setAsidePct)}"></div><div><label class="f" for="ji">Job pay this year ($) <small>for CPP</small></label><input class="in" id="ji" inputmode="decimal" data-s="jobIncome" data-money value="${esc(dollars(s.jobIncome || null))}"></div></div>
+    ${new Date().getMonth() < 6 ? `<label class="f" for="jy">That job pay is for</label><select class="in" id="jy" aria-describedby="jyH"><option value="last">${y - 1} (your T4)</option><option value="this">${y}</option></select><p class="hint" id="jyH">${s.pastJob && s.pastJob[y - 1] != null ? `${y - 1}: ${money(s.pastJob[y - 1])} saved. ` : ''}Pick the year first, then type the amount</p>` : ''}
+    <label class="f" for="py">Count pay in</label><select class="in" id="py" data-s="payYear" aria-describedby="pyH"><option value="earned" ${s.payYear === 'earned' ? 'selected' : ''}>The year it was earned</option><option value="paid" ${s.payYear !== 'earned' ? 'selected' : ''}>The year it reached the bank</option></select><p class="hint" id="pyH">The CRA counts most self-employed income in the year it’s earned: a late-December week paid in January belongs to December</p>
+    <label class="f" for="in2">Tax instalments</label><select class="in" id="in2" data-s="instalments"><option value="auto" ${s.instalments !== 'yes' && s.instalments !== 'no' ? 'selected' : ''}>Work it out for me</option><option value="yes" ${s.instalments === 'yes' ? 'selected' : ''}>The CRA asked me for them</option><option value="no" ${s.instalments === 'no' ? 'selected' : ''}>I don’t pay them</option></select>
     <label class="switch"><span>Registered for GST/HST<small>Turn on once you have a number</small></span><input type="checkbox" data-s="gstRegistered" ${s.gstRegistered ? 'checked' : ''}></label>
+    ${s.gstRegistered ? `<div class="grid2"><div><label class="f" for="gf">Registered from</label><input class="in" id="gf" type="date" data-s="gstFrom" value="${esc(s.gstFrom)}"></div><div><label class="f" for="gm">Method</label><select class="in" id="gm" data-s="gstMethod"><option value="regular" ${s.gstMethod !== 'quick' ? 'selected' : ''}>Regular</option><option value="quick" ${s.gstMethod === 'quick' ? 'selected' : ''}>Quick</option></select></div></div>` : ''}
     <label class="f" for="pf">Apps you drive for</label><input class="in" id="pf" data-s="apps" data-list value="${esc((s.apps && s.apps.length ? s.apps : [s.platform]).join(', '))}" maxlength="160" aria-describedby="pfH"><p class="hint" id="pfH">With commas, like Instacart, Uber Eats, DoorDash</p>
     <label class="f" for="jm">One trip when a stop is up to (minutes)</label><input class="in" id="jm" inputmode="numeric" data-s="joinMinutes" data-num value="${esc(s.joinMinutes)}" aria-describedby="jmH"><p class="hint" id="jmH">Drives closer together than this show as one trip</p>
   </section>
+  <div class="sec-h">Your week</div><section class="card">
+    <label class="f" for="wg">Weekly goal after gas and wear ($)</label><input class="in" id="wg" inputmode="decimal" data-s="weekGoal" data-money value="${esc(dollars(s.weekGoal || null))}" aria-describedby="wgH"><p class="hint" id="wgH">A bar on Home, and the hours left at your usual rate. Empty for none</p>
+    <label class="switch"><span>Points and streaks<small>Trips sorted the same day, receipt photos, weeks at your goal. Shown on Home and in Home it</small></span><input type="checkbox" data-s="points" ${s.points !== false ? 'checked' : ''}></label>
+  </section>
+  ${S.me.budgetLinked ? `<div class="sec-h">Tax pot in Budget it</div><section class="card">
+    <label class="switch"><span>Send each week’s set-aside<small>Budget it keeps it in a Tax for driving goal and holds it back from safe to spend</small></span><input type="checkbox" data-s="taxPot" ${s.taxPot !== false ? 'checked' : ''}></label>
+    <p class="note">${S.me.taxPot.error ? esc(S.me.taxPot.error) : S.me.taxPot.said ? esc(S.me.taxPot.said) : 'Sent on Monday with the week, and again when a week changes.'}</p>${s.taxPot !== false ? '<div class="btns"><button class="btn sm" data-act="taxpot">Send now</button></div>' : ''}</section>` : ''}
+  ${set().ready && set().ready.hide && D.readyCheck(all(), set(), { carOk: S.me.carOk }).left ? `<div class="sec-h">Ready for driving</div><section class="card"><p style="margin:0">${D.readyCheck(all(), set(), { carOk: S.me.carOk }).left} things left on the list you hid from Home.</p><div class="btns"><button class="btn sm" data-act="ready-show">Show it again</button></div></section>` : ''}
   <div class="sec-h">Car care every (km)</div><section class="card"><div class="grid2">
     ${[['oilEvery', 'Oil change'], ['rotateEvery', 'Tire rotation'], ['cabinEvery', 'Cabin filter'], ['brakesEvery', 'Brake check']].map(([k, n]) => `<div><label class="f" for="m${k}">${n}</label><input class="in" id="m${k}" inputmode="numeric" data-s="maint.${k}" data-num value="${esc(s.maint[k])}"></div>`).join('')}
   </div></section>
@@ -1079,6 +1124,7 @@ async function saveSetting(input) {
   else if (input.dataset.list !== undefined) { v = [...new Set(v.split(',').map(x => x.trim().slice(0, 40)).filter(Boolean))].slice(0, 8); if (!v.length) return $('#setErr').textContent = 'Name at least one app.'; s.platform = v[0]; }
   else if (input.dataset.num !== undefined) { v = numOrNull(v); if (v == null || Number.isNaN(v) || v < 0) return $('#setErr').textContent = 'That’s a number.'; }
   $('#setErr').textContent = '';
+  if (path[0] === 'jobIncome' && $('#jy') && $('#jy').value === 'last') s.jobFor = new Date().getFullYear() - 1;   // last year's T4: kept for last year (server.js stampJob)
   if (path.length === 2) { const base = D.settingsOf(s)[path[0]]; s[path[0]] = { ...base, ...(s[path[0]] || {}), [path[1]]: v }; } else s[path[0]] = v;
   if (await save('settings/' + S.me.uid, s)) toast('Saved.');
 }
@@ -1171,6 +1217,10 @@ document.addEventListener('click', e => {
   if (a === 'offerhook') return offerHookSheet();
   if (a === 'assistants') return showAssistants();
   if (a === 'print') return window.print();
+  if (a === 'ready-hide') return saveSettings({ ready: { ...(set().ready || {}), hide: true } }).then(ok => ok && toast('Hidden. It’s in Settings if you need it.'));
+  if (a === 'ready-show') return saveSettings({ ready: { ...(set().ready || {}), hide: false } }).then(ok => ok && toast('Back on Home.'));
+  if (a && a.startsWith('ready-tick:')) return saveSettings({ ready: { ...(set().ready || {}), [a.slice(11)]: true } });
+  if (a === 'taxpot') { t.disabled = true; return fetch('/api/tax-pot', { method: 'POST' }).then(r => r.json()).then(r => { S.me.taxPot = { at: Date.now(), said: r.said || S.me.taxPot.said, error: r.error || null }; toast(r.error || (r.sent ? `${r.sent} week${r.sent === 1 ? '' : 's'} sent.` : 'Budget it is up to date.')); render(); }).catch(() => toast('Budget it didn’t answer.')); }
   if (a && a.startsWith('care:')) return careDone(a.slice(5));
   if (a && a.startsWith('tab:')) { S.tab = a.slice(4); return render(); }
 });
@@ -1180,7 +1230,7 @@ document.addEventListener('click', e => {
   try {
     const user = await claude.use('user'); S.db = await claude.use('db');
     const id = await user.id(); const me = await fetch('/api/me').then(r => r.json()).catch(() => ({ uid: id, name: '', version: '' }));
-    S.me = { uid: id, name: me.name || '', version: me.version || '', homeLinked: !!me.homeLinked, isOwner: !!me.isOwner, driveHook: !!me.driveHook, offerHook: !!me.offerHook, budgetLinked: !!me.budgetLinked, paySync: me.paySync || null, found: Array.isArray(me.found) ? me.found : [] };
+    S.me = { uid: id, name: me.name || '', version: me.version || '', homeLinked: !!me.homeLinked, isOwner: !!me.isOwner, driveHook: !!me.driveHook, offerHook: !!me.offerHook, budgetLinked: !!me.budgetLinked, paySync: me.paySync || null, found: Array.isArray(me.found) ? me.found : [], carOk: me.carOk || null, taxPot: me.taxPot || {} };
   } catch (e) { $('#main').innerHTML = `<div class="loading">Couldn’t open Drive it. ${esc(e.message || '')}<br><a href="/login">Sign in</a></div>`; return; }
   const need = ['shifts', 'batches', 'costs', 'trips', 'odo', 'drives', 'pay', 'offers'];
   for (const name of need) S.db.collection(name).onSnapshot(snap => { S[name] = snap.docs.map(d => ({ ...d.data(), id: d.id })); S.loaded.add(name); if (S.loaded.size >= need.length) later(); });
