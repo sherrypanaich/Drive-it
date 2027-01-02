@@ -2,8 +2,8 @@
 // latest data so it opens away from wifi, and shows notifications.
 // The data copy belongs to one person: it lives in a cache named after them, and a different person
 // signing in on the same phone (or anyone signing out) clears it, so nobody sees someone else's numbers offline.
-const SHELL = 'drive-it-shell-v1', DATA_PREFIX = 'drive-it-data-v1-', WHO_KEY = '/__drive-it-who';
-const PRECACHE = ['/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/shim.js', '/drive.js'];
+const SHELL = 'drive-it-shell-v2', DATA_PREFIX = 'drive-it-data-v1-', WHO_KEY = '/__drive-it-who';
+const PRECACHE = ['/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/shim.js', '/drive.js', ...['400', '500', '600'].map(w => `/ds/fonts/BeVietnamPro-${w}.woff2`)];
 // The page itself too: a worker that takes over an open page (right after an update) never sees it load,
 // and without it the app wouldn't open away from wifi until the next visit. Signed out, '/' is a redirect and isn't kept.
 self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(async c => {
@@ -17,10 +17,8 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 
 // If the laptop can't be reached and nothing is saved yet, show a friendly page instead of a browser error.
 const OFFLINE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Drive it</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f3ede4;color:#201a13;font:16px system-ui,sans-serif;text-align:center;padding:24px">
-<div><div style="font-size:2.2rem;font-weight:800">Can’t reach Drive it</div>
-<p>Check your internet, or the laptop at home might be off or asleep.</p>
-<button onclick="location.reload()" style="font:inherit;font-weight:700;padding:12px 20px;border:0;border-radius:16px;background:#f7a823;color:#2a1a02">Try again</button></div>`;
+<title>Drive it</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;box-sizing:border-box;padding:24px;background:#f1ebe5;color:#1f1712;font:16px/22px system-ui,sans-serif;text-align:center}h1{margin:0 0 8px;font:500 24px/30px system-ui,sans-serif}p{margin:0 0 20px;color:#665b51}button{font:500 16px/20px system-ui,sans-serif;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:#ff9452;color:#260d01}@media (prefers-color-scheme:dark){body{background:#000;color:#fff8f1}p{color:#aaa39d}}</style>
+<body><div><h1>Can’t reach Drive it</h1><p>Check your internet, or the laptop at home might be off or asleep.</p><button onclick="location.reload()">Try again</button></div>`;
 
 const cacheable = r => r && r.ok && !r.redirected && r.type === 'basic';
 const fromCache = r => { if (!r) return r; const h = new Headers(r.headers); h.set('X-From-Cache', '1'); return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h }); };
@@ -88,7 +86,7 @@ self.addEventListener('fetch', e => {
   }
   if (url.pathname === '/shim.js' || url.pathname === '/drive.js') return e.respondWith(networkFirst(req, SHELL));
   if (url.pathname.startsWith('/api/photo/')) return e.respondWith(dataRead(req, url));   // receipts are personal: kept with the person's data
-  if (/^\/(vendor\/tesseract\/|icon|apple-touch-icon|manifest\.webmanifest)/.test(url.pathname)) return e.respondWith(staleWhileRevalidate(req, SHELL));
+  if (/^\/(ds\/fonts\/|vendor\/tesseract\/|icon|apple-touch-icon|manifest\.webmanifest)/.test(url.pathname)) return e.respondWith(staleWhileRevalidate(req, SHELL));
   if (READ_API.test(url.pathname + url.search)) return e.respondWith(dataRead(req, url));
 });
 

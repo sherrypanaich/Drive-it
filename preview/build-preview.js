@@ -9,14 +9,14 @@ const drive = fs.readFileSync(path.join(root, 'drive.js'), 'utf8');
 const fake = `<script>
 (function () {
   'use strict';
-  var KEY = 'drive-it-preview-v7', H = 3600e3, now = Date.now(), uid = 'u_sherry';
+  var KEY = 'drive-it-preview-v8', H = 3600e3, now = Date.now(), uid = 'u_sherry';
   var day = function (n) { var d = new Date(now - n * 24 * H); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
   function sample() {
-    var docs = {}, odo = 41150, stores = ['Costco', 'Loblaws', 'Shoppers Drug Mart', 'Real Canadian Superstore', 'Sobeys', 'No Frills'];
+    var docs = {}, odo = 40380, stores = ['Costco', 'Loblaws', 'Shoppers Drug Mart', 'Real Canadian Superstore', 'Sobeys', 'No Frills'];
     docs['odo/o1'] = { at: new Date(new Date().getFullYear(), 0, 1, 12).getTime(), km: 40350, why: 'year start' };
     var ID = 0, drive = function (a, z, km, extra) { var x = { by: uid, start: a, end: z, odoStart: odo, odoEnd: Math.round((odo + km) * 10) / 10, km: km }; for (var k in extra || {}) x[k] = extra[k]; docs['drives/v' + (++ID)] = x; odo = x.odoEnd; };
     // a delivery day: lots of short drives (store, customer, next store), then home. Older days are already sorted.
-    for (var d = 20; d >= 0; d--) {
+    for (var d = 76; d >= 0; d--) {
       if (d % 3 === 0 && d > 0) { if (d % 2) drive(now - d * 24 * H - 6 * H, now - d * 24 * H - 5.6 * H, 11.4, { kind: 'personal' }); continue; }
       var t = now - d * 24 * H - (d % 2 ? 7 : 4) * H, n = 6 + (d % 4), mark = d > 1 ? { kind: 'business' } : null;
       if (d === 0) { t = now - 3.5 * H; n = 5; }
@@ -24,17 +24,20 @@ const fake = `<script>
       if (d % 4 === 1) drive(t + 2 * H, t + 2.3 * H, 6.2, d > 1 ? { kind: 'personal' } : null);   // to the mall later
     }
     // the weekly deposits from Instacart
-    for (var w = 6; w >= 1; w--) docs['pay/w' + w] = { by: uid, date: day(w * 7 - 3), amount: 81000 + w * 6150, platform: 'Instacart', txn: 'tx' + w, note: 'From Budget it: MAPLEBEAR INC' };
+    for (var w = 10; w >= 1; w--) docs['pay/w' + w] = { by: uid, date: day(w * 7 - 3), amount: 69000 + (w * 37 % 11) * 3150, platform: 'Instacart', txn: 'tx' + w, note: 'From Budget it: MAPLEBEAR INC' };
     docs['pay/dd1'] = { by: uid, date: day(12), amount: 8640, platform: 'DoorDash', txn: 'tx9', note: 'From Budget it: DOORDASH CANADA' };
+    var odoAt = function (n) { var best = 40380; for (var k in docs) if (k.indexOf('drives/') === 0 && docs[k].start < now - n * 24 * H) best = Math.max(best, docs[k].odoEnd); return Math.round(best); };
     [[18, 5820, 38.2, 'Petro-Canada'], [13, 6110, 40.1, 'Costco Gas'], [8, 5540, 36.4, 'Esso'], [3, 5980, 39.0, 'Costco Gas']].forEach(function (g, i) {
-      docs['costs/g' + i] = { by: uid, kind: 'gas', amount: g[1], date: day(g[0]), litres: g[2], odo: Math.round(41150 + 300 + i * 530), place: g[3] }; });
+      docs['costs/g' + i] = { by: uid, kind: 'gas', amount: g[1], date: day(g[0]), litres: g[2], odo: odoAt(g[0]), place: g[3] }; });
     docs['costs/c1'] = { by: uid, kind: 'insurance', amount: 18900, date: day(33), note: 'Monthly', photo: 'a'.repeat(24) };
     docs['costs/c5'] = { by: uid, kind: 'interest', amount: 7240, date: day(31), note: 'Car loan, interest part' };
     docs['costs/c2'] = { by: uid, kind: 'phone', amount: 6500, date: day(10) };
     docs['costs/c3'] = { by: uid, kind: 'maintenance', amount: 8995, date: day(12), place: 'Hyundai dealer', note: 'Oil change' };
     docs['costs/c4'] = { by: uid, kind: 'supplies', amount: 3497, date: day(9), place: 'Canadian Tire', note: 'Insulated bags' };
+    docs['batches/b1'] = { by: uid, at: now - 48 * H, store: 'Costco', pay: 1840, tip: 650, km: 9.2, minutes: 52, items: 31 };
+    docs['batches/b2'] = { by: uid, at: now - 46.5 * H, store: 'Loblaws', pay: 1125, tip: 400, km: 6.1, minutes: 44, items: 18 };
     docs['trips/t1'] = { by: uid, date: day(9), to: 'Canadian Tire, Brampton', reason: 'Bought insulated bags', km: 14 };
-    docs['settings/' + uid] = { apps: ['Instacart', 'Uber Eats', 'DoorDash'], platform: 'Instacart', car: { name: '2022 Hyundai Elantra', paid: 'loan', value: 1950000, businessStart: day(21) }, maint: { oilLast: odo - 6900, rotateLast: odo - 4000 } };
+    docs['settings/' + uid] = { apps: ['Instacart', 'Uber Eats', 'DoorDash'], platform: 'Instacart', car: { name: '2022 Hyundai Elantra', paid: 'loan', value: 1950000, businessStart: day(77) }, maint: { oilLast: odo - 6900, rotateLast: odo - 4000 } };
     var found = [['f1', 1, 'INTACT INSURANCE', 'insurance', 18900], ['f2', 2, 'IMPARK 00412 TORONTO', 'parking', 900], ['f3', 4, '407 ETR', 'tolls', 1462], ['f4', 6, 'ROGERS WIRELESS', 'phone', 6500], ['f5', 9, 'PETRO-CANADA CAR WASH', 'carwash', 1400]]
       .map(function (f) { return { h: f[0], date: day(f[1]), name: f[2], kind: f[3], amount: f[4], txn: 'tx' + f[0] }; });
     docs['costs/bg1'] = { by: uid, kind: 'gas', amount: 5410, date: day(1), place: 'PETRO-CANADA 1234', note: 'From the bank (Budget it)', txn: 'txg1' };
@@ -77,10 +80,18 @@ const fake = `<script>
   window.drivePreview = { use: function (what) { return Promise.resolve(what === 'db' ? db : { id: function () { return Promise.resolve(uid); } }); } };
 
   var hook = false;
+  // the weeks already in Budget it's tax pot: all but the last six, until Send weeks
+  var potAll = false, pot = function () {
+    var all = { shifts: [], batches: [], costs: [], trips: [], odo: [], drives: [], pay: [] }, k, w = {}, sum = 0;
+    for (k in state.docs) { var c = k.split('/')[0]; if (all[c] && !state.docs[k].deletedAt) all[c].push(Object.assign({ id: k.split('/')[1] }, state.docs[k])); }
+    D.taxPotWeeks(all, state.docs['settings/' + uid]).forEach(function (x, i) { if (x.amount && (potAll || i > 5)) { w[x.week] = x.amount; if (x.year === new Date().getFullYear()) sum += x.amount; } });
+    return { weeks: w, inPot: sum };
+  };
   var reply = function (body) { return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })); };
   window.fetch = function (url, opt) {
     url = String(url); var m = (opt && opt.method) || 'GET';
-    if (url === '/api/me') return reply({ uid: uid, name: 'Sherry', version: '1.2.0', homeLinked: true, budgetLinked: true, paySync: now - 2 * H, found: state.found || [], isOwner: true, driveHook: true });
+    if (url === '/api/me') return reply({ uid: uid, name: 'Sherry', version: '2.0.0', taxPot: pot(), homeLinked: true, budgetLinked: true, paySync: now - 2 * H, found: state.found || [], isOwner: true, driveHook: true });
+    if (url === '/api/tax-pot') { potAll = true; return reply(Object.assign({ sent: 2, said: null, error: null }, pot())); }
     if (url === '/api/found' && m === 'GET') return reply({ found: state.found || [] });
     if (url === '/api/found') { var b = JSON.parse(opt.body || '{}'), x = (state.found || []).filter(function (f) { return f.h === b.h; })[0];
       if (!x) return reply({ error: 'That charge isn’t waiting any more.' });
@@ -101,7 +112,7 @@ const fake = `<script>
 })();
 </script>`;
 
-const bar = `<div class="wrap noprint" style="display:flex;gap:8px;align-items:center;padding-top:10px"><span class="pill warn">Sample data</span><button class="chip" style="min-height:32px;margin-left:auto" id="pvDrive" onclick="DRIVE_PREVIEW_DRIVE()">Car on</button><button class="chip" style="min-height:32px" onclick="DRIVE_PREVIEW_RESET()">Start over</button></div>`;
+const bar = `<div class="wrap noprint pvbar" style="display:flex;gap:8px;align-items:center;padding:8px 8px 0"><span class="pill warn">Sample data</span><button class="chip" style="margin-left:auto" id="pvDrive" onclick="DRIVE_PREVIEW_DRIVE()">Car on</button><button class="chip" onclick="DRIVE_PREVIEW_RESET()">Start over</button></div>`;
 
 const swap = (a, b) => { if (!html.includes(a)) throw new Error('missing: ' + a); html = html.replace(a, () => b); };   // a function, so a "$" in the code is not read as a pattern
 html = html.replace(/<link rel="(manifest|icon|apple-touch-icon)"[^>]*>\n/g, '').replace(/<meta name="apple-mobile[^>]*>\n/g, '');
@@ -109,11 +120,11 @@ swap('<script src="/drive.js"></script>', '<script>\n' + drive + '\n</script>');
 swap('<script src="/shim.js"></script><script src="/apps.js" defer></script>', fake);
 swap("if ('serviceWorker' in navigator) try { swReg = await navigator.serviceWorker.register('/sw.js'); } catch {}", '');
 swap('<main class="wrap" id="main"', bar + '\n<main class="wrap" id="main"');
+// the font, inlined: the preview is one file
+html = html.replace(/<link rel="preload"[^>]*>\n/g, '').replace(/@font-face\{[^}]*BeVietnamPro-ext[^}]*\}\n/g, '').replace(/url\(\/ds\/fonts\/(BeVietnamPro-\d+\.woff2)\)/g, (m, f) => 'url(data:font/woff2;base64,' + fs.readFileSync(path.join(root, 'public', 'ds', 'fonts', f)).toString('base64') + ')');
 // links that need the laptop: say so instead of opening a broken page
 html = html.replace(/href="\/api\/(export|me\/export|admin\/backup|logout)[^"]*"/g, 'href="#" data-preview-off');
 swap('</body>', `<script>document.addEventListener('click', function (e) { var a = e.target.closest('[data-preview-off],[data-apps]'); if (!a) return; e.preventDefault(); e.stopPropagation(); toast(a.hasAttribute('data-apps') ? 'Your apps opens Split it, Budget it and Home it on the laptop.' : 'Files and sign-out work on the laptop, not in the preview.'); }, true);</script>\n</body>`);
-// the laptop rail's app mark, inlined (the preview has no server to fetch it from)
-html = html.split('src="/icon.svg?v=1"').join('src="data:image/svg+xml;base64,' + fs.readFileSync(path.join(root, 'public', 'icon.svg')).toString('base64') + '"');
 html = html.split('await claude.use(').join('await drivePreview.use(');
 if (/claude\.use\(/.test(html)) throw new Error('claude.use left in the preview');
 fs.writeFileSync(path.join(__dirname, 'index.html'), html);

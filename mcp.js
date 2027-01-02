@@ -197,17 +197,19 @@ module.exports = function makeMcp(h) {
   const okRedirect = u => { try { const x = new URL(u), s = x.protocol.slice(0, -1);
     return s === 'https' || (s === 'http' && ['localhost', '127.0.0.1', '[::1]'].includes(x.hostname)) || !['http', 'javascript', 'data', 'file', 'vbscript', 'blob'].includes(s); } catch { return false; } };
   const page = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff' }); res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Drive it</title><style>
-:root{--bg:#F5F1E8;--surface:#fff;--ink:#14112A;--muted:#5D5870;--hl:#FFD23F;--owe:#E0243C}
-@media (prefers-color-scheme:dark){:root{--bg:#13111C;--surface:#1E1B2C;--ink:#F1EEFF;--muted:#A9A3C2;--owe:#FF6B7D}}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif}
-form,.box{width:100%;max-width:420px;background:var(--surface);border:2.5px solid var(--ink);border-radius:14px;box-shadow:5px 5px 0 var(--ink);padding:22px}
-h1{margin:0 0 6px;font-size:1.5rem}p{margin:0 0 14px;color:var(--muted)}label{display:block;font-weight:600;font-size:.88rem;color:var(--muted);margin:12px 0 6px}
-input{width:100%;font:inherit;font-size:1rem;padding:12px 14px;border:2.5px solid var(--ink);border-radius:12px;background:var(--surface);color:var(--ink)}
-button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;padding:13px;border:2.5px solid var(--ink);border-radius:12px;background:var(--hl);color:#14112A;box-shadow:3px 3px 0 var(--ink);cursor:pointer}
-.err{color:var(--owe);margin:12px 0 0}
-.box form,form.plain{max-width:none;border:0;box-shadow:none;padding:0;background:none}
-.dest{border:2.5px dashed var(--ink);border-radius:12px;padding:10px 12px;margin:0 0 10px;overflow-wrap:anywhere}.dest span{display:block;font-size:.85rem;color:var(--muted)}.dest strong{font-size:1.15rem}
-.small{font-size:.88rem}details{margin-top:16px}summary{cursor:pointer;font-weight:600;color:var(--muted);padding:10px 0}a{color:inherit;font-weight:700}</style></head><body>${body}</body></html>`); };
+:root{--bg:#f1ebe5;--surface:#fffdfb;--well:#f4eee8;--up:#ece4dc;--line:#e0d6cc;--edge:#8f8276;--ink:#1f1712;--muted:#665b51;--hl:#ff9452;--on-hl:#260d01;--link:#a3400c;--owe:#b81f2c;--focus:#0b5e85;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--surface:#191817;--well:#0e0d0c;--up:#2c2926;--line:#2b2826;--edge:#6f665e;--ink:#fff8f1;--muted:#aaa39d;--link:#ffc79c;--owe:#ff7b7e;--focus:#fff;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.4 "Be Vietnam Pro",system-ui,-apple-system,sans-serif}
+form,.box{width:100%;max-width:420px;background:var(--surface);border-radius:22px;box-shadow:inset 0 0 0 1px var(--line);padding:22px}
+h1{margin:0 0 6px;font-size:24px;line-height:30px;font-weight:500}p{margin:0 0 14px;color:var(--muted)}label{display:block;font-weight:500;font-size:15px;margin:14px 2px 7px}
+input{width:100%;min-height:46px;font:inherit;padding:8px 13px;border:1.5px solid var(--edge);border-radius:12px;background:var(--well);color:var(--ink)}
+button{min-height:44px;padding:0 20px;font:inherit;font-weight:500;border:0;border-radius:22px;background:var(--hl);color:var(--on-hl);cursor:pointer}.acts{display:flex;flex-flow:row-reverse wrap;justify-content:space-between;gap:10px;margin-top:18px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.err{color:var(--owe);margin:12px 0 0}.to{margin:0 0 14px;padding:11px 14px;border-radius:14px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line)}.to b{font-size:18px;font-weight:500;color:var(--ink);overflow-wrap:anywhere}
+.chk{display:flex;gap:10px;align-items:flex-start}.chk input{flex:none;width:20px;height:20px;min-height:0;margin:0}.no{background:var(--up);color:var(--ink)}a{color:var(--link);font-weight:500}
+.box form,form.plain{max-width:none;box-shadow:none;padding:0;background:none}
+.dest{margin:0 0 14px;padding:11px 14px;border-radius:14px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);overflow-wrap:anywhere}.dest span{display:block;font-size:15px;color:var(--muted)}.dest strong{font-size:18px;font-weight:500}
+button{display:block;margin:18px 0 0 auto}form+.small{margin-top:16px}.small{font-size:15px}details{margin-top:16px}summary{cursor:pointer;font-weight:500;color:var(--muted);padding:10px 0}</style></head><body>${body}</body></html>`); };
 
   const same = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
   const allowToken = (who, q) => sha(['allow', who.key, q.client_id, q.redirect_uri, q.code_challenge].join('|'));

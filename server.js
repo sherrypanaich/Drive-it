@@ -26,7 +26,7 @@ const PUSH_ALLOW = (process.env.PUSH_ALLOW || '').split(',').map(x => { try { re
 const D = require('./drive');
 const { sessionKey, sessionGet, sessionDrop, migrateSessions, slideSession } = require('./accounts');
 
-const VERSION = '1.5.0';
+const VERSION = '2.0.0';
 const STARTED = Date.now();
 
 // Optional settings file next to this one: KEY=value per line (see drive-it.env.example).
@@ -1222,10 +1222,16 @@ async function taxPotSync(uid, now = Date.now()) {
   } catch (e) {
     u.taxPotError = /unknown tool/i.test(e.message) ? 'Update Budget it to use the tax pot.' : e.message;
   }
-  for (const k of Object.keys(sent)) if (k < D.addDays(D.weekStart(D.dayOf(now)), -7 * 12)) delete sent[k];
+  // this year's weeks and last year's stay, so Home can say how much of the year's tax is in the pot
+  for (const k of Object.keys(sent)) if (D.yearOf(k) < D.yearOf(D.dayOf(now)) - 1) delete sent[k];
   u.taxPotSent = sent; u.taxPotAt = now; if (said) u.taxPotSaid = String(said).slice(0, 300);
   try { saveUsers(); } catch {}
-  return { sent: n, said: u.taxPotSaid || null, error: u.taxPotError };
+  return { sent: n, said: u.taxPotSaid || null, error: u.taxPotError, ...inTaxPot(u, now) };
+}
+// What Budget it's tax pot holds from here: each week's amount (cents), and this year's in one sum
+function inTaxPot(u, now = Date.now()) {
+  const weeks = u.taxPotSent && typeof u.taxPotSent === 'object' ? u.taxPotSent : {}, y = D.yearOf(D.dayOf(now));
+  return { weeks, inPot: Object.entries(weeks).reduce((n, [w, c]) => n + (D.yearOf(w) === y ? c : 0), 0) };
 }
 // -> { km, fuel, range, lowFuel, at } from the car's last report, or throws with a message to show
 async function carReading(uid, maxAge = 2 * 60e3) {
@@ -1503,7 +1509,7 @@ const SECURITY = {
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',
   // Home it's bedroom screen may show Drive it inside itself; nobody else may
   ...(links.frameAncestors ? {} : { 'X-Frame-Options': 'SAMEORIGIN' }),
-  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'self'" + (links.frameAncestors ? ' ' + links.frameAncestors : '') + "; base-uri 'self'; form-action 'self' https://accounts.google.com"
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'self'" + (links.frameAncestors ? ' ' + links.frameAncestors : '') + "; base-uri 'self'; form-action 'self' https://accounts.google.com"
 };
 // One place that sends bytes: gzip when the phone accepts it, plus the security headers.
 function out(res, code, headers, body) {
@@ -1590,6 +1596,8 @@ async function handle(req, res) {
   if (uid && !p.startsWith('/auth/')) keepSession(req, res);
 
   if (PUBLIC_FILES.has(p)) return file(res, p.slice(1), null, p === '/sw.js' ? 'no-cache' : 'public, max-age=86400');
+  // the app's own font, for the sign-in page too
+  if (/^\/ds\/fonts\/[A-Za-z0-9-]+\.woff2$/.test(p)) return file(res, p.slice(1), null, 'public, max-age=2592000, immutable');
   // Opening Drive it from Home it, Split it or Budget it already signed in (links.js). The other app holds a linked-apps key
   // (mcp-key NAME --apps) and asks for a one-time address; that address signs this browser in once, within a minute.
   if (p === '/api/handoff' && req.method === 'POST') {
@@ -1858,7 +1866,7 @@ async function handle(req, res) {
     return send(res, 200, { ok: true, ...r });
   }
   if (p === '/api/me') return send(res, 200, { uid, name: me.name, isOwner: !!me.owner, version: VERSION, homeLinked: !!homeLink(uid), budgetLinked: !!budgetLink(uid), paySync: me.paySync || null, found: Array.isArray(me.costFinds) ? me.costFinds : [], driveHook: !!(me.hook), offerHook: !!(me.offerHook),
-    carOk: me.carOk || null, taxPot: { at: me.taxPotAt || null, said: me.taxPotSaid || null, error: me.taxPotError || null } });
+    carOk: me.carOk || null, taxPot: { at: me.taxPotAt || null, said: me.taxPotSaid || null, error: me.taxPotError || null, ...inTaxPot(me) } });
   if (p === '/api/doc') {
     const dp = url.searchParams.get('path');
     if (!validPath(dp) || segs(dp).length % 2) return send(res, 400, { error: 'bad path' });
@@ -1909,7 +1917,7 @@ const mcp = require('./mcp')({ DATA_DIR, db: () => db, users: () => users, saveD
   session: req => { const t = cookies(req).di, s = sessionGet(users, t); return s && !s.ho && s.exp > Date.now() && userOf(s.uid) ? { uid: s.uid, key: sessionKey(t), name: users.users[s.uid].name } : null; } });
 
 // For the tests (node --test test/*.test.js).
-module.exports = { taxPack, taxPotSync, stampJob, ipBytes, trustList, makeClientIp, isLocalReq, fromElsewhere, zipWrite, zipRead, crc32, newerThan, lockBuf, lockSession, unlockBuf, isLocked, dataProblem, localDay, recordProblem };
+module.exports = { taxPack, taxPotSync, inTaxPot, stampJob, ipBytes, trustList, makeClientIp, isLocalReq, fromElsewhere, zipWrite, zipRead, crc32, newerThan, lockBuf, lockSession, unlockBuf, isLocked, dataProblem, localDay, recordProblem };
 
 if (require.main === module) {
   if (process.argv[2]) {

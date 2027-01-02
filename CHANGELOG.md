@@ -1,5 +1,29 @@
 # What's new in Drive it
 
+## v2.0.0 · January 2, 2027
+
+**The copper and ice look, with buttons that fit their words.**
+
+### New
+- **Every page and pop-up in the new look.** The same one as in Budget it, Split it and Home it: flat cards with their heading inside, bars, thin line icons and one font. Copper is your money and work km, ice is tax, green is good and red only means trouble. Day and night, and the sign-in, invite, offline and assistant pages too.
+- **Home starts with the tax you saved,** your km this week and the last 11 weeks as bars: work, personal and still to sort.
+- **The tax pot on Home.** How much of this year's tax is already in Budget it, and how much more covers it.
+- **What you keep of each dollar.** One bar for your year: yours, tax, gas and other costs.
+- **Is this offer worth it, on Home.** Move pay, distance and time, and the answer changes as you go.
+- **Hide amounts.** The eye at the top turns every amount into dots. Boxes you type in and an offer you're weighing stay readable.
+
+### Improved
+- **Small buttons.** No button runs from edge to edge any more, and the words in them are bigger. Each still has a full-size tap area.
+- **On a laptop** the tabs are in the top line, in place of the side bar, and every page with enough on it is two columns.
+- Buttons and tags say Work in place of Business, to match "Work or personal?".
+- The write-offs page shows each kind of cost as a bar: what you paid and what counts.
+- The font comes from your own laptop. Nothing is asked from Google Fonts.
+
+### Fixed
+- **An empty amount is missing, not $0.** Saving a cost with the amount left empty stored it as $0. Now it asks for the amount.
+- "End it" on a shift left running opens the shift, so you can set when it ended. It did nothing before.
+- Date and time boxes no longer squeeze each other on a narrow phone.
+
 ## v1.5.0 · January 2, 2027
 
 **Ready for January, tax dates, and a pot for the tax.**

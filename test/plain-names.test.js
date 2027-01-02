@@ -31,7 +31,7 @@ test('a fixed look does not swallow taps: only the Look buttons set the look', (
 
 test('nothing is cut off: row titles wrap, amounts stay on one line, dots never hang', () => {
   const css = PAGE.slice(PAGE.indexOf('<style>'), PAGE.indexOf('</style>'));
-  assert.match(css, /\.row \.t b\{white-space:normal;display:-webkit-box;-webkit-line-clamp:2/);
+  assert.match(css, /\.t b\{display:-webkit-box;-webkit-line-clamp:2/);
   assert.match(css, /\.kv>:last-child,table\.lines td:not\(:first-child\)\{white-space:nowrap/);
   assert.match(css, /\.dots\.dots\.dots\{display:flex;flex-wrap:wrap/);
   assert.match(PAGE, /function dotify\(root\)/);
@@ -42,5 +42,5 @@ test('nothing is cut off: row titles wrap, amounts stay on one line, dots never 
 test('Cancel and Add stay at the bottom of a long form, so Add gas never needs a scroll to save', () => {
   const css = PAGE.slice(PAGE.indexOf('<style>'), PAGE.indexOf('</style>'));
   assert.match(css, /\.sheet \.foot\{position:sticky;bottom:0;[^}]*background:var\(--surface-100\)/);
-  assert.match(css, /\.sheet:has\(>\.foot\)\{padding-bottom:0\}/);   // the bar carries the sheet's bottom space itself, so a short form looks as before
+  assert.match(css, /\.sheet:has\(>\.foot:last-child\)\{padding-bottom:0\}/);   // the bar carries the sheet's bottom space itself, so a short form looks as before
 });
