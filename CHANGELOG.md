@@ -22,8 +22,8 @@
 ### Fixed
 - **Drives that overlap count once.** Two drives logged for the same time (a shortcut that ran twice) added their km together. Each run of overlapping drives now counts once, from the odometer when it has readings.
 - **Last year's job pay goes to last year.** From January to June, Settings asks which year the job pay is for. Typed then, last year's T4 was saved as this year's pay.
-
 - **A January deposit for a January batch.** A deposit that paid for a batch on its own day now counts that day too, so early-January pay isn't all put in December while the batch it paid for is left out of January.
+
 ## v1.4.0 · December 11, 2026
 
 **Two columns on your laptop.**
